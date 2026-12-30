@@ -1,16 +1,46 @@
+(* open-codito synthetic demo: dual-pump station with lead/lag alternation (English-only, clean-room). *)
+(* @OBJECT := 'GVL_Pumps' *)
+VAR_GLOBAL
+ gPump1Cmd : BOOL;
+ gPump2Cmd : BOOL;
+ gAlternator : BOOL;
+ gTankLevel : INT;
+ gTankLow : INT;
+ gTankHigh : INT;
+END_VAR
+TYPE ST_PumpStatus :
+STRUCT
+ xRun : BOOL;
+ xFault : BOOL;
+ iRunHours : DINT;
+END_STRUCT
+END_TYPE
 PROGRAM PUMP_STATION
 VAR
- xPumpRun : BOOL;
- nTankLevel : INT;
- gFillRequest : BOOL;
- gLevelMax : INT;
- gPumpFault : BOOL;
+ fbPump1 : ST_PumpStatus;
+ fbPump2 : ST_PumpStatus;
+ xFillRequest : BOOL;
+ xPump1Run : BOOL;
+ xPump2Run : BOOL;
 END_VAR
 (* @END_DECLARATION := '0' *)
-IF gFillRequest AND nTankLevel < gLevelMax THEN
-    xPumpRun := TRUE;
-ELSIF gPumpFault OR nTankLevel >= gLevelMax THEN
-    xPumpRun := FALSE;
-ELSE
-    xPumpRun := xPumpRun;
+IF gTankLevel <= gTankLow THEN
+    xFillRequest := TRUE;
+ELSIF gTankLevel >= gTankHigh THEN
+    xFillRequest := FALSE;
+    gAlternator := NOT gAlternator;
 END_IF
+IF xFillRequest THEN
+    IF gAlternator THEN
+        xPump1Run := NOT fbPump1.xFault;
+        xPump2Run := FALSE;
+    ELSE
+        xPump1Run := FALSE;
+        xPump2Run := NOT fbPump2.xFault;
+    END_IF
+ELSE
+    xPump1Run := FALSE;
+    xPump2Run := FALSE;
+END_IF
+gPump1Cmd := xPump1Run;
+gPump2Cmd := xPump2Run;

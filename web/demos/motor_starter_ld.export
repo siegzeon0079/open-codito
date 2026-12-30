@@ -1,0 +1,571 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- open-codito synthetic demo: star-delta motor starter with LD, FBD and IL views (English-only, clean-room). -->
+<ExportFile>
+  <StructuredView Guid="{21af5390-2942-461a-bf89-951aaf6999f1}">
+  <List2 Name="EntryList">
+<Single Type="{6198ad31-4b98-445c-927f-3258a0e82fe3}" Method="IArchivable">
+<Single Name="MetaObject" Type="{81297157-7ec9-45ce-845e-84cab2b88ade}" Method="IArchivable">
+<Single Name="Name" Type="string">GVL_Motor</Single>
+<Single Name="TypeGuid" Type="System.Guid">ffbfa93a-b94d-45fc-a329-229860183b1d</Single>
+<Array Name="EmbeddedTypeGuids" Type="System.Guid">
+  <Single Type="System.Guid">a9ed5b7e-75c5-4651-af16-d2c27e98cb94</Single>
+</Array>
+</Single>
+<Single Name="Object" Type="{ffbfa93a-b94d-45fc-a329-229860183b1d}" Method="IArchivable">
+<Single Name="Interface" Type="{a9ed5b7e-75c5-4651-af16-d2c27e98cb94}" Method="IArchivable">
+<Single Name="TextDocument" Type="{f3878285-8e4f-490b-bb1b-9acbb7eb04db}" Method="IArchivable">
+<Array Name="TextLines" Type="{a5de0b0b-1cb5-4913-ac21-9d70293ec00d}">
+<Single Type="{a5de0b0b-1cb5-4913-ac21-9d70293ec00d}" Method="IArchivable">
+  <Single Name="Id" Type="long">290</Single>
+  <Null Name="Tag" />
+  <Single Name="Text" Type="string">VAR_GLOBAL</Single>
+</Single>
+<Single Type="{a5de0b0b-1cb5-4913-ac21-9d70293ec00d}" Method="IArchivable">
+  <Single Name="Id" Type="long">291</Single>
+  <Null Name="Tag" />
+  <Single Name="Text" Type="string"> gMotorEnable : BOOL;</Single>
+</Single>
+<Single Type="{a5de0b0b-1cb5-4913-ac21-9d70293ec00d}" Method="IArchivable">
+  <Single Name="Id" Type="long">292</Single>
+  <Null Name="Tag" />
+  <Single Name="Text" Type="string"> gStarDeltaTime : TIME := T#6s;</Single>
+</Single>
+<Single Type="{a5de0b0b-1cb5-4913-ac21-9d70293ec00d}" Method="IArchivable">
+  <Single Name="Id" Type="long">293</Single>
+  <Null Name="Tag" />
+  <Single Name="Text" Type="string"> gInterlockOk : BOOL;</Single>
+</Single>
+<Single Type="{a5de0b0b-1cb5-4913-ac21-9d70293ec00d}" Method="IArchivable">
+  <Single Name="Id" Type="long">294</Single>
+  <Null Name="Tag" />
+  <Single Name="Text" Type="string"> gSpeedRef : REAL;</Single>
+</Single>
+<Single Type="{a5de0b0b-1cb5-4913-ac21-9d70293ec00d}" Method="IArchivable">
+  <Single Name="Id" Type="long">295</Single>
+  <Null Name="Tag" />
+  <Single Name="Text" Type="string">END_VAR</Single>
+</Single>
+</Array>
+</Single>
+</Single>
+</Single>
+</Single>
+<Single Type="{6198ad31-4b98-445c-927f-3258a0e82fe3}" Method="IArchivable">
+<Single Name="MetaObject" Type="{81297157-7ec9-45ce-845e-84cab2b88ade}" Method="IArchivable">
+<Single Name="Name" Type="string">MainTask</Single>
+<Single Name="TypeGuid" Type="System.Guid">98a2708a-9b18-4f31-82ed-a1465b24fa2d</Single>
+</Single>
+<Single Name="Object" Type="{98a2708a-9b18-4f31-82ed-a1465b24fa2d}" Method="IArchivable">
+<Single Name="Priority" Type="string">1</Single>
+<Single Name="Interval" Type="string">T#20ms</Single>
+<List Name="PouList" Type="System.Collections.ArrayList">
+<Single Type="{f194d1ef-7376-42ce-a729-4a5485a97a46}" Method="IArchivable">
+  <Single Name="PouName" Type="string">MainStarter</Single>
+</Single>
+</List>
+</Single>
+</Single>
+<Single Type="{6198ad31-4b98-445c-927f-3258a0e82fe3}" Method="IArchivable">
+<Single Name="MetaObject" Type="{81297157-7ec9-45ce-845e-84cab2b88ade}" Method="IArchivable">
+<Single Name="Name" Type="string">MainStarter</Single>
+<Single Name="TypeGuid" Type="System.Guid">6f9dac99-8de1-4efc-8465-68ac443b7d08</Single>
+<Array Name="EmbeddedTypeGuids" Type="System.Guid">
+  <Single Type="System.Guid">25e509de-33d4-4447-93f8-c9e4ea381c8b</Single>
+</Array>
+</Single>
+<Single Name="Object" Type="{6f9dac99-8de1-4efc-8465-68ac443b7d08}" Method="IArchivable">
+<Single Name="Implementation" Type="{25e509de-33d4-4447-93f8-c9e4ea381c8b}" Method="IArchivable">
+<Single Name="DefaultViewMode" Type="string">Ld</Single>
+<List Name="NetworkList" Type="System.Collections.ArrayList">
+<Single Type="{d9a99d73-b633-47db-b876-a752acb25871}" Method="IArchivable">
+<Single Name="Title" Type="string">Start/Stop latch with thermal overload seal-in</Single>
+<List Name="NetworkItems" Type="System.Collections.ArrayList">
+<Single Type="{9873c309-1f09-4ebf-9078-42d8057ef11b}" Method="IArchivable">
+<Single Name="RValue" Type="{acfc6f68-8e3a-4af5-bf81-3dd512095a46}" Method="IArchivable">
+<Single Name="BoxType" Type="string">AND</Single>
+<Single Name="CallType" Type="string">And</Single>
+<Single Name="EN" Type="bool">False</Single>
+<Single Name="ENO" Type="bool">False</Single>
+<List Name="InputItems" Type="System.Collections.ArrayList">
+<Single Type="{827b9ec2-2032-40da-9f4e-7670ca2d55a8}" Method="IArchivable">
+<Single Name="Mode" Type="string">Sequential</Single>
+<List Name="Trees" Type="System.Collections.ArrayList">
+<Single Type="{c9b2f165-48a2-4a45-8326-3952d8a3d708}" Method="IArchivable">
+<Single Name="Operand" Type="string">xStart</Single><Single Name="Type" Type="string">BOOL</Single><Single Name="Boolean" Type="bool">True</Single>
+<Single Name="Id" Type="long">241</Single>
+</Single><Single Type="{c9b2f165-48a2-4a45-8326-3952d8a3d708}" Method="IArchivable">
+<Single Name="Operand" Type="string">xMainContactor</Single><Single Name="Type" Type="string">BOOL</Single><Single Name="Boolean" Type="bool">True</Single>
+<Single Name="Id" Type="long">242</Single>
+</Single></List>
+<Single Name="Id" Type="long">243</Single>
+</Single><Single Type="{c9b2f165-48a2-4a45-8326-3952d8a3d708}" Method="IArchivable">
+<Single Name="Operand" Type="string">xStop</Single><Single Name="Type" Type="string">BOOL</Single><Single Name="Flags" Type="{668066f2-6069-46b3-8962-8db8d13d7db2}" Method="IArchivable">
+  <Single Name="Flags" Type="int">1</Single>
+</Single>
+<Single Name="Boolean" Type="bool">True</Single>
+<Single Name="Id" Type="long">244</Single>
+</Single><Single Type="{c9b2f165-48a2-4a45-8326-3952d8a3d708}" Method="IArchivable">
+<Single Name="Operand" Type="string">xThermal</Single><Single Name="Type" Type="string">BOOL</Single><Single Name="Flags" Type="{668066f2-6069-46b3-8962-8db8d13d7db2}" Method="IArchivable">
+  <Single Name="Flags" Type="int">1</Single>
+</Single>
+<Single Name="Boolean" Type="bool">True</Single>
+<Single Name="Id" Type="long">245</Single>
+</Single></List>
+<Single Name="Id" Type="long">246</Single>
+</Single>
+<Single Name="OutputItems" Type="{f40d3e09-c02c-4522-a88c-dac23558cfc4}" Method="IArchivable">
+<List Name="OutputItems" Type="System.Collections.ArrayList">
+<Single Type="{c9b2f165-48a2-4a45-8326-3952d8a3d708}" Method="IArchivable">
+<Single Name="Operand" Type="string">xMainContactor</Single><Single Name="Type" Type="string">BOOL</Single><Single Name="Boolean" Type="bool">False</Single>
+<Single Name="Id" Type="long">247</Single>
+</Single></List>
+</Single>
+<Single Name="Id" Type="long">248</Single>
+</Single></List>
+<Single Name="Id" Type="long">249</Single>
+</Single><Single Type="{d9a99d73-b633-47db-b876-a752acb25871}" Method="IArchivable">
+<Single Name="Title" Type="string">Star-delta transition interlock</Single>
+<List Name="NetworkItems" Type="System.Collections.ArrayList">
+<Single Type="{acfc6f68-8e3a-4af5-bf81-3dd512095a46}" Method="IArchivable">
+<Single Name="BoxType" Type="string">TON</Single>
+<Single Name="CallType" Type="string">FunctionBlock</Single>
+<Single Name="EN" Type="bool">False</Single>
+<Single Name="ENO" Type="bool">False</Single>
+<Single Name="Instance" Type="{c9b2f165-48a2-4a45-8326-3952d8a3d708}" Method="IArchivable">
+<Single Name="Operand" Type="string">fbStarTimer</Single><Single Name="Type" Type="string">TON</Single><Single Name="Id" Type="long">253</Single>
+</Single>
+<Single Name="InputParam" Type="{a4f8a52c-d3f0-4c78-96a1-8a5b3b4a9f01}" Method="IArchivable">
+<List Name="Names" Type="System.Collections.ArrayList">
+<Single Type="string">IN</Single>
+<Single Type="string">PT</Single>
+</List>
+</Single>
+<List Name="InputItems" Type="System.Collections.ArrayList">
+<Single Type="{c9b2f165-48a2-4a45-8326-3952d8a3d708}" Method="IArchivable">
+<Single Name="Operand" Type="string">xMainContactor</Single><Single Name="Type" Type="string">BOOL</Single><Single Name="Boolean" Type="bool">True</Single>
+<Single Name="Id" Type="long">250</Single>
+</Single><Single Type="{c9b2f165-48a2-4a45-8326-3952d8a3d708}" Method="IArchivable">
+<Single Name="Operand" Type="string">T#6s</Single><Single Name="Type" Type="string">TIME</Single><Single Name="Id" Type="long">251</Single>
+</Single></List>
+<Single Name="OutputParam" Type="{a4f8a52c-d3f0-4c78-96a1-8a5b3b4a9f01}" Method="IArchivable">
+<List Name="Names" Type="System.Collections.ArrayList">
+<Single Type="string">Q</Single>
+</List>
+</Single>
+<Single Name="OutputItems" Type="{f40d3e09-c02c-4522-a88c-dac23558cfc4}" Method="IArchivable">
+<List Name="OutputItems" Type="System.Collections.ArrayList">
+<Single Type="{c9b2f165-48a2-4a45-8326-3952d8a3d708}" Method="IArchivable">
+<Single Name="Operand" Type="string">xStarDone</Single><Single Name="Type" Type="string">BOOL</Single><Single Name="Id" Type="long">252</Single>
+</Single></List>
+</Single>
+<Single Name="Id" Type="long">254</Single>
+</Single><Single Type="{9873c309-1f09-4ebf-9078-42d8057ef11b}" Method="IArchivable">
+<Single Name="RValue" Type="{acfc6f68-8e3a-4af5-bf81-3dd512095a46}" Method="IArchivable">
+<Single Name="BoxType" Type="string">AND</Single>
+<Single Name="CallType" Type="string">And</Single>
+<Single Name="EN" Type="bool">False</Single>
+<Single Name="ENO" Type="bool">False</Single>
+<List Name="InputItems" Type="System.Collections.ArrayList">
+<Single Type="{c9b2f165-48a2-4a45-8326-3952d8a3d708}" Method="IArchivable">
+<Single Name="Operand" Type="string">xMainContactor</Single><Single Name="Type" Type="string">BOOL</Single><Single Name="Boolean" Type="bool">True</Single>
+<Single Name="Id" Type="long">255</Single>
+</Single><Single Type="{c9b2f165-48a2-4a45-8326-3952d8a3d708}" Method="IArchivable">
+<Single Name="Operand" Type="string">xStarDone</Single><Single Name="Type" Type="string">BOOL</Single><Single Name="Flags" Type="{668066f2-6069-46b3-8962-8db8d13d7db2}" Method="IArchivable">
+  <Single Name="Flags" Type="int">1</Single>
+</Single>
+<Single Name="Boolean" Type="bool">True</Single>
+<Single Name="Id" Type="long">256</Single>
+</Single></List>
+<Single Name="Id" Type="long">257</Single>
+</Single>
+<Single Name="OutputItems" Type="{f40d3e09-c02c-4522-a88c-dac23558cfc4}" Method="IArchivable">
+<List Name="OutputItems" Type="System.Collections.ArrayList">
+<Single Type="{c9b2f165-48a2-4a45-8326-3952d8a3d708}" Method="IArchivable">
+<Single Name="Operand" Type="string">xStarContactor</Single><Single Name="Type" Type="string">BOOL</Single><Single Name="Boolean" Type="bool">False</Single>
+<Single Name="Id" Type="long">258</Single>
+</Single></List>
+</Single>
+<Single Name="Id" Type="long">259</Single>
+</Single><Single Type="{9873c309-1f09-4ebf-9078-42d8057ef11b}" Method="IArchivable">
+<Single Name="RValue" Type="{acfc6f68-8e3a-4af5-bf81-3dd512095a46}" Method="IArchivable">
+<Single Name="BoxType" Type="string">AND</Single>
+<Single Name="CallType" Type="string">And</Single>
+<Single Name="EN" Type="bool">False</Single>
+<Single Name="ENO" Type="bool">False</Single>
+<List Name="InputItems" Type="System.Collections.ArrayList">
+<Single Type="{c9b2f165-48a2-4a45-8326-3952d8a3d708}" Method="IArchivable">
+<Single Name="Operand" Type="string">xMainContactor</Single><Single Name="Type" Type="string">BOOL</Single><Single Name="Boolean" Type="bool">True</Single>
+<Single Name="Id" Type="long">260</Single>
+</Single><Single Type="{c9b2f165-48a2-4a45-8326-3952d8a3d708}" Method="IArchivable">
+<Single Name="Operand" Type="string">xStarDone</Single><Single Name="Type" Type="string">BOOL</Single><Single Name="Boolean" Type="bool">True</Single>
+<Single Name="Id" Type="long">261</Single>
+</Single></List>
+<Single Name="Id" Type="long">262</Single>
+</Single>
+<Single Name="OutputItems" Type="{f40d3e09-c02c-4522-a88c-dac23558cfc4}" Method="IArchivable">
+<List Name="OutputItems" Type="System.Collections.ArrayList">
+<Single Type="{c9b2f165-48a2-4a45-8326-3952d8a3d708}" Method="IArchivable">
+<Single Name="Operand" Type="string">xDeltaContactor</Single><Single Name="Type" Type="string">BOOL</Single><Single Name="Boolean" Type="bool">False</Single>
+<Single Name="Id" Type="long">263</Single>
+</Single></List>
+</Single>
+<Single Name="Id" Type="long">264</Single>
+</Single></List>
+<Single Name="Id" Type="long">265</Single>
+</Single><Single Type="{d9a99d73-b633-47db-b876-a752acb25871}" Method="IArchivable">
+<Single Name="Title" Type="string">Fault reset</Single>
+<List Name="NetworkItems" Type="System.Collections.ArrayList">
+<Single Type="{9873c309-1f09-4ebf-9078-42d8057ef11b}" Method="IArchivable">
+<Single Name="RValue" Type="{acfc6f68-8e3a-4af5-bf81-3dd512095a46}" Method="IArchivable">
+<Single Name="BoxType" Type="string">AND</Single>
+<Single Name="CallType" Type="string">And</Single>
+<Single Name="EN" Type="bool">False</Single>
+<Single Name="ENO" Type="bool">False</Single>
+<List Name="InputItems" Type="System.Collections.ArrayList">
+<Single Type="{c9b2f165-48a2-4a45-8326-3952d8a3d708}" Method="IArchivable">
+<Single Name="Operand" Type="string">xReset</Single><Single Name="Type" Type="string">BOOL</Single><Single Name="Boolean" Type="bool">True</Single>
+<Single Name="Id" Type="long">266</Single>
+</Single><Single Type="{c9b2f165-48a2-4a45-8326-3952d8a3d708}" Method="IArchivable">
+<Single Name="Operand" Type="string">xFaultActive</Single><Single Name="Type" Type="string">BOOL</Single><Single Name="Flags" Type="{668066f2-6069-46b3-8962-8db8d13d7db2}" Method="IArchivable">
+  <Single Name="Flags" Type="int">1</Single>
+</Single>
+<Single Name="Boolean" Type="bool">True</Single>
+<Single Name="Id" Type="long">267</Single>
+</Single></List>
+<Single Name="Id" Type="long">268</Single>
+</Single>
+<Single Name="OutputItems" Type="{f40d3e09-c02c-4522-a88c-dac23558cfc4}" Method="IArchivable">
+<List Name="OutputItems" Type="System.Collections.ArrayList">
+<Single Type="{c9b2f165-48a2-4a45-8326-3952d8a3d708}" Method="IArchivable">
+<Single Name="Operand" Type="string">xFaultLatched</Single><Single Name="Type" Type="string">BOOL</Single><Single Name="Flags" Type="{668066f2-6069-46b3-8962-8db8d13d7db2}" Method="IArchivable">
+  <Single Name="Flags" Type="int">4</Single>
+</Single>
+<Single Name="Boolean" Type="bool">False</Single>
+<Single Name="Id" Type="long">269</Single>
+</Single></List>
+</Single>
+<Single Name="Id" Type="long">270</Single>
+</Single></List>
+<Single Name="Id" Type="long">271</Single>
+</Single></List>
+</Single>
+<Single Name="Interface" Type="{a9ed5b7e-75c5-4651-af16-d2c27e98cb94}" Method="IArchivable">
+<Single Name="TextDocument" Type="{f3878285-8e4f-490b-bb1b-9acbb7eb04db}" Method="IArchivable">
+<Array Name="TextLines" Type="{a5de0b0b-1cb5-4913-ac21-9d70293ec00d}">
+<Single Type="{a5de0b0b-1cb5-4913-ac21-9d70293ec00d}" Method="IArchivable">
+  <Single Name="Id" Type="long">296</Single>
+  <Null Name="Tag" />
+  <Single Name="Text" Type="string">PROGRAM MainStarter</Single>
+</Single>
+<Single Type="{a5de0b0b-1cb5-4913-ac21-9d70293ec00d}" Method="IArchivable">
+  <Single Name="Id" Type="long">297</Single>
+  <Null Name="Tag" />
+  <Single Name="Text" Type="string">VAR_INPUT</Single>
+</Single>
+<Single Type="{a5de0b0b-1cb5-4913-ac21-9d70293ec00d}" Method="IArchivable">
+  <Single Name="Id" Type="long">298</Single>
+  <Null Name="Tag" />
+  <Single Name="Text" Type="string"> xStart : BOOL;</Single>
+</Single>
+<Single Type="{a5de0b0b-1cb5-4913-ac21-9d70293ec00d}" Method="IArchivable">
+  <Single Name="Id" Type="long">299</Single>
+  <Null Name="Tag" />
+  <Single Name="Text" Type="string"> xStop : BOOL;</Single>
+</Single>
+<Single Type="{a5de0b0b-1cb5-4913-ac21-9d70293ec00d}" Method="IArchivable">
+  <Single Name="Id" Type="long">300</Single>
+  <Null Name="Tag" />
+  <Single Name="Text" Type="string"> xThermal : BOOL;</Single>
+</Single>
+<Single Type="{a5de0b0b-1cb5-4913-ac21-9d70293ec00d}" Method="IArchivable">
+  <Single Name="Id" Type="long">301</Single>
+  <Null Name="Tag" />
+  <Single Name="Text" Type="string"> xReset : BOOL;</Single>
+</Single>
+<Single Type="{a5de0b0b-1cb5-4913-ac21-9d70293ec00d}" Method="IArchivable">
+  <Single Name="Id" Type="long">302</Single>
+  <Null Name="Tag" />
+  <Single Name="Text" Type="string"> xFaultActive : BOOL;</Single>
+</Single>
+<Single Type="{a5de0b0b-1cb5-4913-ac21-9d70293ec00d}" Method="IArchivable">
+  <Single Name="Id" Type="long">303</Single>
+  <Null Name="Tag" />
+  <Single Name="Text" Type="string">END_VAR</Single>
+</Single>
+<Single Type="{a5de0b0b-1cb5-4913-ac21-9d70293ec00d}" Method="IArchivable">
+  <Single Name="Id" Type="long">304</Single>
+  <Null Name="Tag" />
+  <Single Name="Text" Type="string">VAR_OUTPUT</Single>
+</Single>
+<Single Type="{a5de0b0b-1cb5-4913-ac21-9d70293ec00d}" Method="IArchivable">
+  <Single Name="Id" Type="long">305</Single>
+  <Null Name="Tag" />
+  <Single Name="Text" Type="string"> xMainContactor : BOOL;</Single>
+</Single>
+<Single Type="{a5de0b0b-1cb5-4913-ac21-9d70293ec00d}" Method="IArchivable">
+  <Single Name="Id" Type="long">306</Single>
+  <Null Name="Tag" />
+  <Single Name="Text" Type="string"> xStarContactor : BOOL;</Single>
+</Single>
+<Single Type="{a5de0b0b-1cb5-4913-ac21-9d70293ec00d}" Method="IArchivable">
+  <Single Name="Id" Type="long">307</Single>
+  <Null Name="Tag" />
+  <Single Name="Text" Type="string"> xDeltaContactor : BOOL;</Single>
+</Single>
+<Single Type="{a5de0b0b-1cb5-4913-ac21-9d70293ec00d}" Method="IArchivable">
+  <Single Name="Id" Type="long">308</Single>
+  <Null Name="Tag" />
+  <Single Name="Text" Type="string">END_VAR</Single>
+</Single>
+<Single Type="{a5de0b0b-1cb5-4913-ac21-9d70293ec00d}" Method="IArchivable">
+  <Single Name="Id" Type="long">309</Single>
+  <Null Name="Tag" />
+  <Single Name="Text" Type="string">VAR</Single>
+</Single>
+<Single Type="{a5de0b0b-1cb5-4913-ac21-9d70293ec00d}" Method="IArchivable">
+  <Single Name="Id" Type="long">310</Single>
+  <Null Name="Tag" />
+  <Single Name="Text" Type="string"> xStarDone : BOOL;</Single>
+</Single>
+<Single Type="{a5de0b0b-1cb5-4913-ac21-9d70293ec00d}" Method="IArchivable">
+  <Single Name="Id" Type="long">311</Single>
+  <Null Name="Tag" />
+  <Single Name="Text" Type="string"> xFaultLatched : BOOL;</Single>
+</Single>
+<Single Type="{a5de0b0b-1cb5-4913-ac21-9d70293ec00d}" Method="IArchivable">
+  <Single Name="Id" Type="long">312</Single>
+  <Null Name="Tag" />
+  <Single Name="Text" Type="string"> fbStarTimer : TON;</Single>
+</Single>
+<Single Type="{a5de0b0b-1cb5-4913-ac21-9d70293ec00d}" Method="IArchivable">
+  <Single Name="Id" Type="long">313</Single>
+  <Null Name="Tag" />
+  <Single Name="Text" Type="string">END_VAR</Single>
+</Single>
+</Array>
+</Single>
+</Single>
+</Single>
+</Single>
+<Single Type="{6198ad31-4b98-445c-927f-3258a0e82fe3}" Method="IArchivable">
+<Single Name="MetaObject" Type="{81297157-7ec9-45ce-845e-84cab2b88ade}" Method="IArchivable">
+<Single Name="Name" Type="string">InterlockCheck</Single>
+<Single Name="TypeGuid" Type="System.Guid">6f9dac99-8de1-4efc-8465-68ac443b7d08</Single>
+<Array Name="EmbeddedTypeGuids" Type="System.Guid">
+  <Single Type="System.Guid">25e509de-33d4-4447-93f8-c9e4ea381c8b</Single>
+</Array>
+</Single>
+<Single Name="Object" Type="{6f9dac99-8de1-4efc-8465-68ac443b7d08}" Method="IArchivable">
+<Single Name="Implementation" Type="{25e509de-33d4-4447-93f8-c9e4ea381c8b}" Method="IArchivable">
+<Single Name="DefaultViewMode" Type="string">Fbd</Single>
+<List Name="NetworkList" Type="System.Collections.ArrayList">
+<Single Type="{d9a99d73-b633-47db-b876-a752acb25871}" Method="IArchivable">
+<Single Name="Title" Type="string">Guard door permissive</Single>
+<List Name="NetworkItems" Type="System.Collections.ArrayList">
+<Single Type="{9873c309-1f09-4ebf-9078-42d8057ef11b}" Method="IArchivable">
+<Single Name="RValue" Type="{acfc6f68-8e3a-4af5-bf81-3dd512095a46}" Method="IArchivable">
+<Single Name="BoxType" Type="string">AND</Single>
+<Single Name="CallType" Type="string">And</Single>
+<Single Name="EN" Type="bool">False</Single>
+<Single Name="ENO" Type="bool">False</Single>
+<List Name="InputItems" Type="System.Collections.ArrayList">
+<Single Type="{c9b2f165-48a2-4a45-8326-3952d8a3d708}" Method="IArchivable">
+<Single Name="Operand" Type="string">xGuardClosed</Single><Single Name="Type" Type="string">BOOL</Single><Single Name="Boolean" Type="bool">True</Single>
+<Single Name="Id" Type="long">272</Single>
+</Single><Single Type="{c9b2f165-48a2-4a45-8326-3952d8a3d708}" Method="IArchivable">
+<Single Name="Operand" Type="string">xGuardLocked</Single><Single Name="Type" Type="string">BOOL</Single><Single Name="Boolean" Type="bool">True</Single>
+<Single Name="Id" Type="long">273</Single>
+</Single></List>
+<Single Name="Id" Type="long">274</Single>
+</Single>
+<Single Name="OutputItems" Type="{f40d3e09-c02c-4522-a88c-dac23558cfc4}" Method="IArchivable">
+<List Name="OutputItems" Type="System.Collections.ArrayList">
+<Single Type="{c9b2f165-48a2-4a45-8326-3952d8a3d708}" Method="IArchivable">
+<Single Name="Operand" Type="string">xPermissive</Single><Single Name="Type" Type="string">BOOL</Single><Single Name="Boolean" Type="bool">False</Single>
+<Single Name="Id" Type="long">275</Single>
+</Single></List>
+</Single>
+<Single Name="Id" Type="long">276</Single>
+</Single></List>
+<Single Name="Id" Type="long">277</Single>
+</Single><Single Type="{d9a99d73-b633-47db-b876-a752acb25871}" Method="IArchivable">
+<Single Name="Title" Type="string">E-Stop channel agreement</Single>
+<List Name="NetworkItems" Type="System.Collections.ArrayList">
+<Single Type="{9873c309-1f09-4ebf-9078-42d8057ef11b}" Method="IArchivable">
+<Single Name="RValue" Type="{acfc6f68-8e3a-4af5-bf81-3dd512095a46}" Method="IArchivable">
+<Single Name="BoxType" Type="string">EQ</Single>
+<Single Name="CallType" Type="string">Eq</Single>
+<Single Name="EN" Type="bool">False</Single>
+<Single Name="ENO" Type="bool">False</Single>
+<Single Name="InputParam" Type="{a4f8a52c-d3f0-4c78-96a1-8a5b3b4a9f01}" Method="IArchivable">
+<List Name="Names" Type="System.Collections.ArrayList">
+<Single Type="string">IN1</Single>
+<Single Type="string">IN2</Single>
+</List>
+</Single>
+<List Name="InputItems" Type="System.Collections.ArrayList">
+<Single Type="{c9b2f165-48a2-4a45-8326-3952d8a3d708}" Method="IArchivable">
+<Single Name="Operand" Type="string">xEStopCh1</Single><Single Name="Type" Type="string">BOOL</Single><Single Name="Boolean" Type="bool">True</Single>
+<Single Name="Id" Type="long">278</Single>
+</Single><Single Type="{c9b2f165-48a2-4a45-8326-3952d8a3d708}" Method="IArchivable">
+<Single Name="Operand" Type="string">xEStopCh2</Single><Single Name="Type" Type="string">BOOL</Single><Single Name="Boolean" Type="bool">True</Single>
+<Single Name="Id" Type="long">279</Single>
+</Single></List>
+<Single Name="Id" Type="long">280</Single>
+</Single>
+<Single Name="OutputItems" Type="{f40d3e09-c02c-4522-a88c-dac23558cfc4}" Method="IArchivable">
+<List Name="OutputItems" Type="System.Collections.ArrayList">
+<Single Type="{c9b2f165-48a2-4a45-8326-3952d8a3d708}" Method="IArchivable">
+<Single Name="Operand" Type="string">xEStopOk</Single><Single Name="Type" Type="string">BOOL</Single><Single Name="Boolean" Type="bool">False</Single>
+<Single Name="Id" Type="long">281</Single>
+</Single></List>
+</Single>
+<Single Name="Id" Type="long">282</Single>
+</Single></List>
+<Single Name="Id" Type="long">283</Single>
+</Single></List>
+</Single>
+<Single Name="Interface" Type="{a9ed5b7e-75c5-4651-af16-d2c27e98cb94}" Method="IArchivable">
+<Single Name="TextDocument" Type="{f3878285-8e4f-490b-bb1b-9acbb7eb04db}" Method="IArchivable">
+<Array Name="TextLines" Type="{a5de0b0b-1cb5-4913-ac21-9d70293ec00d}">
+<Single Type="{a5de0b0b-1cb5-4913-ac21-9d70293ec00d}" Method="IArchivable">
+  <Single Name="Id" Type="long">314</Single>
+  <Null Name="Tag" />
+  <Single Name="Text" Type="string">FUNCTION_BLOCK InterlockCheck</Single>
+</Single>
+<Single Type="{a5de0b0b-1cb5-4913-ac21-9d70293ec00d}" Method="IArchivable">
+  <Single Name="Id" Type="long">315</Single>
+  <Null Name="Tag" />
+  <Single Name="Text" Type="string">VAR_INPUT</Single>
+</Single>
+<Single Type="{a5de0b0b-1cb5-4913-ac21-9d70293ec00d}" Method="IArchivable">
+  <Single Name="Id" Type="long">316</Single>
+  <Null Name="Tag" />
+  <Single Name="Text" Type="string"> xGuardClosed : BOOL;</Single>
+</Single>
+<Single Type="{a5de0b0b-1cb5-4913-ac21-9d70293ec00d}" Method="IArchivable">
+  <Single Name="Id" Type="long">317</Single>
+  <Null Name="Tag" />
+  <Single Name="Text" Type="string"> xGuardLocked : BOOL;</Single>
+</Single>
+<Single Type="{a5de0b0b-1cb5-4913-ac21-9d70293ec00d}" Method="IArchivable">
+  <Single Name="Id" Type="long">318</Single>
+  <Null Name="Tag" />
+  <Single Name="Text" Type="string"> xEStopCh1 : BOOL;</Single>
+</Single>
+<Single Type="{a5de0b0b-1cb5-4913-ac21-9d70293ec00d}" Method="IArchivable">
+  <Single Name="Id" Type="long">319</Single>
+  <Null Name="Tag" />
+  <Single Name="Text" Type="string"> xEStopCh2 : BOOL;</Single>
+</Single>
+<Single Type="{a5de0b0b-1cb5-4913-ac21-9d70293ec00d}" Method="IArchivable">
+  <Single Name="Id" Type="long">320</Single>
+  <Null Name="Tag" />
+  <Single Name="Text" Type="string">END_VAR</Single>
+</Single>
+<Single Type="{a5de0b0b-1cb5-4913-ac21-9d70293ec00d}" Method="IArchivable">
+  <Single Name="Id" Type="long">321</Single>
+  <Null Name="Tag" />
+  <Single Name="Text" Type="string">VAR_OUTPUT</Single>
+</Single>
+<Single Type="{a5de0b0b-1cb5-4913-ac21-9d70293ec00d}" Method="IArchivable">
+  <Single Name="Id" Type="long">322</Single>
+  <Null Name="Tag" />
+  <Single Name="Text" Type="string"> xPermissive : BOOL;</Single>
+</Single>
+<Single Type="{a5de0b0b-1cb5-4913-ac21-9d70293ec00d}" Method="IArchivable">
+  <Single Name="Id" Type="long">323</Single>
+  <Null Name="Tag" />
+  <Single Name="Text" Type="string"> xEStopOk : BOOL;</Single>
+</Single>
+<Single Type="{a5de0b0b-1cb5-4913-ac21-9d70293ec00d}" Method="IArchivable">
+  <Single Name="Id" Type="long">324</Single>
+  <Null Name="Tag" />
+  <Single Name="Text" Type="string">END_VAR</Single>
+</Single>
+</Array>
+</Single>
+</Single>
+</Single>
+</Single>
+<Single Type="{6198ad31-4b98-445c-927f-3258a0e82fe3}" Method="IArchivable">
+<Single Name="MetaObject" Type="{81297157-7ec9-45ce-845e-84cab2b88ade}" Method="IArchivable">
+<Single Name="Name" Type="string">ScaleSpeed_IL</Single>
+<Single Name="TypeGuid" Type="System.Guid">6f9dac99-8de1-4efc-8465-68ac443b7d08</Single>
+<Array Name="EmbeddedTypeGuids" Type="System.Guid">
+  <Single Type="System.Guid">25e509de-33d4-4447-93f8-c9e4ea381c8b</Single>
+</Array>
+</Single>
+<Single Name="Object" Type="{6f9dac99-8de1-4efc-8465-68ac443b7d08}" Method="IArchivable">
+<Single Name="Implementation" Type="{25e509de-33d4-4447-93f8-c9e4ea381c8b}" Method="IArchivable">
+<Single Name="DefaultViewMode" Type="string">Il</Single>
+<List Name="NetworkList" Type="System.Collections.ArrayList">
+<Single Type="{d9a99d73-b633-47db-b876-a752acb25871}" Method="IArchivable">
+<Single Name="Title" Type="string">Scale raw speed to percent</Single>
+<List Name="NetworkItems" Type="System.Collections.ArrayList">
+<Single Type="{acfc6f68-8e3a-4af5-bf81-3dd512095a46}" Method="IArchivable">
+<Single Name="BoxType" Type="string">EXECUTE</Single>
+<Single Name="CallType" Type="string">Operator</Single>
+<Single Name="EN" Type="bool">False</Single>
+<Single Name="ENO" Type="bool">False</Single>
+<Single Name="ProvidesSTSnippet" Type="bool">True</Single>
+<Single Name="STSnippet" Type="{f3878285-8e4f-490b-bb1b-9acbb7eb04db}" Method="IArchivable">
+<Array Name="TextLines" Type="{a5de0b0b-1cb5-4913-ac21-9d70293ec00d}">
+<Single Type="{a5de0b0b-1cb5-4913-ac21-9d70293ec00d}" Method="IArchivable">
+  <Single Name="Id" Type="long">284</Single>
+  <Null Name="Tag" />
+  <Single Name="Text" Type="string">LD rRawSpeed</Single>
+</Single>
+<Single Type="{a5de0b0b-1cb5-4913-ac21-9d70293ec00d}" Method="IArchivable">
+  <Single Name="Id" Type="long">285</Single>
+  <Null Name="Tag" />
+  <Single Name="Text" Type="string">MUL 40</Single>
+</Single>
+<Single Type="{a5de0b0b-1cb5-4913-ac21-9d70293ec00d}" Method="IArchivable">
+  <Single Name="Id" Type="long">286</Single>
+  <Null Name="Tag" />
+  <Single Name="Text" Type="string">DIV 100</Single>
+</Single>
+<Single Type="{a5de0b0b-1cb5-4913-ac21-9d70293ec00d}" Method="IArchivable">
+  <Single Name="Id" Type="long">287</Single>
+  <Null Name="Tag" />
+  <Single Name="Text" Type="string">ST ScaleSpeed_IL</Single>
+</Single>
+</Array>
+</Single>
+<Single Name="Id" Type="long">288</Single>
+</Single></List>
+<Single Name="Id" Type="long">289</Single>
+</Single></List>
+</Single>
+<Single Name="Interface" Type="{a9ed5b7e-75c5-4651-af16-d2c27e98cb94}" Method="IArchivable">
+<Single Name="TextDocument" Type="{f3878285-8e4f-490b-bb1b-9acbb7eb04db}" Method="IArchivable">
+<Array Name="TextLines" Type="{a5de0b0b-1cb5-4913-ac21-9d70293ec00d}">
+<Single Type="{a5de0b0b-1cb5-4913-ac21-9d70293ec00d}" Method="IArchivable">
+  <Single Name="Id" Type="long">325</Single>
+  <Null Name="Tag" />
+  <Single Name="Text" Type="string">FUNCTION ScaleSpeed_IL : REAL</Single>
+</Single>
+<Single Type="{a5de0b0b-1cb5-4913-ac21-9d70293ec00d}" Method="IArchivable">
+  <Single Name="Id" Type="long">326</Single>
+  <Null Name="Tag" />
+  <Single Name="Text" Type="string">VAR_INPUT</Single>
+</Single>
+<Single Type="{a5de0b0b-1cb5-4913-ac21-9d70293ec00d}" Method="IArchivable">
+  <Single Name="Id" Type="long">327</Single>
+  <Null Name="Tag" />
+  <Single Name="Text" Type="string"> rRawSpeed : REAL;</Single>
+</Single>
+<Single Type="{a5de0b0b-1cb5-4913-ac21-9d70293ec00d}" Method="IArchivable">
+  <Single Name="Id" Type="long">328</Single>
+  <Null Name="Tag" />
+  <Single Name="Text" Type="string">END_VAR</Single>
+</Single>
+</Array>
+</Single>
+</Single>
+</Single>
+</Single>
+  </List2>
+  </StructuredView>
+</ExportFile>

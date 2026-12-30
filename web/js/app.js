@@ -16,8 +16,8 @@ import { renderRungCards, renderSfcCard } from "./ui_rungs.js";
 import { applyI18n } from "./i18n.js";
 
 const PREFS = "open-codito-";
-const DEMOS = { conveyor: "conveyor_demo.xml", pump: "pump_station.exp" };
-const DEFAULT_DEMO = "conveyor";
+const DEMOS = { packaging: "packaging_line.export", starter: "motor_starter_ld.export", conveyor: "conveyor_demo.xml", pump: "pump_station.exp" };
+const DEFAULT_DEMO = "packaging";
 const byId = (id) => document.getElementById(id);
 
 const state = { payload: null, errors: [], counts: null, activeTab: "pous", pouMode: "canvas", activeProjectIndex: 0, activePou: null, bulkView: "auto", pouOverrides: {}, hwLoaded: false, userPicked: false, loadSeq: 0 };

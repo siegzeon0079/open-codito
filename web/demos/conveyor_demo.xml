@@ -83,6 +83,73 @@ END_IF</xhtml></ST>
           </SFC>
         </body>
       </pou>
+      <pou name="CFC_Sorter" pouType="functionBlock">
+        <interface>
+          <inputVars>
+            <variable name="xBoxDetected"><type><BOOL/></type></variable>
+            <variable name="iBatchSize"><type><INT/></type></variable>
+          </inputVars>
+          <outputVars>
+            <variable name="xBatchFull"><type><BOOL/></type></variable>
+            <variable name="iCountOut"><type><INT/></type></variable>
+          </outputVars>
+        </interface>
+        <body>
+          <addData>
+            <data name="http://www.3s-software.com/plcopenxml/cfc">
+              <CFC>
+                <inVariable localId="10">
+                  <position x="20" y="40"/>
+                  <expression>xBoxDetected</expression>
+                </inVariable>
+                <inVariable localId="13">
+                  <position x="20" y="150"/>
+                  <expression>iBatchSize</expression>
+                </inVariable>
+                <block localId="11" executionOrderId="1" typeName="R_TRIG">
+                  <position x="120" y="30"/>
+                  <inputVariables>
+                    <variable formalParameter="CLK">
+                      <connectionPointIn>
+                        <connection refLocalId="10"/>
+                      </connectionPointIn>
+                    </variable>
+                  </inputVariables>
+                </block>
+                <block localId="12" executionOrderId="2" typeName="CTU">
+                  <position x="240" y="60"/>
+                  <inputVariables>
+                    <variable formalParameter="CU">
+                      <connectionPointIn>
+                        <connection refLocalId="11" formalParameter="Q"/>
+                      </connectionPointIn>
+                    </variable>
+                    <variable formalParameter="PV">
+                      <connectionPointIn>
+                        <connection refLocalId="13"/>
+                      </connectionPointIn>
+                    </variable>
+                  </inputVariables>
+                </block>
+                <outVariable localId="14" executionOrderId="3">
+                  <position x="380" y="50"/>
+                  <expression>xBatchFull</expression>
+                  <connectionPointIn>
+                    <connection refLocalId="12" formalParameter="Q"/>
+                  </connectionPointIn>
+                </outVariable>
+                <outVariable localId="15" executionOrderId="4">
+                  <position x="380" y="140"/>
+                  <expression>iCountOut</expression>
+                  <connectionPointIn>
+                    <connection refLocalId="12" formalParameter="CV"/>
+                  </connectionPointIn>
+                </outVariable>
+              </CFC>
+            </data>
+          </addData>
+        </body>
+      </pou>
     </pous>
   </types>
   <instances>
@@ -99,6 +166,13 @@ END_IF</xhtml></ST>
             <variable name="gSpeedMax"><type><derived name="INT"/></type></variable>
             <variable name="gSpeedLimited"><type><derived name="BOOL"/></type></variable>
           </globalVars>
+          <addData>
+            <data name="http://www.3s-software.com/plcopenxml/datatype">
+              <dataType name="ST_ConveyorData">
+                <baseType><derived name="DINT"/></baseType>
+              </dataType>
+            </data>
+          </addData>
         </resource>
       </configuration>
     </configurations>
