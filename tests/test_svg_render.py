@@ -313,53 +313,22 @@ def test_render_nwl_networks_cards_and_dedup_en() -> None:
 
 
 def test_nwl_long_box_and_operand_clearance() -> None:
-    long_type = "AMP_SCL_Command_Execute"
-    long_op = "AMP_SCL_Command_Execute_Input_A"
+    long_type, long_op = "AMP_SCL_Command_Execute", "AMP_SCL_Command_Execute_Input_A"
     nwl = {
-        "mode": "Ld",
-        "networks": 1,
-        "network_details": [
-            {
-                "index": 1,
-                "title": "Long FB fit",
-                "out_commented": False,
-                "contacts": [],
-                "coils": [],
-                "operations": [],
-                "fb_calls": [
-                    {
-                        "box_type": long_type,
-                        "en": True,
-                        "eno": True,
-                        "inputs": {"IN": long_op},
-                        "outputs": {"OUT": "xDone"},
-                        "id": 1,
-                    }
-                ],
-                "rungs": ["raw rung text should stay hidden"],
-            }
-        ],
+        "mode": "Ld", "networks": 1,
+        "network_details": [{
+            "index": 1, "title": "Long FB fit", "out_commented": False,
+            "contacts": [], "coils": [], "operations": [], "rungs": ["raw rung text should stay hidden"],
+            "fb_calls": [{"box_type": long_type, "en": True, "eno": True,
+                          "inputs": {"IN": long_op}, "outputs": {"OUT": "xDone"}, "id": 1}],
+        }],
     }
-    pou = PouInfo(name="LongPou", pou_type="program", language="LD", nwl=nwl)
-    card = render_nwl_networks(pou)[0]
+    card = render_nwl_networks(PouInfo(name="LongPou", pou_type="program", language="LD", nwl=nwl))[0]
     root = ET.fromstring(card["svg"])
-    # Dynamic box width accommodates long FB type.
-    box_rects = [
-        float(el.attrib["width"])
-        for el in root.iter(RECT)
-        if el.attrib.get("width", "").replace(".", "").isdigit()
-    ]
-    assert max(box_rects) > 190.0
-    # Input operand text never crosses left power rail (x=32).
-    op_el = next(
-        el
-        for el in root.iter("{http://www.w3.org/2000/svg}text")
-        if el.attrib.get("data-sim-tag") == long_op
-    )
-    anchor_x = float(op_el.attrib["x"])
-    est_width = len(op_el.text or "") * 6.0
-    assert anchor_x - est_width > 32.0
-    # Redundant raw rung text is omitted on graphical networks.
+    widths = [float(el.attrib["width"]) for el in root.iter(RECT) if el.attrib.get("width", "100%") != "100%"]
+    assert max(widths) > 190.0
+    op_el = next(el for el in root.iter("{http://www.w3.org/2000/svg}text") if el.attrib.get("data-sim-tag") == long_op)
+    assert float(op_el.attrib["x"]) - len(op_el.text or "") * 6.0 > 32.0
     assert "raw rung text should stay hidden" not in card["svg"]
 
 
@@ -391,3 +360,24 @@ def test_sfc_iec_61131_3_parity() -> None:
     assert len(polys) == 1
     assert polys[0].attrib.get("marker-end") == "url(#sfc-arrow)"
     assert "stroke-dasharray" not in polys[0].attrib
+
+
+def test_cfc_grid_layout_no_overlap_and_wire_order() -> None:
+    cfc = {
+        "inVariables": [{"localId": "1", "expression": "bIn", "pos": (2, 4)}],
+        "outVariables": [{"localId": "2", "expression": "bOut", "pos": (18, 4)}],
+        "blocks": [
+            {"localId": str(10 + i), "typeName": "R_TRIG", "instanceName": f"fb{i + 1}",
+             "pos": (10, 4 + i * 3), "inputs": ["CLK"], "outputs": ["Q"]} for i in range(3)
+        ],
+        "wires": [{"wire_id": "w1", "from_id": "1", "from_pin": "", "to_id": "10", "to_pin": "CLK"}],
+        "comments": ["note"],
+    }
+    svg = render_cfc_svg(PouInfo(name="CfcGrid", pou_type="program", language="CFC", cfc=cfc))
+    root = ET.fromstring(svg)
+    assert svg.index("data-sim-wire-id") < svg.index('data-sim-tag="cfc.block')
+    b_rects = [(float(g.find(RECT).attrib["y"]), float(g.find(RECT).attrib["height"]))
+               for g in root.iter() if "cfc.block" in g.attrib.get("data-sim-tag", "")]
+    assert b_rects[0][0] + b_rects[0][1] < b_rects[1][0] and b_rects[1][0] + b_rects[1][1] < b_rects[2][0]
+    assert all(r.attrib.get("rx") == "0" for r in root.iter(RECT) if r.attrib.get("width") != "100%")
+    assert "var(--svg-hdr" in svg
