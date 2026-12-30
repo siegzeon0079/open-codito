@@ -31,13 +31,11 @@ from .svg_common import (
 
 MIN_LAD_WIDTH = 920.0
 RAIL_L = 32.0
-BOX_W = 148.0
 BOX_HDR_H = 24
 PIN_H = 20
-BOX_GAP = 104.0
 CONTACT_STEP = 96.0
 COIL_SPACING = 88.0
-TAG_CLIP = 22
+TAG_CLIP = 26
 
 _COIL_MODS = {
     "SET": "S", "S": "S", "RESET": "R", "R": "R",
@@ -60,13 +58,36 @@ def _box_pins(rec: dict[str, Any]) -> tuple[list[tuple[str, str]], list[tuple[st
     return inputs, outputs
 
 
+def _skip_pin_operand(pin: str, operand: str) -> bool:
+    """True when an EN/ENO operand should not be drawn as an external tag."""
+    return pin.upper() in ("EN", "ENO") and (operand.upper() in ("", "RAIL") or "(" in operand)
+
+
+def _operand_width(pins: list[tuple[str, str]]) -> float:
+    """Horizontal clearance needed for external operand tags on one box side."""
+    max_chars = max(
+        (len(clip(op, TAG_CLIP)) for pin, op in pins if op and not _skip_pin_operand(pin, op)),
+        default=0,
+    )
+    return max_chars * 6.4 + 26.0 if max_chars else 0.0
+
+
+def _box_width(rec: dict[str, Any], inputs: list[tuple[str, str]], outputs: list[tuple[str, str]]) -> float:
+    """Dynamic box width so long FB type names fit inside the shaded header."""
+    box_type = str(rec.get("box_type") or "FB")
+    max_in = max((len(p) for p, _ in inputs), default=0)
+    max_out = max((len(p) for p, _ in outputs), default=0)
+    return min(340.0, max(140.0, len(box_type) * 7.8 + 24.0, (max_in + max_out) * 6.5 + 32.0))
+
+
 def _net_height(net: dict[str, Any]) -> int:
     """Vertical space for one network band (rails, boxes, annotations)."""
     boxes = list(net.get("fb_calls") or []) + list(net.get("operations") or [])
+    has_graphics = bool(boxes or net.get("contacts") or net.get("coils"))
     max_pins = max((max(len(_box_pins(b)[0]), len(_box_pins(b)[1])) for b in boxes), default=0)
     below_ry = max(48, (max_pins - 1) * PIN_H + 34) if max_pins else 48
     height = 72 + below_ry
-    if net.get("rungs"):
+    if net.get("rungs") and not has_graphics:
         height += 20
     height += 18 * len(net.get("parallel_branches") or [])
     return height
@@ -107,37 +128,37 @@ def _coil(cx: float, ry: float, rec: dict[str, Any], nid: str, tg: str) -> list[
     return out
 
 
-def _box(bx: float, ry: float, rec: dict[str, Any], nid: str, tg: str) -> list[str]:
+def _box(bx: float, ry: float, box_w: float, rec: dict[str, Any], nid: str, tg: str) -> list[str]:
     """IEC 61131-3 FB/operator box with shaded header and external operand tags."""
     inputs, outputs = _box_pins(rec)
     rows = max(1, max(len(inputs), len(outputs)))
     bh = BOX_HDR_H + rows * PIN_H + 8
     by = ry - BOX_HDR_H - 12  # Align EN/ENO (row 0) dead flush with rung wire ry.
+    box_type = str(rec.get("box_type") or "FB")
+    hdr_limit = max(8, int((box_w - 16.0) / 7.2))
     out = [f"<g{sim_attrs(node_id=nid, tag=tg)}>"]
     if rec.get("instance"):
-        out.append(text(bx + BOX_W / 2, by - 6, str(rec["instance"]), size=10, fill=TEXT_MUTED, anchor="middle"))
-    out.append(rect(bx, by, BOX_W, bh, fill=BOX_BG, rx=3))
-    out.append(rect(bx, by, BOX_W, BOX_HDR_H, fill=BOX_HDR, rx=0))
-    out.append(line(bx, by + BOX_HDR_H, bx + BOX_W, by + BOX_HDR_H, sw=1))
-    out.append(text(bx + BOX_W / 2, by + 16, str(rec.get("box_type") or "FB"), size=12, anchor="middle"))
+        out.append(text(bx + box_w / 2, by - 6, str(rec["instance"]), size=10, fill=TEXT_MUTED, anchor="middle"))
+    out.append(rect(bx, by, box_w, bh, fill=BOX_BG, rx=3))
+    out.append(rect(bx, by, box_w, BOX_HDR_H, fill=BOX_HDR, rx=0))
+    out.append(line(bx, by + BOX_HDR_H, bx + box_w, by + BOX_HDR_H, sw=1))
+    out.append(text(bx + box_w / 2, by + 16, clip(box_type, hdr_limit), size=12, anchor="middle"))
     for i, (pin, operand) in enumerate(inputs):
         py = by + BOX_HDR_H + 12 + i * PIN_H
         out.append(line(bx, py, bx - 10, py, sw=1.5))
         out.append(text(bx + 7, py + 4, pin, size=10))
-        skip = pin.upper() == "EN" and (operand.upper() in ("", "RAIL") or "(" in operand)
-        if operand and not skip:
+        if operand and not _skip_pin_operand(pin, operand):
             out.append(
                 text(bx - 14, py + 4, clip(operand, TAG_CLIP), size=10, anchor="end", extra=sim_attrs(tag=operand))
             )
     for i, (pin, operand) in enumerate(outputs):
         py = by + BOX_HDR_H + 12 + i * PIN_H
-        out.append(line(bx + BOX_W, py, bx + BOX_W + 10, py, sw=1.5))
-        out.append(text(bx + BOX_W - 7, py + 4, pin, size=10, anchor="end"))
-        skip = pin.upper() == "ENO" and operand.upper() in ("", "RAIL")
-        if operand and not skip:
+        out.append(line(bx + box_w, py, bx + box_w + 10, py, sw=1.5))
+        out.append(text(bx + box_w - 7, py + 4, pin, size=10, anchor="end"))
+        if operand and not _skip_pin_operand(pin, operand):
             out.append(
                 text(
-                    bx + BOX_W + 14, py + 4, clip(operand, TAG_CLIP),
+                    bx + box_w + 14, py + 4, clip(operand, TAG_CLIP),
                     size=10, anchor="start", extra=sim_attrs(tag=operand),
                 )
             )
@@ -168,41 +189,53 @@ def _render_network_body(
     if net.get("out_commented"):
         return [text(MARGIN, top_y + 28, "network commented out", size=11, fill=TEXT_MUTED)], MIN_LAD_WIDTH, 52
 
-    n_contacts = len(net_ids["contacts"])
-    n_boxes = len(net_ids["boxes"])
-    n_coils = len(net_ids["coils"])
-    content_right = RAIL_L + 40 + n_contacts * CONTACT_STEP + n_boxes * (BOX_W + BOX_GAP) + n_coils * COIL_SPACING + 90
-    width = max(MIN_LAD_WIDTH, content_right)
-    rail_r = width - 32.0
     ry = top_y + 68.0
-    body = [
-        line(RAIL_L, top_y + 8, RAIL_L, top_y + height - 8, sw=2.5),
-        line(rail_r, top_y + 8, rail_r, top_y + height - 8, sw=2.5),
-    ]
+    body: list[str] = []
     prev_x, prev_nid = RAIL_L, "rail"
+    prev_right_clear = RAIL_L + 12.0
     for nid, tg, rec in net_ids["contacts"]:
         cx = prev_x + 56
         body.append(_segment(prev_x, ry, cx - 12, ry, wires.next_wire_id(prev_nid, nid)))
         body.extend(_contact(cx, ry, rec, nid, tg))
         prev_x, prev_nid = cx + 12, nid
+        prev_right_clear = max(prev_right_clear, prev_x + 36.0)
     for nid, tg, rec in net_ids["boxes"]:
-        bx = prev_x + BOX_GAP
+        inputs, outputs = _box_pins(rec)
+        box_w = _box_width(rec, inputs, outputs)
+        left_w = _operand_width(inputs)
+        right_w = _operand_width(outputs)
+        bx = max(prev_x + 56.0, prev_right_clear + left_w)
         body.append(_segment(prev_x, ry, bx, ry, wires.next_wire_id(prev_nid, nid)))
-        body.extend(_box(bx, ry, rec, nid, tg))
-        prev_x, prev_nid = bx + BOX_W, nid
+        body.extend(_box(bx, ry, box_w, rec, nid, tg))
+        prev_x, prev_nid = bx + box_w, nid
+        prev_right_clear = bx + box_w + right_w
+    n_coils = len(net_ids["coils"])
     if n_coils:
-        first_coil_x = rail_r - 44.0 - (n_coils - 1) * COIL_SPACING
+        min_first_coil = prev_right_clear + 44.0
+        target_first_coil = MIN_LAD_WIDTH - 32.0 - 44.0 - (n_coils - 1) * COIL_SPACING
+        first_coil_x = max(min_first_coil, target_first_coil)
+        width = max(MIN_LAD_WIDTH, first_coil_x + (n_coils - 1) * COIL_SPACING + 76.0)
+        rail_r = width - 32.0
         for idx, (nid, tg, rec) in enumerate(net_ids["coils"]):
             cx = first_coil_x + idx * COIL_SPACING
             body.append(_segment(prev_x, ry, cx - 14, ry, wires.next_wire_id(prev_nid, nid)))
             body.extend(_coil(cx, ry, rec, nid, tg))
             prev_x, prev_nid = cx + 14, nid
+    else:
+        width = max(MIN_LAD_WIDTH, prev_right_clear + 48.0, prev_x + 64.0)
+        rail_r = width - 32.0
     body.append(_segment(prev_x, ry, rail_r, ry, wires.next_wire_id(prev_nid, "end")))
+    rails = [
+        line(RAIL_L, top_y + 8, RAIL_L, top_y + height - 8, sw=2.5),
+        line(rail_r, top_y + 8, rail_r, top_y + height - 8, sw=2.5),
+    ]
+    body = rails + body
+    has_graphics = bool(net_ids["contacts"] or net_ids["boxes"] or net_ids["coils"])
     for br in net.get("parallel_branches") or []:
         joined = ", ".join(str(b) for b in (br.get("branches") or []))
         label = f"parallel: {br.get('input', '')} -> {joined}"
         body.append(text(MARGIN + 16, top_y + height - 28, label, size=10, fill=TEXT_MUTED))
-    if net.get("rungs"):
+    if net.get("rungs") and not has_graphics:
         body.append(text(MARGIN + 16, top_y + height - 10, str(net["rungs"][0]), size=11, fill=TEXT_MUTED))
     return body, width, height
 
