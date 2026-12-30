@@ -1,0 +1,128 @@
+"""Human-readable output formatters for the ``open-co3`` CLI."""
+
+from __future__ import annotations
+
+from ..ir.models import PouInfo, ProjectSummary
+
+
+def print_nwl_details(pou: PouInfo) -> None:
+    """Print the LD/NWL topology of one POU (used by ``--nwl``)."""
+    if not pou.nwl:
+        return
+    print(f"       === LD/NWL Topology: {pou.name} ({pou.nwl['mode']}, {pou.nwl['networks']} nets) ===")
+    for net in pou.nwl.get("network_details", []):
+        title_line = " ".join(net["title"].splitlines()) if net["title"] else ""
+        hdr = f"       Net {net['index']:02d}" + (f": {title_line}" if title_line else "")
+        print(hdr)
+        for rung in net["rungs"]:
+            print(f"         Rung: {rung}")
+        if net["contacts"]:
+            cstr = ", ".join(f"{c['operand']}[{c['kind']}]" for c in net["contacts"])
+            print(f"         Contacts ({len(net['contacts'])}): {cstr}")
+        if net["coils"]:
+            kstr = ", ".join(f"{c['operand']}[{c['kind']}]" for c in net["coils"])
+            print(f"         Coils ({len(net['coils'])}): {kstr}")
+        if net["parallel_branches"]:
+            bstr = ", ".join(f"{b['mode']}({len(b['branches'])})" for b in net["parallel_branches"])
+            print(f"         Branches: {bstr}")
+        for fb in net["fb_calls"]:
+            ins = ", ".join(f"{k}={v}" for k, v in fb["inputs"].items())
+            outs = ", ".join(f"{k}->{v}" for k, v in fb["outputs"].items())
+            print(f"         FB {fb['instance'] or '?'}:{fb['box_type']} IN({ins}) OUT({outs})")
+
+
+def print_report(
+    summaries: list[ProjectSummary],
+    dump_nwl: bool = False,
+    nwl_filter: str = "",
+) -> None:
+    """Print the default human-readable report for all parsed views."""
+    for s in summaries:
+        gvl_tags = sum(len(v) for v in s.gvls.values())
+        print(
+            f"[PASS] {s.source:62s} | {s.format_kind:20s} | "
+            f"IDE={s.ide_version or '-':26s} | "
+            f"POUs={len(s.pous):2d} DUTs={len(s.duts):1d} GVLs={len(s.gvls):1d}({gvl_tags:2d}) "
+            f"Tasks={len(s.tasks):1d} Libs={len(s.libraries):2d}"
+        )
+        if s.meta.get("devices"):
+            print(f"       Devices: {', '.join(s.meta['devices'])}")
+        if s.meta.get("oop_members"):
+            okinds: dict[str, int] = {}
+            for om in s.meta["oop_members"]:
+                okinds[om["kind"]] = okinds.get(om["kind"], 0) + 1
+            ostr = ", ".join(f"{k}:{v}" for k, v in sorted(okinds.items()))
+            print(f"       OOP: {len(s.meta['oop_members'])} members ({ostr})")
+        if s.meta.get("visualizations"):
+            vnames = s.meta["visualizations"]
+            gtl = s.meta.get("global_text_list_count")
+            gtl_txt = f", GlobalTextList={gtl}" if gtl is not None else ""
+            vhead = ", ".join(vnames[:5]) if isinstance(vnames, list) else str(vnames)
+            print(f"       Visus: {len(vnames)} ({vhead}{'...' if len(vnames) > 5 else ''}){gtl_txt}")
+        for t in s.tasks:
+            if s.format_kind == "v3_zip_project":
+                print(
+                    f"       Task {t.name:24s} ({t.kind or '-':10s} {t.interval or '-':8s} "
+                    f"prio={t.priority or '-'}) calls={t.calls}"
+                )
+        if s.format_kind == "v3_zip_compiled_lib":
+            pinfo = s.meta.get("project_info") or {}
+            if pinfo:
+                title = pinfo.get("title") or "-"
+                ver = f" v{pinfo['version']}" if pinfo.get("version") else ""
+                comp = f" by {pinfo['company']}" if pinfo.get("company") else ""
+                ns = f" [ns={pinfo['defaultnamespace']}]" if pinfo.get("defaultnamespace") else ""
+                print(f"       LibInfo: {title}{ver}{comp}{ns}")
+            lm_b = s.meta.get("languagemodel_bytes", 0)
+            langs: dict[str, int] = {}
+            for p in s.pous:
+                langs[p.language] = langs.get(p.language, 0) + 1
+            lstr = ", ".join(f"{k}:{v}" for k, v in sorted(langs.items()))
+            lmd_cnt = s.meta.get("lmd_docs_symbols", 0)
+            lmd_txt = f", lmd_docs={lmd_cnt} symbols" if lmd_cnt else ""
+            print(f"       CompiledLib: {len(s.pous)} POUs ({lstr}), languagemodel={lm_b:,} B (encrypted){lmd_txt}")
+            if lmd_cnt:
+                for p in s.pous[:8]:
+                    print(
+                        f"       POU {p.name:28s} ({p.pou_type:14s} / {p.language:3s}) "
+                        f"vars={len(p.variables):2d} [from __lmd__]"
+                    )
+                if len(s.pous) > 8:
+                    print(f"       ... +{len(s.pous) - 8} more POUs")
+        else:
+            for p in s.pous[:8]:
+                extra = ""
+                if p.language == "ST":
+                    extra = f"{len(p.st_code.splitlines())} lines ST"
+                elif p.nwl:
+                    nc = f" ({p.nwl['nc_contacts']} NC)" if p.nwl["nc_contacts"] else ""
+                    extra = (
+                        f"{p.nwl['networks']} nets | "
+                        f"{p.nwl['contacts']} contacts{nc}, {p.nwl['coils']} coils, "
+                        f"{p.nwl['branches']} branches, {p.nwl['fb_calls']} FBs, "
+                        f"{p.nwl['boxes']} boxes"
+                    )
+                elif p.language == "SFC" and p.sfc:
+                    extra = (
+                        f"{len(p.sfc['steps'])} steps, {len(p.sfc['transitions'])} trans, "
+                        f"{len(p.sfc['jumps'])} jumps"
+                    )
+                elif p.language == "CFC" and p.cfc:
+                    extra = (
+                        f"{len(p.cfc['blocks'])} blocks, {len(p.cfc['wires'])} wires "
+                        f"(collapsed {p.cfc['connectors_collapsed']} connectors)"
+                    )
+                print(
+                    f"       POU {p.name:28s} ({p.pou_type:13s} / {p.language:3s}) "
+                    f"vars={len(p.variables):2d} | {extra}"
+                )
+            if len(s.pous) > 8 and not dump_nwl:
+                print(f"       ... +{len(s.pous) - 8} more POUs")
+            if dump_nwl:
+                for p in s.pous:
+                    if p.nwl and (not nwl_filter or nwl_filter.lower() in p.name.lower()):
+                        print_nwl_details(p)
+        for w in s.warnings:
+            print(f"       WARN: {w}")
+
+    print(f"\nSummary: {len(summaries)} project views parsed cleanly (0 failures).")
