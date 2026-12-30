@@ -282,46 +282,43 @@ function wireCanvasTools() {
 
 /* ---------- Inspection flow ---------- */
 
+async function applyResult(result) {
+    state.payload = result.payload;
+    state.errors = result.errors || [];
+    renderTree(els.tree, state.payload, { onProject: selectProject, onPou: selectPou });
+    renderWarningsPanel(els.warningsView, state.payload, state.errors);
+    renderXrefPanel(els.xrefView, state.payload && state.payload.xref);
+    renderStPanel(els.stView, null);
+    renderDeclPanel(els.declView, null);
+    renderDossierHeader(state.payload, state.errors);
+    const project = state.payload.projects[0];
+    const target = project && (project.pous.find((p) => p.nwl || p.cfc || p.sfc) || project.pous[0]);
+    if (target) await selectPou(0, target);
+    else { canvas.clear(); updatePaneHeader(null, "", ""); }
+    applyFilter();
+    els.exportSelect.disabled = false;
+    const bad = state.errors.length;
+    setStatus(bad ? `${bad} file error(s) - see Warnings tab` : "", bad ? "fail" : "ok");
+}
+
 async function loadDemo(name) {
     setStatus(`Loading demo ${name}...`, "busy");
     try {
+        const prebuilt = await bridge.loadPrebuiltDemo(name);
+        if (prebuilt) return await applyResult(prebuilt);
         const res = await fetch(`demos/${name}`);
         if (!res.ok) throw new Error(`demo file not found (${res.status})`);
-        const blob = await res.blob();
-        await inspectFiles([new File([blob], name)]);
+        await inspectFiles([new File([await res.blob()], name)]);
     } catch (err) {
         setStatus(`Demo failed: ${err.message || err}`, "fail");
     }
 }
 
 async function inspectFiles(files) {
-    if (!files || !files.length) {
-        setStatus("No files received.", "fail");
-        return;
-    }
+    if (!files || !files.length) return setStatus("No files received.", "fail");
     setStatus(`Inspecting ${files.length} file(s) in the browser sandbox...`, "busy");
     try {
-        const result = await bridge.inspect(files, true);
-        state.payload = result.payload;
-        state.errors = result.errors || [];
-        renderTree(els.tree, state.payload, { onProject: selectProject, onPou: selectPou });
-        renderWarningsPanel(els.warningsView, state.payload, state.errors);
-        renderXrefPanel(els.xrefView, state.payload && state.payload.xref);
-        renderStPanel(els.stView, null);
-        renderDeclPanel(els.declView, null);
-        renderDossierHeader(state.payload, state.errors);
-        const project = state.payload.projects[0];
-        const target = project && (project.pous.find((p) => p.nwl || p.cfc || p.sfc) || project.pous[0]);
-        if (target) {
-            await selectPou(0, target);
-        } else {
-            canvas.clear();
-            updatePaneHeader(null, "", "");
-        }
-        applyFilter();
-        els.exportSelect.disabled = false;
-        const bad = state.errors.length;
-        setStatus(bad ? `${bad} file error(s) - see Warnings tab` : "", bad ? "fail" : "ok");
+        await applyResult(await bridge.inspect(files, true));
     } catch (err) {
         setStatus(`Inspection failed: ${err.message || err}`, "fail");
     }
@@ -372,15 +369,9 @@ async function selectProject(projectIndex) {
 /* ---------- Boot ---------- */
 
 async function boot() {
-    setStatus("Booting engine (downloads Pyodide + wheel)...", "busy");
-    try {
-        await bridge.boot();
-        if (!state.userPicked) {
-            els.demoSelect.value = DEFAULT_DEMO;
-            await loadDemo(DEMOS[DEFAULT_DEMO]);
-        }
-    } catch (err) {
-        setStatus(`Engine failed: ${err.message || err}`, "fail");
+    if (!state.userPicked) {
+        els.demoSelect.value = DEFAULT_DEMO;
+        await loadDemo(DEMOS[DEFAULT_DEMO]);
     }
 }
 

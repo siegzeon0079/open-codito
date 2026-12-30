@@ -52,6 +52,7 @@ const HELPERS = [
 
 let pyodide = null;
 let bootPromise = null;
+let manifestPromise = null;
 
 function loadExternalScript(src) {
     return new Promise((resolve, reject) => {
@@ -63,12 +64,25 @@ function loadExternalScript(src) {
     });
 }
 
-async function readManifestWheel() {
-    const res = await fetch("manifest.json", { cache: "no-store" });
-    if (!res.ok) {
-        throw new Error(`manifest.json unavailable (${res.status}) - is this the built Pages tree?`);
+function readManifest() {
+    if (!manifestPromise) {
+        manifestPromise = fetch("manifest.json", { cache: "no-store" })
+            .then((res) => {
+                if (!res.ok) {
+                    throw new Error(`manifest.json unavailable (${res.status}) - is this the built Pages tree?`);
+                }
+                return res.json();
+            })
+            .catch((err) => {
+                manifestPromise = null;
+                throw err;
+            });
     }
-    const manifest = await res.json();
+    return manifestPromise;
+}
+
+async function readManifestWheel() {
+    const manifest = await readManifest();
     if (!manifest || !manifest.wheel) {
         throw new Error("manifest.json has no wheel entry");
     }
@@ -76,11 +90,28 @@ async function readManifestWheel() {
 }
 
 export function createBridge(onStatus) {
+    let prebuiltSvgs = null;
     const say = (message, kind) => {
         if (onStatus) {
             onStatus(message, kind);
         }
     };
+
+    async function loadPrebuiltDemo(demoFilename) {
+        try {
+            const manifest = await readManifest();
+            const url = manifest && manifest.prebuilt_demos && manifest.prebuilt_demos[demoFilename];
+            if (!url) return null;
+            const res = await fetch(url);
+            if (!res.ok) return null;
+            const data = await res.json();
+            if (!data || !data.payload) return null;
+            prebuiltSvgs = data.svgs || {};
+            return { payload: data.payload, errors: data.errors || [] };
+        } catch (_) {
+            return null;
+        }
+    }
 
     async function boot() {
         if (pyodide) {
@@ -100,10 +131,7 @@ export function createBridge(onStatus) {
                 const wheelName = wheelUrl.split("/").pop().split("?")[0];
                 const bytes = new Uint8Array(await wheelRes.arrayBuffer());
                 py.FS.writeFile(`/tmp/${wheelName}`, bytes);
-                await py.loadPackage("micropip");
-                const micropip = py.pyimport("micropip");
-                await micropip.install(`emfs:/tmp/${wheelName}`);
-                micropip.destroy();
+                py.runPython(`import sys; sys.path.insert(0, '/tmp/${wheelName}')`);
                 py.runPython(HELPERS);
                 pyodide = py;
                 say("Engine ready.", "ok");
@@ -133,6 +161,7 @@ export function createBridge(onStatus) {
     }
 
     async function inspect(files, recoverStrings) {
+        prebuiltSvgs = null;
         const py = await boot();
         const paths = await writeFiles(py, files);
         const fn = py.globals.get("oc3_inspect");
@@ -142,6 +171,7 @@ export function createBridge(onStatus) {
     }
 
     async function pouSvg(projectIndex, pouName) {
+        if (prebuiltSvgs) return prebuiltSvgs[`${projectIndex}:${pouName}`] || "";
         const py = await boot();
         const fn = py.globals.get("oc3_pou_svg");
         const svg = fn(projectIndex, pouName);
@@ -150,6 +180,7 @@ export function createBridge(onStatus) {
     }
 
     async function deviceSvg(projectIndex) {
+        if (prebuiltSvgs) return prebuiltSvgs[`${projectIndex}:__device__`] || "";
         const py = await boot();
         const fn = py.globals.get("oc3_device_svg");
         const svg = fn(projectIndex);
@@ -157,5 +188,5 @@ export function createBridge(onStatus) {
         return svg;
     }
 
-    return { boot, inspect, pouSvg, deviceSvg };
+    return { boot, inspect, pouSvg, deviceSvg, loadPrebuiltDemo };
 }
