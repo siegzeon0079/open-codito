@@ -1,0 +1,126 @@
+"""CODESYS V3 Native XML ``.export`` parser (``<ExportFile>``)."""
+
+from __future__ import annotations
+
+import xml.etree.ElementTree as ET
+
+from ..detect import language_from_embedded
+from ..iec_decl import parse_iec_var_decls, pou_type_from_decl
+from ..ir.models import PouInfo, ProjectSummary, TaskInfo
+from ..v3.guids import (
+    V3_IMPL_LANGUAGE_GUIDS,
+    V3_OOP_KIND_MAP,
+    V3_TYPE_DEVICE,
+    V3_TYPE_DEVICE_ALT,
+    V3_TYPE_DUT,
+    V3_TYPE_GLOBAL_TEXT_LIST,
+    V3_TYPE_GVL,
+    V3_TYPE_LIBMAN,
+    V3_TYPE_POU,
+    V3_TYPE_TASK,
+    V3_TYPE_VISU,
+)
+
+
+def export_extract_textdoc(el: ET.Element | None) -> str:
+    """Join ``Single[@Name='Text']`` line values of a native-export textdoc."""
+    if el is None:
+        return ""
+    lines = [(x.text or "") for x in el.findall(".//Single[@Name='Text']")]
+    return "\n".join(lines).strip()
+
+
+def parse_codesys_v3_export(data: bytes, source: str) -> ProjectSummary:
+    """Parse a CODESYS V3 Native XML ``.export`` file."""
+    root = ET.fromstring(data)
+    summary = ProjectSummary(
+        source=source,
+        format_kind="codesys_v3_export",
+        ide_version="CODESYS V3.5",
+    )
+    entries = root.findall(".//*[@Name='EntryList']/Single")
+    by_guid: dict[str, tuple[str, str, str]] = {}
+    for e in entries:
+        mo = e.find("Single[@Name='MetaObject']")
+        if mo is None:
+            continue
+        gid = (mo.findtext("Single[@Name='Guid']") or "").strip().lower()
+        pgid = (mo.findtext("Single[@Name='ParentGuid']") or "").strip().lower()
+        name = (mo.findtext("Single[@Name='Name']") or "").strip()
+        by_guid[gid] = (name, pgid, (mo.findtext("Single[@Name='TypeGuid']") or "").strip().lower())
+
+    def _path_of(gid: str) -> str:
+        parts: list[str] = []
+        cur = gid
+        seen: set[str] = set()
+        while cur and cur in by_guid and cur not in seen:
+            seen.add(cur)
+            nm, pg, _ = by_guid[cur]
+            if nm:
+                parts.append(nm)
+            cur = pg
+        return "/".join(reversed(parts))
+
+    visus: list[str] = []
+    oop_members: list[dict[str, str]] = []
+    for e in entries:
+        mo = e.find("Single[@Name='MetaObject']")
+        obj = e.find("Single[@Name='Object']")
+        if mo is None:
+            continue
+        gid = (mo.findtext("Single[@Name='Guid']") or "").strip().lower()
+        name = (mo.findtext("Single[@Name='Name']") or "").strip()
+        tguid = (mo.findtext("Single[@Name='TypeGuid']") or "").strip().lower()
+        emb = [x.text.strip().lower() for x in mo.findall("Array[@Name='EmbeddedTypeGuids']/Single") if x.text]
+
+        if tguid in (V3_TYPE_DEVICE, V3_TYPE_DEVICE_ALT):
+            summary.meta.setdefault("devices", []).append(_path_of(gid))
+        elif tguid in V3_OOP_KIND_MAP:
+            oop_members.append({"kind": V3_OOP_KIND_MAP[tguid], "name": name})
+        elif tguid == V3_TYPE_VISU:
+            visus.append(name)
+        elif tguid == V3_TYPE_GLOBAL_TEXT_LIST and obj is not None:
+            tl = obj.findall("List[@Name='TextList']/Single")
+            summary.meta["global_text_list_count"] = len(tl)
+        elif tguid == V3_TYPE_TASK and obj is not None:
+            prio = obj.findtext("Single[@Name='Priority']") or ""
+            iv = obj.findtext(".//Single[@Name='Interval']") or ""
+            calls = [c.text.strip() for c in obj.findall(".//Single[@Name='PouName']") if c.text]
+            summary.tasks.append(TaskInfo(name=name, interval=iv, priority=prio, kind="Cyclic", calls=calls))
+        elif tguid == V3_TYPE_LIBMAN and obj is not None:
+            for item in obj.findall(".//Single[@Name='DefaultResolution']"):
+                if item.text and item.text.strip() not in summary.libraries:
+                    summary.libraries.append(item.text.strip())
+        elif tguid == V3_TYPE_DUT and obj is not None:
+            decl = export_extract_textdoc(obj.find("Single[@Name='Interface']"))
+            summary.duts.append((name, decl))
+        elif tguid == V3_TYPE_GVL and obj is not None:
+            decl = export_extract_textdoc(obj.find("Single[@Name='Interface']"))
+            summary.gvls[name or "GVL"] = parse_iec_var_decls(decl, "VAR_GLOBAL")
+        elif tguid == V3_TYPE_POU and obj is not None:
+            decl = export_extract_textdoc(obj.find("Single[@Name='Interface']"))
+            impl = obj.find("Single[@Name='Implementation']")
+            lang = "ST"
+            st_code = ""
+            impl_lang = language_from_embedded(emb, V3_IMPL_LANGUAGE_GUIDS)
+            if impl_lang == "ST":
+                lang = "ST"
+                st_code = export_extract_textdoc(impl)
+            elif impl_lang in ("NWL", "CFC", "SFC"):
+                lang = impl_lang
+            pou_type = pou_type_from_decl(decl)
+            summary.pous.append(
+                PouInfo(
+                    name=name,
+                    pou_type=pou_type,
+                    language=lang,
+                    variables=parse_iec_var_decls(decl),
+                    st_code=st_code,
+                    raw_decl=decl,
+                )
+            )
+    if visus:
+        summary.meta["visualizations"] = visus
+    if oop_members:
+        summary.meta["oop_members"] = oop_members
+    return summary
