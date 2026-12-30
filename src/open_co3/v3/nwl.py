@@ -70,7 +70,9 @@ def decode_network(net: dict[str, Any], index: int) -> dict[str, Any]:
             return "", None
         name = str(op.get("Operand") or "").strip()
         flags = flag_bits(op)
-        is_bool = bool(op.get("Boolean"))
+        # SP13/SP14 binary operands carry no ``Boolean`` marker at all.
+        no_marker = is_contact_ctx and "Boolean" not in op and str(op.get("Type") or "").upper() == "BOOL"
+        is_bool = bool(op.get("Boolean")) or no_marker
         if is_contact_ctx and is_bool and name:
             kind = contact_kind(flags)
             rec = {

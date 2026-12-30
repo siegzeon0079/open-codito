@@ -11,8 +11,8 @@ SRC = pathlib.Path(__file__).resolve().parents[1] / "src" / "open_co3"
 # One-way import DAG (lower layers must never import higher layers):
 #   0: ir                (models, graphs, serialize)
 #   1: iec_decl, detect
-#   2: v3, v23, xml      (same-layer imports allowed, must stay acyclic)
-#   3: inspect, cli
+#   2: v3, v23, xml, fbs (same-layer imports allowed, must stay acyclic)
+#   3: xref, inspect, cli
 LAYERS: dict[str, int] = {
     "ir": 0,
     "iec_decl": 1,
@@ -20,6 +20,8 @@ LAYERS: dict[str, int] = {
     "v3": 2,
     "v23": 2,
     "xml": 2,
+    "fbs": 2,
+    "xref": 3,
     "inspect": 3,
     "cli": 3,
 }

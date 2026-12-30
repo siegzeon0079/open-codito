@@ -36,6 +36,7 @@ from .guids import (
     V3_TYPE_TASK,
     V3_TYPE_VISU,
 )
+from .recover import attach_recovery
 from .wire import (
     StringTable,
     deserialize,
@@ -47,8 +48,14 @@ from .wire import (
 __all__ = ["is_v3_zip_project", "parse_v3_zip_project"]
 
 
-def parse_v3_zip_project(data: bytes, source: str) -> ProjectSummary:
-    """Parse an unencrypted V3 ZIP project or compiled library."""
+def parse_v3_zip_project(
+    data: bytes, source: str, recover_strings: bool = False
+) -> ProjectSummary:
+    """Parse an unencrypted V3 ZIP project or compiled library.
+
+    With ``recover_strings`` the SP13-downgrade string-table recovery of
+    :mod:`open_co3.v3.recover` runs as well (advisory notes only).
+    """
     with zipfile.ZipFile(io.BytesIO(data)) as proj:
         names = set(proj.namelist())
         st: StringTable = parse_string_table(
@@ -260,4 +267,6 @@ def parse_v3_zip_project(data: bytes, source: str) -> ProjectSummary:
                 if isinstance(tl, list):
                     summary.meta["global_text_list_count"] = len(tl)
 
+    if recover_strings:
+        attach_recovery(summary, st)
     return summary

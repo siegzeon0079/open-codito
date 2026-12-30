@@ -6,20 +6,31 @@ import pathlib
 import sys
 
 from .. import __version__
+from ..fbs import is_fbs_root
 from ..inspect import inspect_path
 from ..ir.models import ProjectSummary
 from ..ir.serialize import dump_json, write_json
-from .formatters import print_report
+from ..xref import build_xref
+from .formatters import print_report, print_xref
 
-USAGE = "open-co3 [--version] [--json] [-o OUT.json] [--nwl [POU_NAME]] <file_or_dir> [...]"
+USAGE = (
+    "open-co3 [--version] [--json] [-o OUT.json] [--nwl [POU_NAME]] "
+    "[--recover-strings] [--xref] <file_or_dir> [...]"
+)
 
 
-def _parse_args(argv: list[str]) -> tuple[bool, bool, str, str, list[str]]:
-    """Split manual-style CLI args into (json_mode, dump_nwl, nwl_filter, out_path, targets)."""
+def _parse_args(argv: list[str]) -> tuple[bool, bool, str, str, bool, bool, list[str]]:
+    """Split manual-style CLI args.
+
+    Returns ``(json_mode, dump_nwl, nwl_filter, out_path, recover_strings,
+    xref_mode, targets)``.
+    """
     dump_nwl = False
     nwl_filter = ""
     json_mode = False
     out_path = ""
+    recover_strings = False
+    xref_mode = False
     raw_args: list[str] = []
     i = 1
     while i < len(argv):
@@ -36,10 +47,23 @@ def _parse_args(argv: list[str]) -> tuple[bool, bool, str, str, list[str]]:
                 nwl_filter = argv[i + 1]
                 i += 2
                 continue
+        elif arg == "--recover-strings":
+            recover_strings = True
+        elif arg == "--xref":
+            xref_mode = True
         else:
             raw_args.append(arg)
         i += 1
-    return json_mode, dump_nwl, nwl_filter, out_path, raw_args
+    return json_mode, dump_nwl, nwl_filter, out_path, recover_strings, xref_mode, raw_args
+
+
+def _expand_dir(tp: pathlib.Path) -> list[pathlib.Path]:
+    """Expand a directory target: plain files plus FBS project roots."""
+    targets: list[pathlib.Path] = []
+    for entry in sorted(tp.iterdir()):
+        if entry.is_file() or (entry.is_dir() and is_fbs_root(entry)):
+            targets.append(entry)
+    return targets
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -53,33 +77,39 @@ def main(argv: list[str] | None = None) -> int:
         print(f"open-co3 {__version__}")
         return 0
 
-    json_mode, dump_nwl, nwl_filter, out_path, raw_args = _parse_args(argv)
+    json_mode, dump_nwl, nwl_filter, out_path, recover_strings, xref_mode, raw_args = _parse_args(argv)
 
     targets: list[pathlib.Path] = []
     for arg in raw_args:
         tp = pathlib.Path(arg)
         if tp.is_dir():
-            targets.extend(sorted(f for f in tp.iterdir() if f.is_file()))
+            if is_fbs_root(tp):
+                targets.append(tp)
+            else:
+                targets.extend(_expand_dir(tp))
         else:
             targets.append(tp)
 
     all_summaries: list[ProjectSummary] = []
     for fp in targets:
         try:
-            all_summaries.extend(inspect_path(fp))
+            all_summaries.extend(inspect_path(fp, recover_strings=recover_strings))
         except Exception as exc:
             print(f"[FAIL] {fp.name}: {exc}", file=sys.stderr)
             return 1
 
+    xref = build_xref(all_summaries) if xref_mode else None
+
     if json_mode:
-        text = dump_json(all_summaries)
         if out_path:
-            write_json(out_path, all_summaries)
+            write_json(out_path, all_summaries, xref=xref)
         else:
-            print(text)
+            print(dump_json(all_summaries, xref=xref))
         return 0
 
     print_report(all_summaries, dump_nwl=dump_nwl, nwl_filter=nwl_filter)
+    if xref is not None:
+        print_xref(xref)
     return 0
 
 

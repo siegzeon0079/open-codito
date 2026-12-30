@@ -4,6 +4,43 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased] — 0.2.0 — 2026-12-30
+
+### Added — CD2 deep parsers & cross-referencing
+
+- `open_co3.fbs`: CODESYS File-Based Storage support — `.fbsproj` /
+  `.fbslib` folder trees (and zipped trees / `.fbslibpack`) parse into
+  standard project summaries; `.fbsws` workspaces are classified with
+  warnings; directory targets now include FBS roots.
+- `open_co3.v3.recover` + `--recover-strings`: opt-in SP13-downgrade
+  recovery — blank-TextLine POUs get advisory notes listing identifiers
+  and ST fragments that survived in the string table; parsed code is
+  never fabricated or overwritten.
+- `open_co3.xml.export_bodies`: native `.export` graphical bodies (NWL
+  LD/FBD `25e509de-…`, CFC `32d3375e-…`, SFC `74f81948-…`) decode into
+  the exact graph dicts of the binary decoders, giving node-for-node
+  `.project` ↔ `.export` parity (`scripts/verify_graph_parity.py`).
+- `open_co3.xref` + `--xref`: cross-reference engine (read / write /
+  call, unused declarations) over GVLs, POU declarations, ST bodies,
+  NWL/LD/FBD/CFC/SFC operands and task calls; human-readable report and
+  an optional `xref` key in the `--json` payload (schema stays v0.1).
+- `open_co3.v23.pro_fbd`: multi-network V2.3 `0x11` FBD/LD decoding with
+  bounded signature scanning and deterministic `wire_id` seams, verified
+  against the real Wago `DMX` bodies in `Samples/v23/`.
+- `scripts/test_samples.py` now discovers all 133 sample files
+  recursively across the sorted `Samples/` subfolders.
+
+### Fixed
+
+- SP13/SP14 binary NWL operands carry no `Boolean` marker; BOOL operands
+  in contact context are now recognised as LD contacts, restoring
+  `.project` ↔ `.export` graph parity.
+
+### Changed
+
+- CLI: new `--recover-strings` and `--xref` flags; version bumped to
+  0.2.0.
+
 ## [0.1.0] — 2026-12-30
 
 ### Added — CD1 core scaffold

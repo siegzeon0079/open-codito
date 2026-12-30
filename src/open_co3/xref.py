@@ -1,0 +1,165 @@
+"""Cross-reference engine over parsed project IR (pure, deterministic).
+
+Indexes every symbol across GVLs, POU declarations, ST bodies, NWL / LD /
+FBD / CFC / SFC operands and task call lists, classifies each reference
+(``read`` / ``write`` / ``call`` / ``declaration``), flags declared
+symbols that are never referenced, and never depends on iteration order —
+output is sorted and stable across runs.
+
+Device / SoftMotion I/O channel *names* surface wherever they are already
+part of the IR (symbol-configuration GVLs, device paths); address-level
+channel mappings are not extracted by the lower layers yet.
+"""
+
+from __future__ import annotations
+
+import re
+from collections import defaultdict
+from typing import Any
+
+from .ir.models import ProjectSummary
+
+TOKEN_RE = re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*")
+
+_KEYWORDS = frozenset(
+    [
+        "PROGRAM", "FUNCTION_BLOCK", "FUNCTION", "INTERFACE", "IMPLEMENTS", "EXTENDS",
+        "ACTION", "TRANSITION", "VAR", "VAR_INPUT", "VAR_OUTPUT", "VAR_IN_OUT",
+        "VAR_GLOBAL", "VAR_TEMP", "VAR_EXTERNAL", "VAR_CONFIG", "END_VAR", "STRUCT",
+        "END_STRUCT", "TYPE", "END_TYPE", "ENUM", "IF", "THEN", "ELSIF", "ELSE",
+        "END_IF", "FOR", "TO", "BY", "DO", "END_FOR", "WHILE", "END_WHILE", "REPEAT",
+        "UNTIL", "CASE", "OF", "END_CASE", "RETURN", "EXIT", "TRUE", "FALSE", "AND",
+        "OR", "XOR", "NOT", "MOD", "CONSTANT", "RETAIN", "PERSISTENT", "PUBLIC",
+        "PRIVATE", "PROTECTED", "FINAL", "ABSTRACT", "SUPER", "THIS", "REF",
+        "REFERENCE", "AT", "TASK",
+    ]
+)
+_TYPES = frozenset(
+    [
+        "BOOL", "BYTE", "WORD", "DWORD", "LWORD", "SINT", "INT", "DINT", "LINT",
+        "USINT", "UINT", "UDINT", "ULINT", "REAL", "LREAL", "TIME", "DATE", "TOD",
+        "DT", "DATE_AND_TIME", "STRING", "WSTRING", "ANY", "ANY_NUM",
+    ]
+)
+_SKIP = _KEYWORDS | _TYPES
+
+
+def _tokens_of(text: str) -> list[str]:
+    """Split ST-ish text into identifier tokens (comments stripped)."""
+    cleaned = re.sub(r"\(\*.*?\*\)", " ", text, flags=re.DOTALL)
+    cleaned = re.sub(r"//.*", " ", cleaned)
+    return TOKEN_RE.findall(cleaned)
+
+
+def _record(
+    refs: dict[tuple[str, str, str], int], symbol: str, kind: str, location: str
+) -> None:
+    """Count one reference; dotted paths also index their base segment."""
+    for sym in {symbol, symbol.split(".", 1)[0]}:
+        if sym and sym not in _SKIP:
+            refs[(sym, kind, location)] += 1
+
+
+def _scan_st(refs: dict[tuple[str, str, str], int], st_code: str, location: str) -> None:
+    """Classify ST references: writes, calls and reads."""
+    if not st_code.strip():
+        return
+    cleaned = re.sub(r"\(\*.*?\*\)", " ", st_code, flags=re.DOTALL)
+    cleaned = re.sub(r"//.*", " ", cleaned)
+    call_hits = set(re.findall(rf"({_TOKEN_SRC})\s*\(", cleaned))
+    for stmt in re.split(r";|\n", cleaned):
+        m = re.match(r"\s*(FOR\s+)?([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)\s*:=", stmt)
+        if m:
+            _record(refs, m.group(2), "write", location)
+        for tok in _tokens_of(stmt):
+            if tok in call_hits:
+                _record(refs, tok, "call", location)
+            elif not re.match(rf"\s*{re.escape(tok)}\s*:=", stmt):
+                _record(refs, tok, "read", location)
+
+
+_TOKEN_SRC = r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*"
+
+
+def _scan_graphs(refs: dict[tuple[str, str, str], int], pou: Any) -> None:
+    """Classify NWL / CFC / SFC operand references of one POU."""
+    loc = str(pou.name)
+    if isinstance(pou.nwl, dict):
+        for net in pou.nwl.get("network_details", []):
+            for c in net.get("contacts", []):
+                _record(refs, str(c.get("operand") or ""), "read", loc)
+            for c in net.get("coils", []):
+                _record(refs, str(c.get("operand") or ""), "write", loc)
+            for fb in net.get("fb_calls", []) + net.get("operations", []):
+                _record(refs, str(fb.get("instance") or ""), "call", loc)
+                for val in (fb.get("inputs") or {}).values():
+                    for tok in _tokens_of(str(val)):
+                        _record(refs, tok, "read", loc)
+                for val in (fb.get("outputs") or {}).values():
+                    _record(refs, val, "write", loc)
+    if isinstance(pou.cfc, dict):
+        for v in pou.cfc.get("inVariables", []):
+            _record(refs, str(v.get("expression") or ""), "read", loc)
+        for v in pou.cfc.get("outVariables", []):
+            _record(refs, str(v.get("expression") or ""), "write", loc)
+        for b in pou.cfc.get("blocks", []):
+            _record(refs, str(b.get("instanceName") or ""), "call", loc)
+    if isinstance(pou.sfc, dict):
+        for t in pou.sfc.get("transitions", []):
+            _record(refs, str(t.get("name") or ""), "read", loc)
+            _record(refs, str(t.get("condition") or ""), "read", loc)
+        for s in pou.sfc.get("steps", []):
+            for a in s.get("actions", []):
+                _record(refs, str(a.get("target") or ""), "call", loc)
+
+
+def build_xref(projects: list[ProjectSummary]) -> dict[str, Any]:
+    """Build the deterministic cross-reference index for parsed projects."""
+    declared: dict[str, set[str]] = defaultdict(set)
+    refs: dict[tuple[str, str, str], int] = defaultdict(int)
+
+    for summary in projects:
+        for gvl_name, variables in sorted(summary.gvls.items()):
+            for v in variables:
+                declared[v.name].add(f"GVL:{gvl_name}")
+        for task in summary.tasks:
+            for callee in task.calls:
+                _record(refs, callee, "call", f"TASK:{task.name}")
+        for pou in summary.pous:
+            for v in pou.variables:
+                declared[v.name].add(f"POU:{pou.name}")
+            _scan_st(refs, pou.st_code, str(pou.name))
+            _scan_graphs(refs, pou)
+
+    by_symbol: dict[str, dict[tuple[str, str], int]] = defaultdict(dict)
+    for (symbol, kind, location), count in refs.items():
+        by_symbol[symbol][(kind, location)] = count
+
+    symbols: dict[str, Any] = {}
+    n_refs = 0
+    n_unused = 0
+    for name in sorted(set(declared) | set(by_symbol)):
+        entries = [
+            {"kind": kind, "location": location, "count": by_symbol[name][(kind, location)]}
+            for kind, location in sorted(by_symbol.get(name, {}))
+        ]
+        n_refs += len(entries)
+        decl_locations = sorted(declared.get(name, ()))
+        unused = bool(decl_locations) and not entries
+        if unused:
+            n_unused += 1
+        symbols[name] = {
+            "declared_in": decl_locations,
+            "refs": entries,
+            "unused": unused,
+        }
+
+    return {
+        "stats": {
+            "symbols": len(symbols),
+            "references": n_refs,
+            "unused": n_unused,
+            "projects": len(projects),
+        },
+        "symbols": symbols,
+    }

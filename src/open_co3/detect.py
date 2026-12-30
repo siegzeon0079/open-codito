@@ -47,6 +47,10 @@ class FormatKind(enum.StrEnum):
     V3_PACKAGE_ZIP = "v3_package_zip"
     OPT_FILE = "codesys_opt_file"
     V3_ARCHIVE_FALLBACK = "v3_archive_fallback"
+    FBS_PROJECT = "fbs_project"
+    FBS_LIBRARY = "fbs_library"
+    FBS_LIBPACK = "fbs_libpack"
+    FBS_WORKSPACE = "fbs_workspace"
     UNKNOWN = "unknown"
 
 
@@ -96,6 +100,14 @@ def detect_format(raw: bytes, source: str) -> FormatKind:
         return FormatKind.V23_EXP
     if name.endswith(".opt"):
         return FormatKind.OPT_FILE
+    if name.endswith(".fbsproj"):
+        return FormatKind.FBS_PROJECT
+    if name.endswith(".fbslib"):
+        return FormatKind.FBS_LIBRARY
+    if name.endswith(".fbslibpack"):
+        return FormatKind.FBS_LIBPACK
+    if name.endswith(".fbsws"):
+        return FormatKind.FBS_WORKSPACE
     if raw.startswith(ZIP_MAGIC):
         return FormatKind.V3_ZIP_PROJECT
     return FormatKind.UNKNOWN

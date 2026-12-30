@@ -28,6 +28,7 @@ PAYLOAD_SCHEMA_V01: dict[str, str] = {
     "projects[].duts[]": "Objects: {name, declaration} (tuple-free form).",
     "projects[].pous[].nwl.network_details[]": "Decoded LD/FBD/IL networks.",
     "projects[].warnings[]": "Human-readable non-fatal notices.",
+    "xref (optional)": "Only present with --xref: {stats, symbols} cross-reference index.",
 }
 
 
@@ -38,20 +39,29 @@ def summary_to_dict(summary: ProjectSummary) -> dict[str, Any]:
     return d
 
 
-def json_payload(projects: list[ProjectSummary]) -> dict[str, Any]:
-    """Build the versioned ``{schema_version, count, projects}`` payload."""
-    return {
+def json_payload(projects: list[ProjectSummary], xref: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Build the versioned ``{schema_version, count, projects}`` payload.
+
+    ``xref`` is only embedded when explicitly requested (``--xref``);
+    the base v0.1 payload shape is unchanged without it.
+    """
+    payload: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
         "count": len(projects),
         "projects": [summary_to_dict(s) for s in projects],
     }
+    if xref is not None:
+        payload["xref"] = xref
+    return payload
 
 
-def dump_json(projects: list[ProjectSummary], indent: int = 2) -> str:
+def dump_json(projects: list[ProjectSummary], indent: int = 2, xref: dict[str, Any] | None = None) -> str:
     """Serialize projects to a JSON string."""
-    return json.dumps(json_payload(projects), indent=indent, ensure_ascii=False)
+    return json.dumps(json_payload(projects, xref=xref), indent=indent, ensure_ascii=False)
 
 
-def write_json(path: str | Path, projects: list[ProjectSummary]) -> None:
+def write_json(
+    path: str | Path, projects: list[ProjectSummary], xref: dict[str, Any] | None = None
+) -> None:
     """Write the JSON payload to ``path`` (UTF-8, trailing newline)."""
-    Path(path).write_text(dump_json(projects) + "\n", encoding="utf-8")
+    Path(path).write_text(dump_json(projects, xref=xref) + "\n", encoding="utf-8")
