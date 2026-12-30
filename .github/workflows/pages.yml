@@ -18,8 +18,8 @@ jobs:
           python-version: "3.12"
       - name: Install
         run: |
-          pip install -e . --no-build-isolation
           pip install ruff pytest build "setuptools>=68"
+          pip install -e . --no-build-isolation
       - name: Ruff
         run: ruff check
       - name: Pytest
