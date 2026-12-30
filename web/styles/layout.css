@@ -152,6 +152,8 @@ body {
 .tab.active { color: var(--accent-link); border-bottom: 2px solid #2563EB; }
 .tab-count { font-variant-numeric: tabular-nums; color: var(--ink-secondary); font-weight: 500; }
 .tab.active .tab-count { color: currentColor; }
+.tabs-right { margin-left: auto; align-self: center; }
+.tabs-right[hidden], #pou-view-seg[hidden] { display: none; }
 
 /* ---------- Workspace cards (Block Explorer + Viewer Pane) ---------- */
 
@@ -229,6 +231,7 @@ body {
 .pane-header[hidden] { display: none; }
 .pane-title-group { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .pane-title { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pane-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .canvas-tools { display: flex; align-items: center; gap: var(--space-1); }
 .canvas-tools[hidden] { display: none; }
 

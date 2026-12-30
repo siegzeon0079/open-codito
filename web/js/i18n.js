@@ -23,6 +23,10 @@ export const I18N = {
         tabHardware: "Hardware",
         tabTasks: "Tasks",
         tabWarnings: "Warnings",
+        viewDefault: "Default",
+        viewAllLad: "All LAD",
+        viewAllFbd: "All FBD",
+        viewAllSt: "All ST",
         footer:
             "open-co3 is a clean-room, pure-stdlib, read-only inspector: " +
             'project code is parsed, never executed. "CODESYS" is a trademark of ' +
@@ -52,6 +56,10 @@ export const I18N = {
         tabHardware: "Hardware",
         tabTasks: "Tareas",
         tabWarnings: "Avisos",
+        viewDefault: "Predeterminado",
+        viewAllLad: "Todo LAD",
+        viewAllFbd: "Todo FBD",
+        viewAllSt: "Todo ST",
         footer:
             "open-co3 es un inspector clean-room de solo lectura, pura stdlib: " +
             'el código del proyecto se analiza, nunca se ejecuta. "CODESYS" es una marca de ' +

@@ -78,17 +78,22 @@ function downloadSt(source, filename) {
     setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
-export function renderStPanel(container, pou) {
+export function renderStPanel(container, pou, overrideCode) {
     container.textContent = "";
     if (!pou) {
         container.appendChild(el("p", "empty-state", "Select a POU in the project tree."));
         return;
     }
-    if (pou.st_code && pou.st_code.trim()) {
-        const lineCount = pou.st_code.split(/\r?\n/).length;
+    const isOverride = typeof overrideCode === "string" && overrideCode.trim().length > 0;
+    const code = isOverride ? overrideCode : pou.st_code;
+    if (code && code.trim()) {
+        const lineCount = code.split(/\r?\n/).length;
         const card = el("article", "rung-card");
         const head = el("div", "rung-head");
-        head.appendChild(el("strong", "", `Structured Text Source (${lineCount} lines)`));
+        const title = isOverride
+            ? `Structured Text (lowered from ${pou.language || "NWL"}, ${lineCount} lines)`
+            : `Structured Text Source (${lineCount} lines)`;
+        head.appendChild(el("strong", "", title));
         const actions = el("div", "st-actions");
         const copyBtn = el("button", "btn", "Copy");
         copyBtn.type = "button";
@@ -96,7 +101,7 @@ export function renderStPanel(container, pou) {
             const prev = copyBtn.textContent;
             copyBtn.disabled = true;
             try {
-                await navigator.clipboard.writeText(pou.st_code);
+                await navigator.clipboard.writeText(code);
                 copyBtn.textContent = "Copied!";
             } catch (_) {
                 copyBtn.textContent = "Error";
@@ -106,12 +111,12 @@ export function renderStPanel(container, pou) {
         });
         const dlBtn = el("button", "btn btn-primary", "Download .st");
         dlBtn.type = "button";
-        dlBtn.addEventListener("click", () => downloadSt(pou.st_code, `${pou.name || "pou"}.st`));
+        dlBtn.addEventListener("click", () => downloadSt(code, `${pou.name || "pou"}.st`));
         actions.appendChild(copyBtn);
         actions.appendChild(dlBtn);
         head.appendChild(actions);
         const pre = el("pre", "st-code");
-        appendHighlightedSt(pre, pou.st_code);
+        appendHighlightedSt(pre, code);
         card.appendChild(head);
         card.appendChild(pre);
         container.appendChild(card);
@@ -224,7 +229,8 @@ export function renderGlobalsPanel(container, payload) {
     const rows = [];
     ((payload && payload.projects) || []).forEach((p) => {
         Object.entries(p.gvls || {}).forEach(([gvl, vars]) => {
-            (vars || []).forEach((v) => rows.push([gvl, v.name || "", v.data_type || "", v.initial || "-", v.comment || "-"]));
+            if (!(vars || []).length) rows.push([gvl, "(empty)", "-", "-", "-"]);
+            else vars.forEach((v) => rows.push([gvl, v.name || "", v.data_type || "", v.initial || "-", v.comment || "-"]));
         });
     });
     if (!rows.length) return renderEmpty(container, "No global variable lists in this project.");

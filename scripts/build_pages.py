@@ -92,7 +92,12 @@ def prebake_demos(out: pathlib.Path, asset_hash: str) -> dict[str, str]:
     """Pre-inspect every built-in demo and write ``*.prebuilt.json``."""
     from open_co3.inspect import inspect_path
     from open_co3.ir.serialize import json_payload
-    from open_co3.render import render_device_tree_svg, render_nwl_networks, render_pou_svg
+    from open_co3.render import (
+        nwl_to_st,
+        render_device_tree_svg,
+        render_nwl_networks,
+        render_pou_svg,
+    )
     from open_co3.xref import build_xref
 
     demos_out = out / "demos"
@@ -105,11 +110,15 @@ def prebake_demos(out: pathlib.Path, asset_hash: str) -> dict[str, str]:
         payload = json_payload(summaries, xref=build_xref(summaries))
         svgs: dict[str, str] = {}
         rungs: dict[str, list[dict[str, object]]] = {}
+        st: dict[str, str] = {}
         for pi, summary in enumerate(summaries):
             for pou in summary.pous:
                 svgs[f"{pi}:{pou.name}"] = render_pou_svg(pou) or ""
                 if isinstance(pou.nwl, dict) and pou.nwl.get("network_details"):
-                    rungs[f"{pi}:{pou.name}"] = render_nwl_networks(pou)
+                    rungs[f"{pi}:{pou.name}:lad"] = render_nwl_networks(pou, view_mode="lad")
+                    rungs[f"{pi}:{pou.name}:fbd"] = render_nwl_networks(pou, view_mode="fbd")
+                    rungs[f"{pi}:{pou.name}"] = render_nwl_networks(pou, view_mode="auto")
+                    st[f"{pi}:{pou.name}"] = nwl_to_st(pou)
             try:
                 svgs[f"{pi}:__device__"] = render_device_tree_svg(summary) or ""
             except Exception:
@@ -117,7 +126,7 @@ def prebake_demos(out: pathlib.Path, asset_hash: str) -> dict[str, str]:
         out_name = f"{path.name}.prebuilt.json"
         (demos_out / out_name).write_text(
             json.dumps(
-                {"payload": payload, "errors": [], "svgs": svgs, "rungs": rungs},
+                {"payload": payload, "errors": [], "svgs": svgs, "rungs": rungs, "st": st},
                 separators=(",", ":"),
             ),
             encoding="utf-8",
