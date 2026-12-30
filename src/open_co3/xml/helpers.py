@@ -5,6 +5,26 @@ from __future__ import annotations
 import xml.etree.ElementTree as ET
 
 from ..ir.models import VarDecl
+from ..safe_io import MAX_XML_BYTES
+
+
+def reject_unsafe_xml(data: bytes, source: str) -> str:
+    """Return a structured warning when XML input is unsafe, else an empty string.
+
+    Guards against DTD/ENTITY declarations (billion-laughs / XXE — a
+    DOCTYPE never legitimately appears in PLCopen, export or symbol
+    configuration documents) and against oversized documents, without
+    crashing the caller.
+    """
+    if len(data) > MAX_XML_BYTES:
+        return (
+            f"{source} ({len(data):,} B) exceeds the {MAX_XML_BYTES // (1024 * 1024)} MiB "
+            "XML size cap; rejected without parsing"
+        )
+    upper = data.upper()
+    if b"<!DOCTYPE" in upper or b"<!ENTITY" in upper:
+        return f"{source}: rejected XML with DTD/ENTITY declarations (XXE/billion-laughs guard)"
+    return ""
 
 
 def local_name(tag: str) -> str:

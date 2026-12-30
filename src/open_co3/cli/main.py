@@ -10,20 +10,21 @@ from ..fbs import is_fbs_root
 from ..inspect import inspect_path
 from ..ir.models import ProjectSummary
 from ..ir.serialize import dump_json, write_json
+from ..render import export_svgs
 from ..xref import build_xref
 from .formatters import print_report, print_xref
 
 USAGE = (
     "open-co3 [--version] [--json] [-o OUT.json] [--nwl [POU_NAME]] "
-    "[--recover-strings] [--xref] <file_or_dir> [...]"
+    "[--recover-strings] [--xref] [--svg DIR] <file_or_dir> [...]"
 )
 
 
-def _parse_args(argv: list[str]) -> tuple[bool, bool, str, str, bool, bool, list[str]]:
+def _parse_args(argv: list[str]) -> tuple[bool, bool, str, str, bool, bool, str, list[str]]:
     """Split manual-style CLI args.
 
     Returns ``(json_mode, dump_nwl, nwl_filter, out_path, recover_strings,
-    xref_mode, targets)``.
+    xref_mode, svg_dir, targets)``.
     """
     dump_nwl = False
     nwl_filter = ""
@@ -31,6 +32,7 @@ def _parse_args(argv: list[str]) -> tuple[bool, bool, str, str, bool, bool, list
     out_path = ""
     recover_strings = False
     xref_mode = False
+    svg_dir = ""
     raw_args: list[str] = []
     i = 1
     while i < len(argv):
@@ -51,10 +53,14 @@ def _parse_args(argv: list[str]) -> tuple[bool, bool, str, str, bool, bool, list
             recover_strings = True
         elif arg == "--xref":
             xref_mode = True
+        elif arg == "--svg" and i + 1 < len(argv):
+            svg_dir = argv[i + 1]
+            i += 2
+            continue
         else:
             raw_args.append(arg)
         i += 1
-    return json_mode, dump_nwl, nwl_filter, out_path, recover_strings, xref_mode, raw_args
+    return json_mode, dump_nwl, nwl_filter, out_path, recover_strings, xref_mode, svg_dir, raw_args
 
 
 def _expand_dir(tp: pathlib.Path) -> list[pathlib.Path]:
@@ -77,7 +83,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"open-co3 {__version__}")
         return 0
 
-    json_mode, dump_nwl, nwl_filter, out_path, recover_strings, xref_mode, raw_args = _parse_args(argv)
+    json_mode, dump_nwl, nwl_filter, out_path, recover_strings, xref_mode, svg_dir, raw_args = _parse_args(argv)
 
     targets: list[pathlib.Path] = []
     for arg in raw_args:
@@ -99,6 +105,15 @@ def main(argv: list[str] | None = None) -> int:
             return 1
 
     xref = build_xref(all_summaries) if xref_mode else None
+
+    if svg_dir:
+        try:
+            written = export_svgs(all_summaries, svg_dir)
+        except (OSError, ValueError) as exc:
+            print(f"[FAIL] --svg {svg_dir}: {exc}", file=sys.stderr)
+            return 1
+        msg = f"[SVG] {len(written)} file(s) written to {svg_dir}"
+        print(msg, file=sys.stderr if json_mode else sys.stdout)
 
     if json_mode:
         if out_path:

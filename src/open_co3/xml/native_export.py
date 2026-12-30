@@ -21,6 +21,7 @@ from ..v3.guids import (
     V3_TYPE_VISU,
 )
 from .export_bodies import decode_graph_body
+from .helpers import reject_unsafe_xml
 
 
 def export_extract_textdoc(el: ET.Element | None) -> str:
@@ -33,6 +34,11 @@ def export_extract_textdoc(el: ET.Element | None) -> str:
 
 def parse_codesys_v3_export(data: bytes, source: str) -> ProjectSummary:
     """Parse a CODESYS V3 Native XML ``.export`` file."""
+    warn = reject_unsafe_xml(data, source)
+    if warn:
+        summary = ProjectSummary(source=source, format_kind="codesys_v3_export")
+        summary.warnings.append(warn)
+        return summary
     root = ET.fromstring(data)
     summary = ProjectSummary(
         source=source,

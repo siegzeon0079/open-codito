@@ -12,11 +12,11 @@ import html.parser
 import io
 import re
 import uuid
-import zipfile
 from typing import Any
 
 from ..detect import V3_LANGUAGE_MODEL_NAME
 from ..ir.models import VarDecl
+from ..safe_io import SafeZipFile
 
 PROFILE_IDE_HINTS = ("CODESYS", "WAGO", "e!COCKPIT", "TURCK", "Machine")
 
@@ -95,12 +95,12 @@ class LmdHtmlTableParser(html.parser.HTMLParser):
             self._cell_parts.append(data)
 
 
-def parse_lmd_html_docs(lmd_bytes: bytes) -> dict[str, dict[str, Any]]:
+def parse_lmd_html_docs(lmd_bytes: bytes, depth: int = 0) -> dict[str, dict[str, Any]]:
     """Extract public POU/DUT/GVL signatures from an unencrypted ``__lmd__`` ZIP."""
     if not lmd_bytes.startswith(b"PK\x03\x04"):
         return {}
     docs: dict[str, dict[str, Any]] = {}
-    with zipfile.ZipFile(io.BytesIO(lmd_bytes)) as lzf:
+    with SafeZipFile(io.BytesIO(lmd_bytes), "__lmd__", depth=depth) as lzf:
         for fn in sorted(lzf.namelist()):
             if not fn.endswith(".html"):
                 continue

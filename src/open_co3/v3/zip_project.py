@@ -8,12 +8,12 @@ DUTs, tasks, libraries and project info into a :class:`ProjectSummary`.
 from __future__ import annotations
 
 import io
-import zipfile
 from typing import Any
 
 from ..detect import is_v3_zip_project, language_from_embedded, language_from_impl
 from ..iec_decl import parse_iec_var_decls, pou_type_from_decl
 from ..ir.models import PouInfo, ProjectSummary, TaskInfo
+from ..safe_io import SafeZipFile
 from . import cfc as cfc_dec
 from . import nwl as nwl_dec
 from . import sfc as sfc_dec
@@ -49,14 +49,14 @@ __all__ = ["is_v3_zip_project", "parse_v3_zip_project"]
 
 
 def parse_v3_zip_project(
-    data: bytes, source: str, recover_strings: bool = False
+    data: bytes, source: str, recover_strings: bool = False, depth: int = 0
 ) -> ProjectSummary:
     """Parse an unencrypted V3 ZIP project or compiled library.
 
     With ``recover_strings`` the SP13-downgrade string-table recovery of
     :mod:`open_co3.v3.recover` runs as well (advisory notes only).
     """
-    with zipfile.ZipFile(io.BytesIO(data)) as proj:
+    with SafeZipFile(io.BytesIO(data), source, depth=depth) as proj:
         names = set(proj.namelist())
         st: StringTable = parse_string_table(
             proj.read("__shared_data_storage_string_table__.auxiliary")
@@ -87,7 +87,7 @@ def parse_v3_zip_project(
 
         lmd_docs: dict[str, dict[str, Any]] = {}
         if "__lmd__.auxiliary" in names:
-            lmd_docs = parse_lmd_html_docs(proj.read("__lmd__.auxiliary"))
+            lmd_docs = parse_lmd_html_docs(proj.read("__lmd__.auxiliary"), depth=depth + 1)
             summary.meta["lmd_docs_symbols"] = len(lmd_docs)
 
         # Pass 1: deserialize all .meta files using the Layer 1 schema deserializer
