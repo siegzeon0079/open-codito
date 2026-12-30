@@ -1,83 +1,105 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light" data-layout="classic">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>open-codito web viewer</title>
-  <meta name="description" content="Zero-bundler ES-module viewer for CODESYS project, library and PLCopen XML files, powered by open-co3 in Pyodide. Files are inspected locally in your browser." />
-  <link rel="stylesheet" href="styles/tokens.css" />
-  <link rel="stylesheet" href="styles/layout.css" />
-  <link rel="stylesheet" href="styles/svg.css" />
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>open-codito — Offline CODESYS Inspector (Web Viewer)</title>
+  <meta name="description" content="Zero-bundler ES-module viewer for CODESYS project, library and PLCopen XML files, powered by open-co3 in Pyodide. Files are inspected locally in your browser."/>
+  <link rel="icon" href="data:,"/>
+  <link rel="stylesheet" href="styles/tokens.css"/>
+  <link rel="stylesheet" href="styles/layout.css"/>
+  <link rel="stylesheet" href="styles/svg.css"/>
 </head>
 <body>
-  <header class="app-header">
-    <div class="brand">
+  <header class="shell-header">
+    <div class="shell-brand">
       <span class="brand-name">open-codito</span>
-      <span class="brand-sub">CODESYS offline inspector - web viewer</span>
+      <a class="gh-link" href="https://github.com/siegzeon0079/open-codito" target="_blank" rel="noopener noreferrer">GitHub</a>
+      <span class="privacy-pill" data-i18n="privacy">100% local in your browser - files never leave your device</span>
     </div>
-    <span id="status" class="status">Booting engine...</span>
+    <div class="shell-controls">
+      <div class="seg" role="group" aria-label="Layout">
+        <button type="button" id="btn-layout-classic" class="active" data-layout-btn="classic" data-i18n="layoutClassic">Classic</button>
+        <button type="button" id="btn-layout-compact" data-layout-btn="compact" data-i18n="layoutCompact">Compact</button>
+      </div>
+      <div class="seg" role="group" aria-label="Language">
+        <button type="button" id="btn-lang-en" class="active" data-lang-btn="en">EN</button>
+        <button type="button" id="btn-lang-es" data-lang-btn="es">ES</button>
+      </div>
+      <button type="button" id="btn-theme" class="btn-outline" data-i18n="toggleTheme">Toggle Theme</button>
+    </div>
   </header>
 
-  <div class="app-shell">
-    <aside class="sidebar">
-      <section class="dropzone-card">
-        <div id="dropzone" class="dropzone" tabindex="0" role="button"
-             aria-label="Drop CODESYS files here or press Enter to browse">
-          <p class="dropzone-title">Drop CODESYS files here</p>
-          <p class="dropzone-hint">.project .export .xml .pro .lib .exp .zip .compiled-library</p>
-          <p class="dropzone-hint">or click to browse - files never leave your browser</p>
-        </div>
-        <input id="file-input" class="file-input" type="file" multiple
-               accept=".project,.export,.xml,.pro,.lib,.exp,.zip,.compiled-library" />
-        <div class="demo-buttons">
-          <button id="demo-conveyor" class="btn" type="button">Load Demo: Conveyor (PLCopen XML)</button>
-          <button id="demo-pump" class="btn" type="button">Load Demo: Pump Station (V2.3 EXP)</button>
-        </div>
-      </section>
-      <nav id="tree" class="tree" aria-label="Project tree">
-        <p class="empty-state">No project loaded. Drop a file or load a demo.</p>
-      </nav>
-    </aside>
+  <div class="subbar">
+    <div class="subbar-left">
+      <label class="shell-label" for="demo-select" data-i18n="demosLabel">DEMOS</label>
+      <select id="demo-select" class="shell-select" aria-label="Instant Demos">
+        <option value="" disabled selected data-i18n="demoPlaceholder">Instant Demos...</option>
+        <option value="conveyor">Conveyor (PLCopen XML)</option>
+        <option value="pump">Pump Station (V2.3 EXP)</option>
+      </select>
+    </div>
+    <div id="dropzone" class="drop-zone" role="button" tabindex="0"
+         aria-label="Drop CODESYS files here or press Enter to browse">
+      <input id="file-input" type="file" multiple hidden
+             accept=".project,.export,.xml,.pro,.lib,.exp,.zip,.compiled-library"/>
+      <span data-i18n="dropTitle">Drop a CODESYS file (.project, .xml, .pro, .exp, .zip), or click to select</span>
+    </div>
+    <div class="subbar-right">
+      <select id="export-select" class="shell-select shell-select-export" aria-label="Export" disabled>
+        <option value="" disabled selected data-i18n="exportPlaceholder">Export...</option>
+        <option value="project.json" data-i18n="exportProject">project.json</option>
+        <option value="xref.json" data-i18n="exportXref">xref.json</option>
+        <option value="current.svg" data-i18n="exportSvg">current.svg</option>
+      </select>
+    </div>
+  </div>
 
+  <div id="status-banner" class="status-banner" role="status" aria-live="polite"></div>
+
+  <div id="dossier-header" class="dossier-header" hidden>
+    <div class="dossier-meta">
+      <h1 id="dossier-title" class="dossier-title"></h1>
+      <p id="dossier-sub" class="dossier-sub"></p>
+    </div>
+    <div id="dossier-kpis" class="dossier-kpis">
+      <span id="kpi-pous" class="kpi-pill"></span>
+      <span id="kpi-gvls" class="kpi-pill"></span>
+      <span id="kpi-tasks" class="kpi-pill"></span>
+      <span id="sev-errors" class="sev-pill sev-error"></span>
+      <span id="sev-warnings" class="sev-pill sev-warn"></span>
+      <span id="sev-unused" class="sev-pill sev-info"></span>
+    </div>
+  </div>
+
+  <div class="workspace">
+    <nav id="tree" class="tree" aria-label="Project tree">
+      <p class="empty-state">No project loaded. Drop a file or load a demo.</p>
+    </nav>
     <main class="main">
       <div class="tabs" role="tablist">
-        <button class="tab active" data-tab="svg" type="button">SVG</button>
-        <button class="tab" data-tab="st" type="button">ST</button>
-        <button class="tab" data-tab="decl" type="button">Decl</button>
-        <button class="tab" data-tab="xref" type="button">Xref</button>
-        <button class="tab" data-tab="warnings" type="button">Warnings</button>
+        <button class="tab active" data-tab="svg" type="button"><span data-i18n="tabDiagrams">Diagrams</span> <span class="tab-count" id="tab-count-svg"></span></button>
+        <button class="tab" data-tab="st" type="button"><span data-i18n="tabSt">ST Code</span></button>
+        <button class="tab" data-tab="decl" type="button"><span data-i18n="tabDecl">Declarations</span> <span class="tab-count" id="tab-count-decl"></span></button>
+        <button class="tab" data-tab="xref" type="button"><span data-i18n="tabXref">Cross-Reference</span> <span class="tab-count" id="tab-count-xref"></span></button>
+        <button class="tab" data-tab="warnings" type="button"><span data-i18n="tabWarnings">Warnings</span> <span class="tab-count" id="tab-count-warnings"></span></button>
         <div class="canvas-tools">
-          <button id="btn-zoom-out" class="btn btn-small" type="button" title="Zoom out">-</button>
-          <button id="btn-zoom-in" class="btn btn-small" type="button" title="Zoom in">+</button>
-          <button id="btn-zoom-reset" class="btn btn-small" type="button" title="Reset view">Reset</button>
-          <button id="btn-sim" class="btn btn-small" type="button" title="Day-1 simulator overlay preview">Energize</button>
+          <button id="btn-zoom-out" class="btn" type="button" title="Zoom out">-</button>
+          <button id="btn-zoom-in" class="btn" type="button" title="Zoom in">+</button>
+          <button id="btn-zoom-reset" class="btn" type="button" title="Reset view">Reset</button>
+          <button id="btn-sim" class="btn" type="button" title="Energization preview">Energize</button>
         </div>
       </div>
-      <section id="panel-svg" class="panel active">
-        <div id="canvas-host"></div>
-      </section>
-      <section id="panel-st" class="panel">
-        <pre id="st-view" class="st-code"></pre>
-      </section>
-      <section id="panel-decl" class="panel">
-        <div id="decl-view" class="table-wrap"></div>
-      </section>
-      <section id="panel-xref" class="panel">
-        <div id="xref-view" class="table-wrap"></div>
-      </section>
-      <section id="panel-warnings" class="panel">
-        <div id="warnings-view" class="warnings"></div>
-      </section>
+      <section id="panel-svg" class="panel active"><div id="canvas-host"></div></section>
+      <section id="panel-st" class="panel"><pre id="st-view" class="st-code"></pre></section>
+      <section id="panel-decl" class="panel"><div id="decl-view" class="table-wrap"></div></section>
+      <section id="panel-xref" class="panel"><div id="xref-view" class="table-wrap"></div></section>
+      <section id="panel-warnings" class="panel"><div id="warnings-view" class="warnings"></div></section>
     </main>
   </div>
 
-  <footer class="app-footer">
-    <p>open-co3 is a clean-room, pure-stdlib, read-only inspector: project code is parsed, never executed.</p>
-    <p>
-      <a href="https://github.com/siegzeon0079/open-codito">GitHub</a> -
-      <a href="https://github.com/siegzeon0079/open-codito/blob/main/docs/design_guidelines.md">Design guidelines</a> -
-      &quot;CODESYS&quot; is a trademark of 3S-Smart Software Solutions GmbH; this project is not affiliated with, endorsed by, or sponsored by them.
-    </p>
+  <footer class="shell-footer">
+    <p data-i18n="footer">open-co3 is a clean-room, pure-stdlib, read-only inspector: project code is parsed, never executed. &quot;CODESYS&quot; is a trademark of 3S-Smart Software Solutions GmbH; this project is not affiliated with, endorsed by, or sponsored by them.</p>
   </footer>
 
   <script type="module" src="js/app.js"></script>

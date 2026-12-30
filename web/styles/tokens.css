@@ -1,47 +1,66 @@
-/* open-codito web UI - design tokens.
- * Palette and contrast rules follow the ISA-101.01 scheme documented in
- * docs/design_guidelines.md: color is reserved exclusively for state. */
+/* open-codito web UI - ISA-101.01 design tokens for the Pages shell.
+ * Palette and contrast rules follow docs/design_guidelines.md: color is
+ * reserved exclusively for state. Values match the standardized sibling
+ * shells (open-ab / open-loguito / open-cimu). */
 
-:root {
-    /* ISA-101.01 muted palette */
-    --color-canvas: #F4F5F7;
-    --color-structure: #1F2937;
-    --color-structure-light: #D1D5DB;
-    --color-active-teal: #0F766E;
-    --color-active-blue: #1D4ED8;
-    --color-fault-red: #B91C1C;
-    --color-text-dark: #111827;
-    --color-text-muted: #6B7280;
-    --color-surface: #FFFFFF;
-    --color-surface-alt: #E5E7EB;
+:root, [data-theme="light"] {
+  --bg-canvas: #ECEEF2;
+  --bg-surface: #F7F8FA;
+  --bg-elevated: #FFFFFF;
+  --ink-primary: #1E242B;
+  --ink-secondary: #525D6B;
+  --border: #CFD5DE;
+  --accent-info: #0369A1;
+  --accent-active: #2563EB;
 
-    /* Typography (no text below 11px per design guidelines) */
-    --font-ui: system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    --font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
-    --text-base: 15px;
-    --text-small: 13px;
-    --text-tiny: 11px;
+  /* State backgrounds (color = state, never decoration). */
+  --accent-active-bg: #DBEAFE;
+  --accent-info-bg: #E0F2FE;
+  --accent-ok: #0F766E;
+  --accent-error: #B91C1C;
+  --accent-error-bg: #FEE2E2;
+  --accent-warn: #B45309;
+  --accent-warn-bg: #FEF3C7;
 
-    /* Spacing scale */
-    --space-1: 4px;
-    --space-2: 8px;
-    --space-3: 12px;
-    --space-4: 16px;
-    --space-5: 24px;
+  /* Typography (no text below 11px per design guidelines). */
+  --font-ui: "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+  --text-tiny: 11px;
 
-    /* Shape */
-    --radius: 6px;
-    --border: 1px solid var(--color-structure-light);
-    --shadow: 0 1px 3px rgba(17, 24, 39, 0.12);
+  /* Spacing and shape. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --radius: 4px;
+  --shadow: 0 1px 3px rgba(17, 24, 39, 0.12);
+}
 
-    /* Layout metrics */
-    --header-height: 52px;
-    --sidebar-width: 320px;
+[data-theme="dark"] {
+  --bg-canvas: #1C2026;
+  --bg-surface: #252B33;
+  --bg-elevated: #2D3540;
+  --ink-primary: #E2E6EC;
+  --ink-secondary: #98A2B3;
+  --border: #38414D;
+  --accent-info: #38BDF8;
+  --accent-active: #2563EB;
+
+  --accent-active-bg: rgba(37, 99, 235, 0.24);
+  --accent-info-bg: #172554;
+  --accent-ok: #2DD4BF;
+  --accent-error: #F87171;
+  --accent-error-bg: rgba(220, 38, 38, 0.22);
+  --accent-warn: #FBBF24;
+  --accent-warn-bg: rgba(180, 83, 9, 0.28);
+
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
 }
 
 /* Reduced-motion users get instant transitions only. */
 @media (prefers-reduced-motion: reduce) {
-    * {
-        transition-duration: 0s;
-    }
+  * {
+    transition-duration: 0s;
+  }
 }

@@ -1,15 +1,16 @@
 /* open-codito web UI - SVG canvas and simulator-overlay styling.
  * The SVG documents themselves are produced by open_co3.render with
  * inline presentation attributes; these page-side rules only style the
- * canvas and the Day-1 energization overlay classes. */
+ * canvas and the Day-1 energization overlay classes. Every value comes
+ * from styles/tokens.css so the canvas tracks the light/dark shell. */
 
 .svg-canvas {
     position: relative;
     height: 100%;
     min-height: 320px;
     overflow: hidden;
-    background: var(--color-canvas);
-    background-image: radial-gradient(var(--color-structure-light) 1px, transparent 1px);
+    background: var(--bg-canvas);
+    background-image: radial-gradient(var(--border) 1px, transparent 1px);
     background-size: 24px 24px;
     cursor: grab;
     touch-action: none;
@@ -37,10 +38,10 @@
     top: var(--space-5);
     left: 50%;
     transform: translateX(-50%);
-    font-size: var(--text-small);
-    color: var(--color-text-muted);
-    background: var(--color-surface);
-    border: var(--border);
+    font-size: 13px;
+    color: var(--ink-secondary);
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
     border-radius: var(--radius);
     box-shadow: var(--shadow);
     padding: var(--space-2) var(--space-4);
@@ -57,20 +58,20 @@
 
 [data-sim-node-id].sim-on,
 [data-sim-wire-id].sim-on {
-    stroke: var(--color-active-teal);
+    stroke: var(--accent-ok);
 }
 
 [data-sim-tag].sim-on {
-    fill: var(--color-active-teal);
+    fill: var(--accent-ok);
 }
 
 [data-sim-node-id].sim-fault,
 [data-sim-wire-id].sim-fault {
-    stroke: var(--color-fault-red);
+    stroke: var(--accent-error);
 }
 
 [data-sim-tag].sim-fault {
-    fill: var(--color-fault-red);
+    fill: var(--accent-error);
 }
 
 [data-sim-node-id],
