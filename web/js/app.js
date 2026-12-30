@@ -20,7 +20,7 @@ const DEMOS = { conveyor: "conveyor_demo.xml", pump: "pump_station.exp" };
 const DEFAULT_DEMO = "conveyor";
 const byId = (id) => document.getElementById(id);
 
-const state = { payload: null, errors: [], counts: null, activeTab: "pous", pouMode: "canvas", activeProjectIndex: 0, activePou: null, bulkView: "auto", pouOverrides: {}, hwLoaded: false, userPicked: false };
+const state = { payload: null, errors: [], counts: null, activeTab: "pous", pouMode: "canvas", activeProjectIndex: 0, activePou: null, bulkView: "auto", pouOverrides: {}, hwLoaded: false, userPicked: false, loadSeq: 0 };
 
 const els = {
     workspace: byId("workspace"), statusBanner: byId("status-banner"),
@@ -259,7 +259,8 @@ function exportCurrent(name) {
             if (!state.payload || !state.payload.xref) throw new Error("no cross-reference in the current load");
             downloadBlob(new Blob([JSON.stringify(state.payload.xref, null, 2)], { type: "application/json" }), name);
         } else if (name === "current.svg") {
-            const svg = activeCanvas().svgEl();
+            let svg = activeCanvas().svgEl();
+            if (!svg && state.activeTab === "pous" && state.pouMode === "rungs") svg = els.rungsView.querySelector("svg");
             if (!svg) throw new Error("no SVG currently displayed");
             downloadBlob(new Blob([new XMLSerializer().serializeToString(svg)], { type: "image/svg+xml" }), name);
         }
@@ -287,7 +288,8 @@ async function applyResult(result) {
     const project = state.payload.projects[0];
     const target = project && (project.pous.find((p) => p.nwl || p.cfc || p.sfc) || project.pous[0]);
     if (target) await selectPou(0, target);
-    else { state.activePou = null; canvas.clear(); syncPaneHeader(); }
+    else { state.activePou = null; els.rungsView.textContent = els.stView.textContent = ""; canvas.clear(); syncPaneHeader();
+        if (state.errors.length || (state.counts && state.counts.warnings)) activateTab("warnings"); }
     if (state.activeTab === "hardware") await loadHardware(0);
     applyFilter();
     els.exportSelect.disabled = false;
@@ -296,10 +298,11 @@ async function applyResult(result) {
 }
 
 async function loadDemo(name) {
+    const seq = ++state.loadSeq;
     setStatus(`Loading demo ${name}...`, "busy");
     try {
         const prebuilt = await bridge.loadPrebuiltDemo(name);
-        if (prebuilt) return await applyResult(prebuilt);
+        if (prebuilt) { if (seq === state.loadSeq) await applyResult(prebuilt); return; }
         const res = await fetch(`demos/${name}`);
         if (!res.ok) throw new Error(`demo file not found (${res.status})`);
         await inspectFiles([new File([await res.blob()], name)]);
@@ -307,9 +310,10 @@ async function loadDemo(name) {
 }
 
 async function inspectFiles(files) {
+    const seq = ++state.loadSeq;
     if (!files || !files.length) return setStatus("No files received.", "fail");
     setStatus(`Inspecting ${files.length} file(s) in the browser sandbox...`, "busy");
-    try { await applyResult(await bridge.inspect(files, true)); }
+    try { const result = await bridge.inspect(files, true); if (seq === state.loadSeq) await applyResult(result); }
     catch (err) { setStatus(`Inspection failed: ${err.message || err}`, "fail"); }
 }
 
