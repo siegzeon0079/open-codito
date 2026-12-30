@@ -4,6 +4,22 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.3.1] — 2026-12-30
+
+### Added — CD3.5: deterministic Pages cache busting
+
+- `scripts/build_pages.py` computes a deterministic 8-char SHA-256
+  `asset_hash` over sorted `web/styles/` and `web/js/` assets, stamps
+  `?v=<asset_hash>` onto local CSS/JS links in `dist_pages/index.html`
+  and relative ES-module imports in `dist_pages/js/*.js`, and records
+  `"asset_hash"` in `dist_pages/manifest.json` (source `web/` is never
+  modified).
+- `tests/test_pages_build.py` verifies cache-busted CSS, `js/app.js`
+  and relative ES imports in the built output, plus the manifest wheel
+  (valid PEP 427 name) and `asset_hash` fields.
+- README Early Development (0.x) notes remain synced in English and
+  Spanish.
+
 ## [0.3.0] — 2026-12-30
 
 ### Added — CD3.3: zero-bundler ES-module Web UI + GitHub Pages
