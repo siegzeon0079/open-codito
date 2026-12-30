@@ -93,6 +93,7 @@ def prebake_demos(out: pathlib.Path, asset_hash: str) -> dict[str, str]:
     from open_co3.inspect import inspect_path
     from open_co3.ir.serialize import json_payload
     from open_co3.render import (
+        cfc_to_st,
         nwl_to_st,
         render_device_tree_svg,
         render_nwl_networks,
@@ -119,6 +120,8 @@ def prebake_demos(out: pathlib.Path, asset_hash: str) -> dict[str, str]:
                     rungs[f"{pi}:{pou.name}:fbd"] = render_nwl_networks(pou, view_mode="fbd")
                     rungs[f"{pi}:{pou.name}"] = render_nwl_networks(pou, view_mode="auto")
                     st[f"{pi}:{pou.name}"] = nwl_to_st(pou)
+                elif isinstance(pou.cfc, dict) and (pou.cfc.get("blocks") or pou.cfc.get("wires")):
+                    st[f"{pi}:{pou.name}"] = cfc_to_st(pou)
             try:
                 svgs[f"{pi}:__device__"] = render_device_tree_svg(summary) or ""
             except Exception:

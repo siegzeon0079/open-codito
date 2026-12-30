@@ -111,12 +111,17 @@
           <div id="pou-view-seg" class="seg" role="group" aria-label="POU view mode" hidden>
             <button type="button" data-pou-view="lad">LAD</button>
             <button type="button" data-pou-view="fbd">FBD</button>
+            <button type="button" data-pou-view="cfc" hidden>CFC</button>
             <button type="button" data-pou-view="st">ST</button>
           </div>
           <div id="canvas-tools" class="canvas-tools">
-            <button id="btn-zoom-out" class="btn" type="button" title="Zoom out">-</button>
-            <button id="btn-zoom-in" class="btn" type="button" title="Zoom in">+</button>
-            <button id="btn-zoom-reset" class="btn" type="button" title="Reset view" data-i18n="zoomReset">Reset</button>
+            <div class="seg" role="group" aria-label="Zoom">
+              <button id="btn-zoom-fit" class="active" type="button">Fit</button>
+              <button id="btn-zoom-100" type="button">100%</button>
+            </div>
+            <button id="btn-canvas-copy-png" class="btn" type="button">Copy PNG</button>
+            <button id="btn-canvas-save-png" class="btn" type="button">Save PNG</button>
+            <button id="btn-canvas-dl-svg" class="btn" type="button">Download SVG</button>
           </div>
         </div>
       </div>
