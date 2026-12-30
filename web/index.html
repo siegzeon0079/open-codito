@@ -19,22 +19,22 @@
     </div>
     <div class="shell-controls">
       <div class="seg" role="group" aria-label="Layout">
-        <button type="button" id="btn-layout-classic" class="active" data-layout-btn="classic">Classic</button>
-        <button type="button" id="btn-layout-compact" data-layout-btn="compact">Compact</button>
+        <button type="button" id="btn-layout-classic" class="active" data-layout-btn="classic" data-i18n="layoutClassic">Classic</button>
+        <button type="button" id="btn-layout-compact" data-layout-btn="compact" data-i18n="layoutCompact">Compact</button>
       </div>
       <div class="seg" role="group" aria-label="Language">
         <button type="button" id="btn-lang-en" class="active" data-lang-btn="en">EN</button>
         <button type="button" id="btn-lang-es" data-lang-btn="es">ES</button>
       </div>
-      <button type="button" id="btn-theme" class="btn-outline">Toggle Theme</button>
+      <button type="button" id="btn-theme" class="btn-outline" data-i18n="toggleTheme">Toggle Theme</button>
     </div>
   </header>
 
   <div class="subbar">
     <div class="subbar-left">
-      <label class="shell-label" for="demo-select">DEMOS</label>
+      <label class="shell-label" for="demo-select" data-i18n="demosLabel">DEMOS</label>
       <select id="demo-select" class="shell-select" aria-label="Instant Demos">
-        <option value="" disabled selected>Instant Demos...</option>
+        <option value="" disabled selected data-i18n="demoPlaceholder">Instant Demos...</option>
         <option value="conveyor">Conveyor (PLCopen XML)</option>
         <option value="pump">Pump Station (V2.3 EXP)</option>
       </select>
@@ -43,14 +43,14 @@
          aria-label="Drop CODESYS files here or press Enter to browse">
       <input id="file-input" type="file" multiple hidden
              accept=".project,.export,.xml,.pro,.lib,.exp,.zip,.compiled-library"/>
-      <span>Drop a CODESYS file (.project, .xml, .pro, .exp, .zip), or click to select</span>
+      <span data-i18n="dropTitle">Drop a CODESYS file (.project, .xml, .pro, .exp, .zip), or click to select</span>
     </div>
     <div class="subbar-right">
       <select id="export-select" class="shell-select shell-select-export" aria-label="Export" disabled>
-        <option value="" disabled selected>Export...</option>
-        <option value="project.json">project.json</option>
-        <option value="xref.json">xref.json</option>
-        <option value="current.svg">current.svg</option>
+        <option value="" disabled selected data-i18n="exportPlaceholder">Export...</option>
+        <option value="project.json" data-i18n="exportProject">project.json</option>
+        <option value="xref.json" data-i18n="exportXref">xref.json</option>
+        <option value="current.svg" data-i18n="exportSvg">current.svg</option>
       </select>
     </div>
   </div>
@@ -63,11 +63,11 @@
     </nav>
     <main class="main">
       <div class="tabs" role="tablist">
-        <button class="tab active" data-tab="svg" type="button">SVG</button>
-        <button class="tab" data-tab="st" type="button">ST</button>
-        <button class="tab" data-tab="decl" type="button">Decl</button>
-        <button class="tab" data-tab="xref" type="button">Xref</button>
-        <button class="tab" data-tab="warnings" type="button">Warnings</button>
+        <button class="tab active" data-tab="svg" type="button" data-i18n="tabSvg">SVG</button>
+        <button class="tab" data-tab="st" type="button" data-i18n="tabSt">ST</button>
+        <button class="tab" data-tab="decl" type="button" data-i18n="tabDecl">Decl</button>
+        <button class="tab" data-tab="xref" type="button" data-i18n="tabXref">Xref</button>
+        <button class="tab" data-tab="warnings" type="button" data-i18n="tabWarnings">Warnings</button>
         <div class="canvas-tools">
           <button id="btn-zoom-out" class="btn" type="button" title="Zoom out">-</button>
           <button id="btn-zoom-in" class="btn" type="button" title="Zoom in">+</button>

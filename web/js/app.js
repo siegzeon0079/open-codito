@@ -2,7 +2,9 @@
  *
  * Zero-bundler ES module: imports the Pyodide bridge, the project tree,
  * the zoom/pan canvas (with the Day-1 simulator seam stub) and the
- * inspector panels, then glues them to the DOM declared in index.html.
+ * inspector panels, then glues them to the standardized Pages shell
+ * declared in index.html. Shell preferences (theme, layout, language)
+ * persist in localStorage; all inspection stays in the browser sandbox.
  */
 
 import { createBridge } from "./pyodide_bridge.js";
@@ -14,13 +16,20 @@ import {
     renderWarningsPanel,
     renderXrefPanel,
 } from "./ui_panels.js";
+import { applyI18n } from "./i18n.js";
 
-const state = { payload: null, errors: [] };
+const PREFS = "open-codito-";
+const DEMOS = { conveyor: "conveyor_demo.xml", pump: "pump_station.exp" };
+const DEFAULT_DEMO = "conveyor";
+
+const state = { payload: null, errors: [], userPicked: false };
 
 const els = {
-    status: document.getElementById("status"),
+    statusBanner: document.getElementById("status-banner"),
     dropzone: document.getElementById("dropzone"),
     fileInput: document.getElementById("file-input"),
+    demoSelect: document.getElementById("demo-select"),
+    exportSelect: document.getElementById("export-select"),
     tree: document.getElementById("tree"),
     stView: document.getElementById("st-view"),
     declView: document.getElementById("decl-view"),
@@ -32,10 +41,67 @@ const els = {
 const canvas = createCanvas(els.canvasHost);
 const bridge = createBridge(setStatus);
 
-function setStatus(message, kind) {
-    els.status.textContent = message;
-    els.status.className = ("status " + (kind ? `status-${kind}` : "")).trim();
+/* ---------- Preferences (localStorage, private-mode safe) ---------- */
+
+function loadPref(key, fallback) {
+    try {
+        return localStorage.getItem(PREFS + key) || fallback;
+    } catch (_) {
+        return fallback;
+    }
 }
+
+function savePref(key, value) {
+    try {
+        localStorage.setItem(PREFS + key, value);
+    } catch (_) {
+        /* storage unavailable - preference just won't persist */
+    }
+}
+
+/* ---------- Status banner ---------- */
+
+function setStatus(message, kind) {
+    els.statusBanner.textContent = message;
+    els.statusBanner.classList.toggle("visible", Boolean(message));
+    els.statusBanner.classList.toggle("error", kind === "fail");
+}
+
+/* ---------- Shell controls: theme / layout / language ---------- */
+
+function setTheme(theme) {
+    document.documentElement.setAttribute("data-theme", theme);
+    savePref("theme", theme);
+}
+
+function setLayout(layout) {
+    document.documentElement.setAttribute("data-layout", layout);
+    document.querySelectorAll("[data-layout-btn]").forEach((btn) => {
+        btn.classList.toggle("active", btn.getAttribute("data-layout-btn") === layout);
+    });
+    savePref("layout", layout);
+}
+
+function setLang(lang) {
+    applyI18n(lang);
+    document.querySelectorAll("[data-lang-btn]").forEach((btn) => {
+        btn.classList.toggle("active", btn.getAttribute("data-lang-btn") === lang);
+    });
+    savePref("lang", lang);
+}
+
+function wireShell() {
+    document.getElementById("btn-theme").addEventListener("click", () => {
+        const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        setTheme(next);
+    });
+    document.getElementById("btn-layout-classic").addEventListener("click", () => setLayout("classic"));
+    document.getElementById("btn-layout-compact").addEventListener("click", () => setLayout("compact"));
+    document.getElementById("btn-lang-en").addEventListener("click", () => setLang("en"));
+    document.getElementById("btn-lang-es").addEventListener("click", () => setLang("es"));
+}
+
+/* ---------- Tabs ---------- */
 
 function wireTabs() {
     const tabs = Array.from(document.querySelectorAll(".tab"));
@@ -48,6 +114,8 @@ function wireTabs() {
         });
     });
 }
+
+/* ---------- Dropzone ---------- */
 
 function wireDropzone() {
     const zone = els.dropzone;
@@ -70,8 +138,12 @@ function wireDropzone() {
             zone.classList.remove("drag-over");
         })
     );
-    zone.addEventListener("drop", (ev) => inspectFiles(Array.from(ev.dataTransfer.files || [])));
+    zone.addEventListener("drop", (ev) => {
+        state.userPicked = true;
+        inspectFiles(Array.from(ev.dataTransfer.files || []));
+    });
     els.fileInput.addEventListener("change", () => {
+        state.userPicked = true;
         inspectFiles(Array.from(els.fileInput.files || []));
         els.fileInput.value = "";
     });
@@ -80,10 +152,69 @@ function wireDropzone() {
     );
 }
 
-function wireDemos() {
-    document.getElementById("demo-conveyor").addEventListener("click", () => loadDemo("conveyor_demo.xml"));
-    document.getElementById("demo-pump").addEventListener("click", () => loadDemo("pump_station.exp"));
+/* ---------- Demo select ---------- */
+
+function wireDemoSelect() {
+    els.demoSelect.addEventListener("change", () => {
+        const file = DEMOS[els.demoSelect.value];
+        if (file) {
+            state.userPicked = true;
+            loadDemo(file);
+        }
+    });
 }
+
+/* ---------- Export select (client-side Blob downloads) ---------- */
+
+function wireExportSelect() {
+    els.exportSelect.addEventListener("change", () => {
+        const name = els.exportSelect.value;
+        els.exportSelect.value = "";
+        if (name) {
+            exportCurrent(name);
+        }
+    });
+}
+
+function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+function exportCurrent(name) {
+    try {
+        if (name === "project.json") {
+            if (!state.payload) {
+                throw new Error("no project loaded");
+            }
+            downloadBlob(new Blob([JSON.stringify(state.payload, null, 2)], { type: "application/json" }), name);
+        } else if (name === "xref.json") {
+            if (!state.payload || !state.payload.xref) {
+                throw new Error("no cross-reference in the current load");
+            }
+            downloadBlob(new Blob([JSON.stringify(state.payload.xref, null, 2)], { type: "application/json" }), name);
+        } else if (name === "current.svg") {
+            const svg = canvas.svgEl();
+            if (!svg) {
+                throw new Error("no SVG currently displayed");
+            }
+            downloadBlob(new Blob([new XMLSerializer().serializeToString(svg)], { type: "image/svg+xml" }), name);
+        } else {
+            return;
+        }
+        setStatus(`Exported ${name} (downloaded from the browser sandbox).`, "ok");
+    } catch (err) {
+        setStatus(`Export failed: ${err.message || err}`, "fail");
+    }
+}
+
+/* ---------- Canvas tools (zoom / pan / Day-1 simulator seam) ---------- */
 
 function wireCanvasTools() {
     document.getElementById("btn-zoom-in").addEventListener("click", () => canvas.zoomIn());
@@ -106,6 +237,8 @@ function wireCanvasTools() {
         setStatus("Simulator overlay preview applied (Day-1 seam).", "ok");
     });
 }
+
+/* ---------- Inspection flow ---------- */
 
 async function loadDemo(name) {
     setStatus(`Loading demo ${name}...`, "busy");
@@ -145,6 +278,7 @@ async function inspectFiles(files) {
         } else {
             canvas.clear();
         }
+        els.exportSelect.disabled = false;
         const bad = state.errors.length;
         setStatus(
             `Loaded ${state.payload.count} project(s)` +
@@ -190,9 +324,31 @@ async function selectProject(projectIndex) {
     }
 }
 
-setStatus("Booting engine (downloads Pyodide + wheel)...", "busy");
+/* ---------- Boot ---------- */
+
+async function boot() {
+    setStatus("Booting engine (downloads Pyodide + wheel)...", "busy");
+    try {
+        await bridge.boot();
+        /* Auto-load the default demo once the engine is ready, unless
+         * the user already picked a file or demo during the download. */
+        if (!state.userPicked) {
+            els.demoSelect.value = DEFAULT_DEMO;
+            await loadDemo(DEMOS[DEFAULT_DEMO]);
+        }
+    } catch (err) {
+        setStatus(`Engine failed: ${err.message || err}`, "fail");
+    }
+}
+
+/* Restore persisted shell state, then wire everything up. */
+setTheme(loadPref("theme", "light"));
+setLayout(loadPref("layout", "classic"));
+setLang(loadPref("lang", "en"));
+wireShell();
 wireDropzone();
-wireDemos();
+wireDemoSelect();
+wireExportSelect();
 wireTabs();
 wireCanvasTools();
-bridge.boot().catch((err) => setStatus(`Engine failed: ${err.message || err}`, "fail"));
+boot();
