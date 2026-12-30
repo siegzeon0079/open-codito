@@ -361,3 +361,33 @@ def test_nwl_long_box_and_operand_clearance() -> None:
     assert anchor_x - est_width > 32.0
     # Redundant raw rung text is omitted on graphical networks.
     assert "raw rung text should stay hidden" not in card["svg"]
+
+
+def test_sfc_iec_61131_3_parity() -> None:
+    sfc = {
+        "steps": [
+            {"localId": "1", "name": "Idle", "initial": True,
+             "actions": [{"qualifier": "N", "duration": "", "target": "ResetOutputs"}]},
+            {"localId": "2", "name": "Run", "initial": False, "actions": []},
+        ],
+        "transitions": [
+            {"localId": "3", "name": "", "condition": "xStart"},
+            {"localId": "4", "name": "", "condition": "xStop"},
+        ],
+        "jumps": [{"localId": "5", "target": "Idle"}],
+        "divergences": 0, "convergences": 0,
+    }
+    pou = PouInfo(name="SeqPou", pou_type="program", language="SFC", sfc=sfc)
+    svg = render_sfc_svg(pou)
+    root = ET.fromstring(svg)
+    idle = next(el for el in root.iter() if el.attrib.get("data-sim-tag") == "sfc.step.Idle")
+    idle_rects = idle.findall(RECT)
+    assert len(idle_rects) == 2
+    assert all(r.attrib.get("rx") == "0" for r in idle_rects)
+    assert all("accent-active" in r.attrib.get("stroke", "") for r in idle_rects)
+    trans = next(el for el in root.iter() if el.attrib.get("data-sim-tag") == "sfc.transition")
+    assert trans.find(RECT).attrib.get("height") == "4"
+    polys = list(root.iter("{http://www.w3.org/2000/svg}polyline"))
+    assert len(polys) == 1
+    assert polys[0].attrib.get("marker-end") == "url(#sfc-arrow)"
+    assert "stroke-dasharray" not in polys[0].attrib
