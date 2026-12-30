@@ -46,8 +46,6 @@ Status legend: [x] done · [~] in progress · [ ] not started
       verified against the real Wago `DMX` bodies; targeted unit tests
       for CD2.1–CD2.5 on synthetic English-only fixtures.
 
-## CD3 — Phase 3A: SVG rendering & security hardening (this milestone)
-
 - [x] CD3.1 Modular ISA-101.01 SVG renderers (`open_co3.render` +
       `--svg <dir>`): `svg_common` style/layout/simulator-seam helpers
       plus ladder/FBD networks (`svg_nwl`), CFC sheets (`svg_cfc`), SFC
@@ -64,22 +62,73 @@ Status legend: [x] done · [~] in progress · [ ] not started
       `<!DOCTYPE>`/`<!ENTITY>` (XXE / billion-laughs guard) and oversized
       documents with structured warnings instead of crashes.
 
-## CD3 — Deeper language support (next)
+## CD3 — Phase 3: SVG rendering, hardening, Web UI & agent docs (this milestone)
 
-- [ ] CD3.3 Full IL (instruction list) operand semantics in `v3.nwl`.
-- [ ] CD3.4 SFC step/action/transition body extraction.
-- [ ] CD3.5 V2.3 `.exp` full round-trip (declaration + body split).
-- [ ] CD3.6 Symbol configuration XSD-aware validation.
-- [ ] CD3.7 Sequential-function-chart native XML export parity.
+- [x] CD3.1 Modular ISA-101.01 SVG renderers (`open_co3.render` +
+      `--svg <dir>`): `svg_common` style/layout/simulator-seam helpers
+      plus ladder/FBD networks (`svg_nwl`), CFC sheets (`svg_cfc`), SFC
+      charts (`svg_sfc`) and device/fieldbus trees (`svg_device_tree`);
+      design language in `docs/design_guidelines.md`; every node, wire
+      and tag element carries deterministic `data-sim-node-id` /
+      `data-sim-wire-id` / `data-sim-tag` seams from `ir.graphs` so
+      CD4.* can animate energization without re-rendering the SVG.
+- [x] CD3.2-sec Archive & XML security hardening: shared `open_co3.safe_io`
+      guards (bounded member/total decompressed sizes, compression-ratio
+      zip-bomb cap, archive nesting-depth cap, path-traversal member-name
+      rejection) across `v3.zip_project`, `v3.compiled_lib`, `v3.fallback`,
+      `fbs` and `inspect`; `xml/helpers.reject_unsafe_xml` rejects
+      `<!DOCTYPE>`/`<!ENTITY>` (XXE / billion-laughs guard) and oversized
+      documents with structured warnings instead of crashes.
+- [x] CD3.3 Zero-bundler ES-module Web UI (`web/`) + dynamic Pages build:
+      `web/index.html` (<= 200 LOC, zero inline `<script>`/`<style>`) with
+      ISA-101.01 token/layout/svg stylesheets and pure ES-module JS
+      (`app`, `pyodide_bridge`, `ui_tree`, `ui_canvas` with the Day-1
+      `applySimOverlay(svgEl, stateMap)` simulator seam stub, `ui_panels`);
+      drag-and-drop upload (`.project`, `.export`, `.xml`, `.pro`, `.lib`,
+      `.exp`, `.zip`, `.compiled-library`), two built-in English-only
+      synthetic demos (`demos/conveyor_demo.xml` PLCopen XML with an SFC
+      body, `demos/pump_station.exp` V2.3 EXP), project-tree sidebar,
+      SVG/ST/Decl/Xref/Warnings inspector tabs and a zoom/pan canvas;
+      `scripts/build_pages.py` builds the wheel into `dist_pages/wheels/`,
+      writes `manifest.json` and copies `web/` on top; architecture tests
+      pin the web LOC ceilings.
+- [x] CD3.4 3-layer agent documentation suite + bilingual README sync:
+      `docs/codesys_format.md` (Layer 1 — file formats & detection),
+      `CODESYS_LADDER_FBD_SPEC.md` (Layer 2 — graph IR & simulator
+      seams) and `CODESYS_ST_AGENT_GUIDE.md` (Layer 3 — ST guidance for
+      AI agents); `README.md` / `README.es.md` gained the Early
+      Development callout, the live Pages link, the new CLI flags and
+      full bilingual parity.
 
-## CD4 — Tooling & ecosystem
+## CD4 — Phase 4: 3-layer modular simulator (HELD)
 
-- [ ] CD4.1 `open-co3 diff` subcommand (two projects, deterministic IDs).
-- [ ] CD4.2 Library dependency graph report (`.compiled-library` refs).
-- [ ] CD4.3 JSON schema published as a standalone artifact + JSON Schema
+> **HELD until `open-loguito` Wave 1 completes.** The simulator will be
+> cloned from `open-loguito` and share its 3-layer architecture over
+> the existing `ir.graphs` node/wire/tag seams and the rendered
+> `data-sim-*` attributes; nothing under CD4 starts before the
+> upstream Wave 1 lands.
+
+- [ ] CD4.1 Model layer: deterministic energization state maps over
+      `ir.graphs` node/wire/tag seams (no wall-clock, no unordered
+      iteration).
+- [ ] CD4.2 Engine layer: scan-cycle and SFC step/transition execution
+      cloned from `open-loguito`'s engine.
+- [ ] CD4.3 Overlay layer: drive `applySimOverlay(svgEl, stateMap)`
+      from the web UI plus an `open-co3 sim` CLI face.
+
+## Backlog — deeper language support & tooling
+
+- [ ] Full IL (instruction list) operand semantics in `v3.nwl`.
+- [ ] SFC step/action/transition body extraction.
+- [ ] V2.3 `.exp` full round-trip (declaration + body split).
+- [ ] Symbol configuration XSD-aware validation.
+- [ ] Sequential-function-chart native XML export parity.
+- [ ] `open-co3 diff` subcommand (two projects, deterministic IDs).
+- [ ] Library dependency graph report (`.compiled-library` refs).
+- [ ] JSON schema published as a standalone artifact + JSON Schema
       draft-07 document.
-- [ ] CD4.4 Optional rich console output plugin (still zero required deps).
-- [ ] CD4.5 Packaging: signed wheels, release automation on tags.
+- [ ] Optional rich console output plugin (still zero required deps).
+- [ ] Packaging: signed wheels, release automation on tags.
 
 ## Backlog — robustness ideas (from the original CD2 sketch)
 

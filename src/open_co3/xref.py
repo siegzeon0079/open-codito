@@ -21,6 +21,9 @@ from .ir.models import ProjectSummary
 
 TOKEN_RE = re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*")
 
+#: ST string literals ('...' with '' escapes, or "..." with "" escapes).
+_ST_STRING_RE = re.compile(r"'(?:[^']|'')*'|\"(?:[^\"]|\"\")*\"")
+
 _KEYWORDS = frozenset(
     [
         "PROGRAM", "FUNCTION_BLOCK", "FUNCTION", "INTERFACE", "IMPLEMENTS", "EXTENDS",
@@ -61,24 +64,37 @@ def _record(
 
 
 def _scan_st(refs: dict[tuple[str, str, str], int], st_code: str, location: str) -> None:
-    """Classify ST references: writes, calls and reads."""
+    """Classify ST references: writes, calls and reads.
+
+    String literals are stripped before tokenizing so message text can
+    never masquerade as identifiers, and each statement is split once on
+    ``:=``: a matching LHS records a write and only the RHS is scanned for
+    reads, so ``x := x + 1`` records both while ``FOR i := 0 TO 10 DO``
+    records ``i`` as a write only.
+    """
     if not st_code.strip():
         return
     cleaned = re.sub(r"\(\*.*?\*\)", " ", st_code, flags=re.DOTALL)
     cleaned = re.sub(r"//.*", " ", cleaned)
+    cleaned = _ST_STRING_RE.sub(" ", cleaned)
     call_hits = set(re.findall(rf"({_TOKEN_SRC})\s*\(", cleaned))
     for stmt in re.split(r";|\n", cleaned):
-        m = re.match(r"\s*(FOR\s+)?([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)\s*:=", stmt)
-        if m:
-            _record(refs, m.group(2), "write", location)
-        for tok in _tokens_of(stmt):
+        lhs, sep, rhs = stmt.partition(":=")
+        reads_src = stmt
+        if sep:
+            m = _ASSIGN_TARGET_RE.match(lhs)
+            if m:
+                _record(refs, m.group(2), "write", location)
+                reads_src = rhs
+        for tok in _tokens_of(reads_src):
             if tok in call_hits:
                 _record(refs, tok, "call", location)
-            elif not re.match(rf"\s*{re.escape(tok)}\s*:=", stmt):
+            else:
                 _record(refs, tok, "read", location)
 
 
 _TOKEN_SRC = r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*"
+_ASSIGN_TARGET_RE = re.compile(r"\s*(FOR\s+)?([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)\s*$")
 
 
 def _scan_graphs(refs: dict[tuple[str, str, str], int], pou: Any) -> None:

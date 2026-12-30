@@ -1,12 +1,15 @@
-"""Architecture guard: <= 400 LOC per source file + one-way import DAG."""
+"""Architecture guard: LOC ceilings + one-way import DAG + web purity."""
 
 from __future__ import annotations
 
 import ast
 import pathlib
+import re
 import sys
 
-SRC = pathlib.Path(__file__).resolve().parents[1] / "src" / "open_co3"
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+SRC = ROOT / "src" / "open_co3"
+WEB = ROOT / "web"
 
 # One-way import DAG (lower layers must never import higher layers):
 #   0: ir                (models, graphs, serialize)
@@ -30,6 +33,8 @@ LAYERS: dict[str, int] = {
 }
 
 MAX_LOC = 400
+MAX_WEB_LOC = 400
+MAX_INDEX_LOC = 200
 
 
 def _module_name(py: pathlib.Path) -> str:
@@ -137,3 +142,57 @@ def test_cli_entry_point_present() -> None:
     assert "def main(" in main_py.read_text(encoding="utf-8")
     pyproject = pathlib.Path(__file__).resolve().parents[1] / "pyproject.toml"
     assert 'open-co3 = "open_co3.cli.main:main"' in pyproject.read_text(encoding="utf-8")
+
+
+def _web_sloc(p: pathlib.Path) -> int:
+    """Count non-blank, non-comment lines for js/css/html web assets."""
+    in_block = False
+    count = 0
+    for line in p.read_text(encoding="utf-8").splitlines():
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if in_block:
+            if "*/" in stripped or "-->" in stripped:
+                in_block = False
+            continue
+        if stripped.startswith("<!--") or stripped.startswith("/*"):
+            if "-->" not in stripped and "*/" not in stripped:
+                in_block = True
+            continue
+        if stripped.startswith("//") or stripped.startswith("*"):
+            continue
+        count += 1
+    return count
+
+
+def test_web_index_small_and_pure() -> None:
+    """web/index.html stays <= 200 LOC with zero inline script/style."""
+    index = WEB / "index.html"
+    assert index.is_file(), "web/index.html missing"
+    text = index.read_text(encoding="utf-8")
+    loc = _web_sloc(index)
+    assert loc <= MAX_INDEX_LOC, f"web/index.html has {loc} LOC (ceiling {MAX_INDEX_LOC})"
+    # zero inline <script> blocks (external src= references are allowed)
+    inline = re.search(r"<script(?![^>]*\bsrc=)", text, re.IGNORECASE)
+    assert inline is None, "web/index.html contains an inline <script>"
+    # zero <style> blocks of any kind
+    assert re.search(r"<style\b", text, re.IGNORECASE) is None, "web/index.html contains a <style> block"
+
+
+def test_web_assets_within_loc_ceiling() -> None:
+    """Every .js / .css file under web/ stays <= 400 LOC."""
+    assets = sorted([*WEB.rglob("*.js"), *WEB.rglob("*.css")])
+    assert assets, "no web js/css assets found"
+    for asset in assets:
+        loc = _web_sloc(asset)
+        assert loc <= MAX_WEB_LOC, f"{asset.relative_to(ROOT)} has {loc} LOC (ceiling {MAX_WEB_LOC})"
+
+
+def test_web_demos_exist_and_are_ascii() -> None:
+    """The two built-in demos ship, English-only ASCII per project rules."""
+    for demo in ("conveyor_demo.xml", "pump_station.exp"):
+        path = WEB / "demos" / demo
+        assert path.is_file(), f"web/demos/{demo} missing"
+        text = path.read_text(encoding="ascii")
+        assert text.isascii(), f"web/demos/{demo} must be ASCII-only"

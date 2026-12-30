@@ -63,12 +63,25 @@ def _parse_args(argv: list[str]) -> tuple[bool, bool, str, str, bool, bool, str,
     return json_mode, dump_nwl, nwl_filter, out_path, recover_strings, xref_mode, svg_dir, raw_args
 
 
-def _expand_dir(tp: pathlib.Path) -> list[pathlib.Path]:
-    """Expand a directory target: plain files plus FBS project roots."""
+def _expand_dir(tp: pathlib.Path, depth: int = 0) -> list[pathlib.Path]:
+    """Expand a directory target recursively: plain files plus FBS roots.
+
+    Nested subdirectories are walked depth-first (sorted, so the order is
+    deterministic) but FBS project/library roots (``.fbsproj`` /
+    ``.fbslib``) are kept whole instead of being descended into; the
+    depth cap guards against symlink cycles.
+    """
+    if depth > 32:
+        return []
     targets: list[pathlib.Path] = []
     for entry in sorted(tp.iterdir()):
-        if entry.is_file() or (entry.is_dir() and is_fbs_root(entry)):
+        if entry.is_file():
             targets.append(entry)
+        elif entry.is_dir():
+            if is_fbs_root(entry):
+                targets.append(entry)
+            else:
+                targets.extend(_expand_dir(entry, depth + 1))
     return targets
 
 

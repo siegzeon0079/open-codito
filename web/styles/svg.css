@@ -1,0 +1,80 @@
+/* open-codito web UI - SVG canvas and simulator-overlay styling.
+ * The SVG documents themselves are produced by open_co3.render with
+ * inline presentation attributes; these page-side rules only style the
+ * canvas and the Day-1 energization overlay classes. */
+
+.svg-canvas {
+    position: relative;
+    height: 100%;
+    min-height: 320px;
+    overflow: hidden;
+    background: var(--color-canvas);
+    background-image: radial-gradient(var(--color-structure-light) 1px, transparent 1px);
+    background-size: 24px 24px;
+    cursor: grab;
+    touch-action: none;
+}
+
+.svg-canvas.panning {
+    cursor: grabbing;
+}
+
+.svg-viewport {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform-origin: 0 0;
+    will-change: transform;
+}
+
+.svg-canvas svg {
+    display: block;
+    user-select: none;
+}
+
+.canvas-message {
+    position: absolute;
+    top: var(--space-5);
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: var(--text-small);
+    color: var(--color-text-muted);
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: var(--space-2) var(--space-4);
+    max-width: 80%;
+    text-align: center;
+}
+
+/* ---------- Day-1 simulator overlay (CD4 seam) ----------
+ * applySimOverlay(svgEl, stateMap) toggles these classes on the
+ * deterministic data-sim-node-id / data-sim-wire-id / data-sim-tag
+ * attributes emitted by open_co3.render. Class selectors out-rank the
+ * SVG presentation attributes, so no !important is needed.
+ * Color = state, per ISA-101.01: teal for energized, red for fault. */
+
+[data-sim-node-id].sim-on,
+[data-sim-wire-id].sim-on {
+    stroke: var(--color-active-teal);
+}
+
+[data-sim-tag].sim-on {
+    fill: var(--color-active-teal);
+}
+
+[data-sim-node-id].sim-fault,
+[data-sim-wire-id].sim-fault {
+    stroke: var(--color-fault-red);
+}
+
+[data-sim-tag].sim-fault {
+    fill: var(--color-fault-red);
+}
+
+[data-sim-node-id],
+[data-sim-wire-id],
+[data-sim-tag] {
+    transition: stroke 120ms ease, fill 120ms ease;
+}
