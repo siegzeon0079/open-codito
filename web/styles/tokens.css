@@ -30,6 +30,9 @@
   --svg-canvas: #FFFFFF;
   --svg-wire: #525D6B;
   --svg-border: #CFD5DE;
+  --svg-box: #FFFFFF;
+  --svg-hdr: #E2E8F0;
+  --svg-coil-mod: #2563EB;
 
   /* Typography (no text below 11px per design guidelines). */
   --font-ui: "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
@@ -72,6 +75,9 @@
   --svg-canvas: #2D3540;
   --svg-wire: #98A2B3;
   --svg-border: #38414D;
+  --svg-box: #252B33;
+  --svg-hdr: #333C48;
+  --svg-coil-mod: #60A5FA;
 
   --shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
 }

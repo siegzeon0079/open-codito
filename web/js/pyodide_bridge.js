@@ -18,7 +18,7 @@ const HELPERS = [
     "from open_co3.inspect import inspect_path",
     "from open_co3.ir.serialize import json_payload",
     "from open_co3.xref import build_xref",
-    "from open_co3.render import render_device_tree_svg, render_pou_svg",
+    "from open_co3.render import render_device_tree_svg, render_nwl_networks, render_pou_svg",
     "",
     "_SUMMARIES = []",
     "",
@@ -42,6 +42,9 @@ const HELPERS = [
     "",
     "def oc3_pou_svg(index, pou_name):",
     "    return render_pou_svg(_pou_by_name(index, pou_name)) or ''",
+    "",
+    "def oc3_pou_rungs(index, pou_name):",
+    "    return _json.dumps(render_nwl_networks(_pou_by_name(index, pou_name)))",
     "",
     "def oc3_device_svg(index):",
     "    try:",
@@ -91,6 +94,7 @@ async function readManifestWheel() {
 
 export function createBridge(onStatus) {
     let prebuiltSvgs = null;
+    let prebuiltRungs = null;
     const say = (message, kind) => {
         if (onStatus) {
             onStatus(message, kind);
@@ -107,6 +111,7 @@ export function createBridge(onStatus) {
             const data = await res.json();
             if (!data || !data.payload) return null;
             prebuiltSvgs = data.svgs || {};
+            prebuiltRungs = data.rungs || {};
             return { payload: data.payload, errors: data.errors || [] };
         } catch (_) {
             return null;
@@ -162,6 +167,7 @@ export function createBridge(onStatus) {
 
     async function inspect(files, recoverStrings) {
         prebuiltSvgs = null;
+        prebuiltRungs = null;
         const py = await boot();
         const paths = await writeFiles(py, files);
         const fn = py.globals.get("oc3_inspect");
@@ -179,6 +185,15 @@ export function createBridge(onStatus) {
         return svg;
     }
 
+    async function pouRungs(projectIndex, pouName) {
+        if (prebuiltRungs) return prebuiltRungs[`${projectIndex}:${pouName}`] || [];
+        const py = await boot();
+        const fn = py.globals.get("oc3_pou_rungs");
+        const raw = fn(projectIndex, pouName);
+        fn.destroy();
+        return JSON.parse(raw);
+    }
+
     async function deviceSvg(projectIndex) {
         if (prebuiltSvgs) return prebuiltSvgs[`${projectIndex}:__device__`] || "";
         const py = await boot();
@@ -188,5 +203,5 @@ export function createBridge(onStatus) {
         return svg;
     }
 
-    return { boot, inspect, pouSvg, deviceSvg, loadPrebuiltDemo };
+    return { boot, inspect, pouSvg, pouRungs, deviceSvg, loadPrebuiltDemo };
 }

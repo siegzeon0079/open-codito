@@ -238,6 +238,16 @@ body {
 
 .panel { flex: 1; min-height: 0; overflow: auto; display: none; }
 .panel.active { display: block; }
+#canvas-host[hidden], .rungs-view[hidden] { display: none; }
+.rungs-view { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.rung-card { border: 1px solid var(--border); border-radius: 6px; overflow: hidden; background: var(--bg-elevated); }
+.rung-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 12px; background: var(--bg-surface); border-bottom: 1px solid var(--border); font-size: 12px; }
+.rung-comment { color: var(--ink-secondary); font-weight: 400; }
+.rung-body { overflow-x: auto; background: var(--svg-canvas); }
+.rung-body svg.lad-svg { width: 100%; height: auto; display: block; }
+.rung-body svg.wide-svg { width: auto; min-width: 100%; max-width: none; height: auto; display: block; }
+.disclosure { border: 1px solid var(--border); border-radius: 6px; overflow: hidden; background: var(--bg-elevated); }
+.disclosure summary { padding: 8px 12px; font-size: 13px; font-weight: 600; color: var(--accent-link); background: var(--bg-surface); cursor: pointer; }
 .table-wrap { padding: 0; }
 
 table.data {

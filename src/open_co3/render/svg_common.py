@@ -14,6 +14,9 @@ from collections.abc import Iterable
 CANVAS = "var(--svg-canvas, #FFFFFF)"
 STRUCTURE = "var(--svg-wire, #525D6B)"
 STRUCTURE_LIGHT = "var(--svg-border, #CFD5DE)"
+BOX_BG = "var(--svg-box, #FFFFFF)"
+BOX_HDR = "var(--svg-hdr, #E2E8F0)"
+COIL_MOD = "var(--svg-coil-mod, #2563EB)"
 ACTIVE_TEAL = "var(--accent-ok, #0F766E)"
 ACTIVE_BLUE = "var(--accent-active, #2563EB)"
 FAULT_RED = "var(--accent-error, #DC2626)"
@@ -128,13 +131,21 @@ def section_label(x: float, y: float, title: str, sub: str = "") -> list[str]:
     return out
 
 
-def svg_document(title: str, width: int, height: int, body: Iterable[str]) -> str:
+def svg_document(
+    title: str,
+    width: int,
+    height: int,
+    body: Iterable[str],
+    *,
+    css_class: str = "",
+) -> str:
     """Wrap rendered fragments into a standalone, deterministic SVG document."""
     w, h = max(width, 200), max(height, 120)
+    cls_attr = f' class="{esc(css_class)}"' if css_class else ""
     return (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" '
-        f'viewBox="0 0 {w} {h}"><title>{esc(clip(title))}</title>'
+        f'<svg xmlns="http://www.w3.org/2000/svg"{cls_attr} width="{w}" height="{h}" '
+        f'viewBox="0 0 {w} {h}" role="img" aria-label="{esc(clip(title))}">'
         f'<rect x="0" y="0" width="100%" height="100%" fill="{CANVAS}"/>'
         + "".join(body)
         + "</svg>\n"
