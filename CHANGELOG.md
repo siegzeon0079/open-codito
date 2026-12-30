@@ -4,7 +4,55 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased] — 0.2.0 — 2026-12-30
+## [0.3.0] — 2026-12-30
+
+### Added — CD3.3: zero-bundler ES-module Web UI + GitHub Pages
+
+- `web/`: pure ES-module viewer (no bundler, no build step for the UI
+  itself) — drag-and-drop upload for `.project`, `.export`, `.xml`,
+  `.pro`, `.lib`, `.exp`, `.zip` and `.compiled-library` files, two
+  built-in English-only synthetic demos (`demos/conveyor_demo.xml`
+  PLCopen XML with an SFC body and `demos/pump_station.exp` V2.3 EXP),
+  project-tree sidebar and SVG / ST / Decl / Xref / Warnings inspector
+  tabs with a zoom/pan canvas, styled with the ISA-101.01 token palette
+  from `docs/design_guidelines.md`; `ui_canvas.js` exports the
+  Day-1 simulator seam stub `applySimOverlay(svgEl, stateMap)`.
+- `scripts/build_pages.py`: builds the wheel into `dist_pages/wheels/`,
+  writes `dist_pages/manifest.json` and copies `web/` on top, producing
+  the complete GitHub Pages artifact.
+- `.github/workflows/pages.yml`: two-job Pages workflow (ruff + pytest +
+  pages build, then `actions/deploy-pages@v4`).
+- Architecture tests now also enforce `web/index.html` <= 200 LOC with
+  zero inline `<script>`/`<style>` and <= 400 LOC for every `.js` /
+  `.css` under `web/`.
+
+### Added — CD3.4: 3-layer agent docs + bilingual README sync
+
+- Layered agent documentation: `docs/codesys_format.md` (file formats),
+  `CODESYS_LADDER_FBD_SPEC.md` (graph IR + simulator seams) and
+  `CODESYS_ST_AGENT_GUIDE.md` (ST guidance for AI agents).
+- `README.md` / `README.es.md`: Early Development status callout, new
+  `--svg` / `--xref` / `--recover-strings` usage, live Pages link,
+  architecture table extended with `fbs`, `safe_io`, `render`, `xref`
+  and `web/`, and the 3-layer docs links (full bilingual parity).
+
+### Fixed — CD3.0 audit (v0.2.0 review)
+
+- CI installs `ruff`, `pytest`, `build` and `setuptools>=68` before
+  lint/tests/wheel so fresh GitHub runners pass cleanly.
+- `pyproject.toml`: `Homepage` corrected to
+  `https://github.com/siegzeon0079/open-codito`; standard root MIT
+  `LICENSE` file added.
+- `open_co3.xref` (`_scan_st`): ST string literals (`'...'` / `"..."`)
+  are stripped before tokenizing, and statements are split once on `:=`
+  so `x := x + 1` records both the write (LHS) and the read (RHS) while
+  `FOR i := 0 TO 10 DO` records `i` as a write only (regression tests
+  in `tests/test_xref.py`).
+- CLI `_expand_dir`: recurses into nested subdirectories while keeping
+  `.fbsproj` / `.fbslib` roots whole (tests in
+  `tests/test_cli_targets.py`).
+
+## [0.2.0] — 2026-12-30
 
 ### Added — CD3 Phase 3A: SVG rendering & security hardening
 

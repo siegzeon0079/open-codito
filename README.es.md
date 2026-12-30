@@ -2,6 +2,17 @@
 
 **Un inspector limpio (clean-room), 100 % biblioteca estándar, sin conexión al IDE, para archivos de proyecto, librería y PLCopen XML de CODESYS.**
 
+> **Desarrollo temprano (0.x).** `open-codito` sigue en desarrollo
+> temprano `0.x` y es considerablemente más joven que sus proyectos
+> hermanos (`open-smc2`, `open-ab`, `open-awl`, `open-zap`,
+> `open-loguito`, `open-cimu`). Los formatos y el esquema JSON pueden
+> cambiar entre versiones menores — confíe en los informes de la CLI
+> para lo que necesite hoy, y espere bordes sin pulir.
+
+Pruébelo en el navegador — **visor web en vivo** (sin bundler, Pyodide,
+los archivos nunca salen de su navegador):
+<https://siegzeon0079.github.io/open-codito/>
+
 `open-co3` lee archivos de automatización industrial generados por
 CODESYS V2.3 y CODESYS V3 (y los archivos que los agrupan) sin el IDE del
 fabricante, sin dependencias en tiempo de ejecución y sin ejecutar nunca
@@ -20,7 +31,17 @@ código de proyecto:
 - **Binario CODESYS V2.3** (`.pro` / `.lib`, magia `CoDeSys+`): cabecera,
   caché de librerías incrustadas, configuración de tareas, GVLs,
   `VAR_CONFIG`, DUTs y POUs ST/FBD; además del formato de texto `.exp`.
+- **File-Based Storage de CODESYS** (árboles de carpetas `.fbsproj` /
+  `.fbslib`, árboles comprimidos, `.fbslibpack`): objetos ST, archivos
+  GVL/DUT, miembros OOP, dispositivos y configuración de tareas.
 - **XML de configuración de símbolos** (``Symbolconfiguration.xsd``).
+- **Referencias cruzadas** (`--xref`): cada símbolo indexado como lectura
+  / escritura / llamada en GVLs, declaraciones, cuerpos ST, operandos
+  NWL/CFC/SFC y llamadas de tarea, con banderas de declaraciones sin
+  uso.
+- **Renderizado SVG ISA-101.01** (`--svg <dir>`): dibujos deterministas
+  de ladder/FBD, CFC, SFC y árboles de dispositivos, listos para el
+  simulador gracias a las costuras `data-sim-*`.
 - **Rutas alternativas que nunca fallan de forma dura**: paquetes
   `.projectarchive`, punteros Git LFS, avisos 7z/Rar, tablas de cadenas
   `.compileinfo`, ZIPs `.package` y archivos de opciones `.opt` UTF-16
@@ -37,12 +58,19 @@ pip install -e . --no-build-isolation
 ## Uso
 
 ```bash
-open-co3 <archivo_o_dir> [...]              # informe legible
-open-co3 --json <archivo_o_dir> [...]       # carga JSON (esquema v0.1)
+open-co3 <archivo_o_dir> [...]                  # informe legible
+open-co3 --json <archivo_o_dir> [...]           # carga JSON (esquema v0.1)
 open-co3 --json -o salida.json Samples/
-open-co3 --nwl [NOMBRE_POU] <archivo_o_dir> # topología LD/NWL
+open-co3 --nwl [NOMBRE_POU] <archivo_o_dir>      # topología LD/NWL
+open-co3 --xref <archivo_o_dir> [...]            # referencias cruzadas
+open-co3 --recover-strings sp13_downgrade.project
+open-co3 --svg salida_svg <archivo_o_dir> [...]  # exportación SVG ISA-101.01
 open-co3 --version
 ```
+
+Los directorios de destino se recorren de forma recursiva y se detienen
+en las raíces `.fbsproj` / `.fbslib` (los proyectos FBS se inspeccionan
+como una unidad).
 
 Ejecución de ejemplo sobre un corpus real (paralela,
 `ProcessPoolExecutor`):
@@ -50,6 +78,22 @@ Ejecución de ejemplo sobre un corpus real (paralela,
 ```bash
 python3 scripts/test_samples.py Samples/ | tail -n 20
 ```
+
+## Visor web (sin bundler)
+
+`web/` es un visor de módulos ES puro — sin bundler ni paso de build
+para la propia interfaz. Carga Pyodide, instala el wheel de `open-co3`
+junto a la página e inspecciona los archivos soltados (`.project`,
+`.export`, `.xml`, `.pro`, `.lib`, `.exp`, `.zip`, `.compiled-library`)
+íntegramente en su navegador. Incluye dos demos sintéticas solo en
+inglés (`conveyor_demo.xml` PLCopen XML y `pump_station.exp` EXP V2.3),
+un árbol de proyecto lateral, pestañas de inspección SVG / ST / Decl /
+Xref / Avisos, un lienzo con zoom y desplazamiento, y la costura
+inicial de simulador `applySimOverlay(svgEl, stateMap)` prevista para
+el futuro simulador CD4.
+
+`scripts/build_pages.py` construye el wheel + `manifest.json` + `web/`
+en `dist_pages/`, y `.github/workflows/pages.yml` lo publica.
 
 ## Esquema JSON (v0.1)
 
@@ -71,7 +115,22 @@ python3 scripts/test_samples.py Samples/ | tail -n 20
 
 El esquema está versionado; `open_co3.ir.serialize.PAYLOAD_SCHEMA_V01`
 documenta cada clave. Los DUTs se serializan como objetos
-`{name, declaration}`.
+`{name, declaration}`. Con `--xref` la carga incluye además el índice
+de referencias cruzadas bajo `xref`.
+
+## Documentación
+
+Tres capas orientadas a agentes, basadas en este código:
+
+| Capa | Documento | Contenido |
+| --- | --- | --- |
+| 1 | [`docs/codesys_format.md`](docs/codesys_format.md) | Formatos de archivo: ZIP V3 `0x28092002`, `.export`, PLCopen XML, `.pro`/`.lib`/`.exp` V2.3, FBS, peculiaridad de degradación SP13, límites clean-room |
+| 2 | [`CODESYS_LADDER_FBD_SPEC.md`](CODESYS_LADDER_FBD_SPEC.md) | Grafos IR NWL/CFC/SFC, costuras deterministas `node_id`/`wire_id`/`tag`, contrato SVG `data-sim-*` |
+| 3 | [`CODESYS_ST_AGENT_GUIDE.md`](CODESYS_ST_AGENT_GUIDE.md) | ST IEC 61131-3, OOP, superficies SoftMotion, reglas de clasificación de `--xref`, guía de `--recover-strings` para agentes de IA |
+
+También: el lenguaje visual en
+[`docs/design_guidelines.md`](docs/design_guidelines.md) y la hoja de
+ruta en [`docs/TODO.md`](docs/TODO.md) (CD1–CD4).
 
 ## Arquitectura
 
@@ -79,7 +138,8 @@ DAG de importación unidireccional (aplicado por
 `tests/test_architecture.py`):
 
 ```
-cli ──▶ inspect ──▶ xml / v3 / v23 ──▶ iec_decl / detect ──▶ ir
+cli ──▶ inspect ──▶ xml / v3 / v23 / fbs ──▶ iec_decl / detect ──▶ ir
+                          render ────────────────────▶ ir
 ```
 
 | Paquete | Contenido |
@@ -87,15 +147,22 @@ cli ──▶ inspect ──▶ xml / v3 / v23 ──▶ iec_decl / detect ─�
 | `open_co3.ir` | `models` (VarDecl/TaskInfo/PouInfo/ProjectSummary), `graphs` (costuras deterministas `node_id`/`wire_id`/`tag`), `serialize` (JSON v0.1) |
 | `open_co3.iec_decl` | análisis compartido de declaraciones IEC 61131-3 |
 | `open_co3.detect` | detección de formato y lenguaje por firmas binarias |
-| `open_co3.v3` | `guids`, `wire` (0x28092002), `nwl`, `cfc`, `sfc`, `zip_project`, `compiled_lib`, `fallback` |
+| `open_co3.safe_io` | guardas de seguridad compartidas para archivos/XML (bombas zip, traversal, XXE) |
+| `open_co3.v3` | `guids`, `wire` (0x28092002), `nwl`, `cfc`, `sfc`, `zip_project`, `compiled_lib`, `fallback`, `recover` |
 | `open_co3.v23` | `pro_header`, `pro_fbd`, `pro_parser`, `exp_parser` |
-| `open_co3.xml` | `helpers`, `plcopen`, `native_export`, `symbol_config` |
+| `open_co3.xml` | `helpers`, `plcopen`, `native_export`, `export_bodies`, `symbol_config` |
+| `open_co3.fbs` | árboles y paquetes File-Based Storage `.fbsproj` / `.fbslib` |
+| `open_co3.render` | renderizadores SVG ISA-101.01 con costuras `data-sim-*` (`svg_common`, `svg_nwl`, `svg_cfc`, `svg_sfc`, `svg_device_tree`) |
+| `open_co3.xref` | motor de referencias cruzadas (lectura/escritura/llamada, banderas de sin uso) |
 | `open_co3.cli` | `main`, `formatters` |
+| `web/` | visor de módulos ES sin bundler (puente Pyodide, árbol, lienzo, paneles) |
 
 Reglas estrictas: cada archivo bajo `src/open_co3/` se mantiene en
-**<= 400 líneas de código**, el grafo de importación es un DAG
-unidireccional estricto, y todos los identificadores producidos por
-`ir.graphs` son deterministas entre ejecuciones.
+**<= 400 líneas de código**, `web/index.html` en **<= 200 líneas sin
+script/estilo en línea**, cada `.js`/`.css` bajo `web/` en **<= 400
+líneas**, el grafo de importación es un DAG unidireccional estricto
+(`render` depende solo de `ir`), y todos los identificadores producidos
+por `ir.graphs` son deterministas entre ejecuciones.
 
 ## Desarrollo
 
@@ -113,8 +180,7 @@ Hoja de ruta: `docs/TODO.md` (CD1–CD4). Convenciones para agentes:
 
 ## Licencia
 
-MIT — véase la declaración de licencia en `pyproject.toml`
-(`license = "MIT"`).
+MIT — véase [`LICENSE`](LICENSE).
 
 ## Disclaimers & Notices
 
