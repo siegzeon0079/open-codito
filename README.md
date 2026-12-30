@@ -76,19 +76,25 @@ python3 scripts/test_samples.py Samples/ | tail -n 20
 ## Web viewer (zero-bundler)
 
 `web/` is a pure ES-module viewer — no bundler, no build step for the
-UI itself. It loads Pyodide, installs the `open-co3` wheel next to the
-page, and inspects dropped files (`.project`, `.export`, `.xml`,
-`.pro`, `.lib`, `.exp`, `.zip`, `.compiled-library`) entirely in your
-browser. It ships two synthetic English-only demos
-(`conveyor_demo.xml` PLCopen XML and `pump_station.exp` V2.3 EXP), a
-project-tree sidebar, SVG / ST / Decl / Xref / Warnings inspector
-tabs, a zoom/pan canvas, and the Day-1 simulator seam stub
+UI itself. Built-in demos (`conveyor_demo.xml` PLCopen XML and
+`pump_station.exp` V2.3 EXP) are pre-baked at build time for instant
+load (`<100 ms`, zero Pyodide boot), and Pyodide loads lazily via
+stdlib `zipimport` only when you drop local files (`.project`,
+`.export`, `.xml`, `.pro`, `.lib`, `.exp`, `.zip`, `.compiled-library`)
+entirely in your browser. The ISA-101.01 4-bar shell mirrors
+`open-smc2` with 7 project tabs (`POUs`, `Globals`, `Data Types`,
+`Cross-Reference`, `Hardware`, `Tasks`, `Warnings`), a flush Block
+Explorer with auto-dispatch body rendering, full-width IEC 61131-3
+LD/FBD Rung Cards (`Copy PNG`), an SFC Card with `Steps & Transitions`
+tables, an ST syntax-highlighted source card (`Copy` / `Download .st`),
+Light/Dark CSS-variable SVGs, and the Day-1 simulator seam stub
 `applySimOverlay(svgEl, stateMap)` for the planned CD4 simulator.
 
-`scripts/build_pages.py` builds the wheel + `manifest.json` + `web/`
-into `dist_pages/`, stamps local CSS/JS links and ES-module imports with
-a deterministic `?v=<asset_hash>` cache-buster (recorded in
-`manifest.json`), and `.github/workflows/pages.yml` publishes it.
+`scripts/build_pages.py` builds the wheel + `manifest.json` +
+`demos/*.prebuilt.json` + `web/` into `dist_pages/`, stamps local
+CSS/JS links and ES-module imports with a deterministic wheel-aware
+`?v=<asset_hash>` cache-buster (recorded in `manifest.json`), and
+`.github/workflows/pages.yml` publishes it.
 
 ## JSON schema (v0.1)
 
