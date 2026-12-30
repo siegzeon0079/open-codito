@@ -37,7 +37,8 @@ runtime dependency, and without ever executing project code:
   write / call across GVLs, declarations, ST bodies, NWL/CFC/SFC
   operands and task calls, with unused-declaration flags.
 - **ISA-101.01 SVG rendering** (`--svg <dir>`): deterministic,
-  simulator-ready ladder/FBD, CFC, SFC and device-tree drawings with
+  simulator-ready ladder, true IEC 61131-3 FBD (with NWL-to-ST
+  lowering), grid-normalized CFC, SFC and device-tree drawings with
   `data-sim-*` energization seams.
 - **Fallbacks that never hard-fail**: `.projectarchive` bundles, Git LFS
   pointer stubs, 7z/Rar notices, `.compileinfo` string tables, `.package`
@@ -84,7 +85,8 @@ stdlib `zipimport` only when you drop local files (`.project`,
 entirely in your browser. The ISA-101.01 4-bar shell mirrors
 `open-smc2` with 7 project tabs (`POUs`, `Globals`, `Data Types`,
 `Cross-Reference`, `Hardware`, `Tasks`, `Warnings`), a flush Block
-Explorer with auto-dispatch body rendering, full-width IEC 61131-3
+Explorer with auto-dispatch body rendering, bulk and per-POU
+`LAD | FBD | ST` view toggles for NWL POUs, full-width IEC 61131-3
 LD/FBD Rung Cards (`Copy PNG`), an SFC Card with `Steps & Transitions`
 tables, an ST syntax-highlighted source card (`Copy` / `Download .st`),
 Light/Dark CSS-variable SVGs, and the Day-1 simulator seam stub
