@@ -1,8 +1,6 @@
-/** Project tree sidebar rendering.
+/** Project tree sidebar rendering (Block Explorer).
  *
- * Builds the per-project navigation (POUs, GVLs, DUTs, tasks) from the
- * JSON payload produced by open-co3. All payload strings go through
- * textContent, never innerHTML, so project data cannot inject markup.
+ * All payload strings go through textContent, never innerHTML.
  */
 
 function el(tag, cls, text) {
@@ -34,6 +32,7 @@ export function renderTree(container, payload, handlers) {
     }
 
     let selectedEl = null;
+    const multiProject = payload.projects.length > 1;
 
     function mark(item) {
         if (selectedEl) {
@@ -48,28 +47,47 @@ export function renderTree(container, payload, handlers) {
     payload.projects.forEach((project, pi) => {
         const root = el("div", "tree-project");
 
-        const head = el("button", "tree-head");
-        head.appendChild(el("span", "", project.source || `project ${pi + 1}`));
-        const badges = el("span", "badge-group");
-        if (project.format_kind) {
-            badges.appendChild(el("span", "badge", project.format_kind));
+        if (multiProject) {
+            const labelText = project.source || `project ${pi + 1}`;
+            const head = el("button", "tree-head");
+            const labelSpan = el("span", "tree-head-label", labelText);
+            labelSpan.title = labelText;
+            head.appendChild(labelSpan);
+            const badges = el("span", "badge-group");
+            if (project.format_kind) {
+                badges.appendChild(el("span", "badge", project.format_kind));
+            }
+            if (project.warnings && project.warnings.length) {
+                badges.appendChild(el("span", "badge badge-fault", `${project.warnings.length} warn`));
+            }
+            head.appendChild(badges);
+            head.addEventListener("click", () => {
+                mark(head);
+                handlers.onProject(pi);
+            });
+            root.appendChild(head);
+        } else {
+            const list = sectionTitle(root, "Hardware");
+            const item = el("button", "tree-item");
+            item.appendChild(el("span", "", "Device Tree"));
+            item.appendChild(el("span", "badge", "TREE"));
+            item.dataset.filterText = "hardware device tree";
+            item.addEventListener("click", () => {
+                mark(item);
+                handlers.onProject(pi);
+            });
+            list.appendChild(item);
         }
-        if (project.warnings && project.warnings.length) {
-            badges.appendChild(el("span", "badge badge-fault", `${project.warnings.length} warn`));
-        }
-        head.appendChild(badges);
-        head.addEventListener("click", () => {
-            mark(head);
-            handlers.onProject(pi);
-        });
-        root.appendChild(head);
 
         if (project.pous && project.pous.length) {
             const list = sectionTitle(root, "POUs");
             project.pous.forEach((pou) => {
                 const item = el("button", "tree-item");
-                item.appendChild(el("span", "", pou.name));
+                const nameSpan = el("span", "", pou.name);
+                nameSpan.title = pou.name;
+                item.appendChild(nameSpan);
                 item.appendChild(el("span", "badge", pou.language || "?"));
+                item.dataset.filterText = `${pou.name} ${pou.language || ""} ${pou.pou_type || ""}`.toLowerCase();
                 item.addEventListener("click", () => {
                     mark(item);
                     handlers.onPou(pi, pou);
@@ -108,6 +126,7 @@ export function renderTree(container, payload, handlers) {
 function infoRow(label, meta) {
     const row = document.createElement("div");
     row.className = "tree-info";
+    row.dataset.filterText = `${label} ${meta}`.toLowerCase();
     row.appendChild(el("span", "", label));
     row.appendChild(el("span", "", meta));
     return row;

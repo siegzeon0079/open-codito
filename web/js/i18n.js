@@ -1,18 +1,8 @@
-/** open-codito web viewer - i18n dictionaries and helper.
- *
- * Clean `en` / `es` strings for every `data-i18n` key declared in
- * index.html: privacy pill, layout/theme labels, demos label and
- * placeholder, dropzone text, export options, tab labels and the
- * footer disclaimer. `applyI18n(lang)` walks the live DOM, so it is
- * safe to call at boot and again on every language switch.
- *
- * Diagnostic/status messages stay English-only on purpose: the web
- * demos are ASCII English per project rules and the banner text is
- * developer-facing output. */
+/** open-codito web viewer - i18n dictionaries and helper. */
 
 export const I18N = {
     en: {
-        privacy: "100% local in your browser - files never leave your device",
+        privacy: "100% Local in Your Browser (WebAssembly) — Files Never Leave Your Device",
         layoutClassic: "Classic",
         layoutCompact: "Compact",
         toggleTheme: "Toggle Theme",
@@ -23,19 +13,22 @@ export const I18N = {
         exportProject: "project.json",
         exportXref: "xref.json",
         exportSvg: "current.svg",
+        filterPlaceholder: "Filter POUs, variables, symbols...",
+        blockExplorer: "BLOCK EXPLORER",
+        zoomReset: "Reset",
         tabDiagrams: "Diagrams",
         tabSt: "ST Code",
         tabDecl: "Declarations",
         tabXref: "Cross-Reference",
         tabWarnings: "Warnings",
         footer:
-            'open-co3 is a clean-room, pure-stdlib, read-only inspector: ' +
+            "open-co3 is a clean-room, pure-stdlib, read-only inspector: " +
             'project code is parsed, never executed. "CODESYS" is a trademark of ' +
             "3S-Smart Software Solutions GmbH; this project is not affiliated with, " +
             "endorsed by, or sponsored by them.",
     },
     es: {
-        privacy: "100% local en tu navegador - los archivos nunca salen de tu dispositivo",
+        privacy: "100 % local en tu navegador (WebAssembly) — Los archivos nunca salen de tu dispositivo",
         layoutClassic: "Clásico",
         layoutCompact: "Compacto",
         toggleTheme: "Cambiar tema",
@@ -47,6 +40,9 @@ export const I18N = {
         exportProject: "project.json",
         exportXref: "xref.json",
         exportSvg: "current.svg",
+        filterPlaceholder: "Filtrar POUs, variables, símbolos...",
+        blockExplorer: "EXPLORADOR DE BLOQUES",
+        zoomReset: "Restablecer",
         tabDiagrams: "Diagramas",
         tabSt: "Código ST",
         tabDecl: "Declaraciones",
@@ -60,7 +56,7 @@ export const I18N = {
     },
 };
 
-/** Apply `lang` to every [data-i18n] element and set <html lang>. */
+/** Apply `lang` to every [data-i18n] and [data-i18n-placeholder] element. */
 export function applyI18n(lang) {
     const dict = I18N[lang] || I18N.en;
     document.documentElement.lang = lang;
@@ -68,6 +64,12 @@ export function applyI18n(lang) {
         const key = node.getAttribute("data-i18n");
         if (Object.prototype.hasOwnProperty.call(dict, key)) {
             node.textContent = dict[key];
+        }
+    });
+    document.querySelectorAll("[data-i18n-placeholder]").forEach((node) => {
+        const key = node.getAttribute("data-i18n-placeholder");
+        if (Object.prototype.hasOwnProperty.call(dict, key)) {
+            node.setAttribute("placeholder", dict[key]);
         }
     });
 }
