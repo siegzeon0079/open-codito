@@ -104,7 +104,16 @@ Status legend: [x] done · [~] in progress · [ ] not started
       and `web/js/` assets, stamps `?v=<asset_hash>` on local CSS/JS
       links and relative ES-module imports in `dist_pages/`, and writes
       `"asset_hash"` into `manifest.json` without mutating `web/`.
-
+- [x] CD3.17a Loading-pipeline hardening (`web/`): file-picker `accept`
+      covers every supported container/XML extension; `pyodide_bridge`
+      clears previously staged `/work` files before each write (no MEMFS
+      leak on repeated drops); `app.js` gains a monotonic `loadSeq` race
+      guard so stale inspection results never overwrite a newer load, a
+      0-POU reset that clears rungs/ST/canvas and jumps straight to the
+      Warnings tab when errors/warnings explain the empty result, and
+      `current.svg` export falls back to the rungs-view SVG so NWL and
+      SFC cards export like CFC/Hardware.
+ 
 ## CD4 — Phase 4: 3-layer modular simulator (HELD)
 
 > **HELD until `open-loguito` Wave 1 completes.** The simulator will be

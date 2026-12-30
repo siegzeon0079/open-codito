@@ -164,6 +164,12 @@ export function createBridge(onStatus) {
         } catch (err) {
             /* directory already exists */
         }
+        /* Drop previously staged files so repeated uploads do not leak MEMFS memory. */
+        for (const entry of py.FS.readdir("/work")) {
+            if (entry !== "." && entry !== "..") {
+                try { py.FS.unlink(`/work/${entry}`); } catch (err) { /* stale dirs are harmless */ }
+            }
+        }
         for (const file of files) {
             const name = String(file.name || "file").replace(/[/\\]/g, "_");
             const bytes = new Uint8Array(await file.arrayBuffer());
