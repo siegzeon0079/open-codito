@@ -190,8 +190,13 @@ def test_web_assets_within_loc_ceiling() -> None:
 
 
 def test_web_demos_exist_and_are_ascii() -> None:
-    """The two built-in demos ship, English-only ASCII per project rules."""
-    for demo in ("conveyor_demo.xml", "pump_station.exp"):
+    """The built-in demos ship, English-only ASCII per project rules."""
+    for demo in (
+        "conveyor_demo.xml",
+        "motor_starter_ld.export",
+        "packaging_line.export",
+        "pump_station.exp",
+    ):
         path = WEB / "demos" / demo
         assert path.is_file(), f"web/demos/{demo} missing"
         text = path.read_text(encoding="ascii")

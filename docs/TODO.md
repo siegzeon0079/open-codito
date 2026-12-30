@@ -113,7 +113,18 @@ Status legend: [x] done · [~] in progress · [ ] not started
       Warnings tab when errors/warnings explain the empty result, and
       `current.svg` export falls back to the rungs-view SVG so NWL and
       SFC cards export like CFC/Hardware.
- 
+- [x] CD3.17b Multi-language PLC demos (`web/demos/`): new default
+      `packaging_line.export` (LD seal-in + TON, FBD level control, SFC
+      batch cycle with N-actions and loop-back, CFC pulse chain with
+      R_TRIG/CTU fanout T-junction, ST alarm CASE/IF latch, GVL, 2 DUTs,
+      task and PLC/EtherCAT/IO device tree) and `motor_starter_ld.export`
+      (star-delta LD, FBD interlocks, IL scaling helper); conveyor
+      PLCopen XML demo gained a CFC POU + DUT and the V2.3 pump demo a
+      GVL + DUT + lead/lag ST program via multi-section `.exp` parsing;
+      all four are wired into Instant Demos (default: Packaging Line) and
+      pinned by `tests/test_demos.py` (0 warnings, full language
+      coverage, non-empty SVG/rung/ST rendering).
+
 ## CD4 — Phase 4: 3-layer modular simulator (HELD)
 
 > **HELD until `open-loguito` Wave 1 completes.** The simulator will be
