@@ -23,10 +23,10 @@ export const I18N = {
         exportProject: "project.json",
         exportXref: "xref.json",
         exportSvg: "current.svg",
-        tabSvg: "SVG",
-        tabSt: "ST",
-        tabDecl: "Decl",
-        tabXref: "Xref",
+        tabDiagrams: "Diagrams",
+        tabSt: "ST Code",
+        tabDecl: "Declarations",
+        tabXref: "Cross-Reference",
         tabWarnings: "Warnings",
         footer:
             'open-co3 is a clean-room, pure-stdlib, read-only inspector: ' +
@@ -47,10 +47,10 @@ export const I18N = {
         exportProject: "project.json",
         exportXref: "xref.json",
         exportSvg: "current.svg",
-        tabSvg: "SVG",
-        tabSt: "ST",
-        tabDecl: "Decl",
-        tabXref: "Xref",
+        tabDiagrams: "Diagramas",
+        tabSt: "Código ST",
+        tabDecl: "Declaraciones",
+        tabXref: "Referencias",
         tabWarnings: "Avisos",
         footer:
             "open-co3 es un inspector clean-room de solo lectura, pura stdlib: " +

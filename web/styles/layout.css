@@ -128,6 +128,52 @@ body {
   border-bottom-color: var(--accent-error);
 }
 
+/* ---------- Tier 3: dossier header bar ---------- */
+
+.dossier-header {
+  flex-shrink: 0; display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; flex-wrap: wrap; padding: 10px 16px;
+  background: var(--bg-surface); border-bottom: 1px solid var(--border);
+}
+
+.dossier-header[hidden] { display: none; }
+
+.dossier-meta { min-width: 0; }
+
+.dossier-title {
+  margin: 0; font-size: 16px; font-weight: 700; color: var(--ink-primary);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+.dossier-sub {
+  margin: 2px 0 0; font-size: 12px; color: var(--ink-secondary);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+.dossier-kpis { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+.kpi-pill, .sev-pill {
+  font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: var(--radius);
+  border: 1px solid var(--border); background: var(--bg-elevated); color: var(--ink-primary);
+  white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+
+.sev-error {
+  background: var(--accent-error-bg); color: var(--accent-error); border-color: var(--accent-error);
+}
+
+.sev-warn {
+  background: var(--accent-warn-bg); color: var(--accent-warn); border-color: var(--accent-warn);
+}
+
+.sev-info {
+  background: var(--accent-info-bg); color: var(--accent-info); border-color: var(--accent-info);
+}
+
+.sev-pill.is-zero {
+  background: var(--bg-elevated); color: var(--ink-secondary); border-color: var(--border);
+}
+
 /* ---------- Workspace (tree + main) ---------- */
 
 .workspace { flex: 1; display: grid; grid-template-columns: 300px 1fr; min-height: 0; }
@@ -186,22 +232,28 @@ body {
 .main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 
 .tabs {
-  display: flex; align-items: center; gap: var(--space-1);
-  padding: var(--space-2) var(--space-3); flex-wrap: wrap;
+  display: flex; align-items: stretch; gap: 0; width: 100%;
+  padding: 0 var(--space-3); flex-wrap: wrap;
   border-bottom: 1px solid var(--border); background: var(--bg-surface);
 }
 
 .tab {
-  font: inherit; font-size: 13px; padding: 4px 14px; border: none;
-  border-radius: var(--radius) var(--radius) 0 0; background: transparent;
-  color: var(--ink-secondary); cursor: pointer;
+  font: inherit; font-size: 13px; font-weight: 500; padding: 9px 14px; border: none;
+  border-bottom: 2px solid transparent; border-radius: 0; background: transparent;
+  color: var(--ink-secondary); cursor: pointer; white-space: nowrap;
 }
 
 .tab:hover { color: var(--ink-primary); }
 
-.tab.active { color: var(--accent-active); font-weight: 600; border-bottom: 2px solid var(--accent-active); }
+.tab.active {
+  color: var(--accent-active); font-weight: 600; border-bottom: 2px solid #2563EB;
+}
 
-.canvas-tools { margin-left: auto; display: flex; gap: var(--space-1); }
+.tab-count { font-variant-numeric: tabular-nums; color: var(--ink-secondary); font-weight: 500; }
+
+.tab.active .tab-count { color: #2563EB; }
+
+.canvas-tools { margin-left: auto; display: flex; align-items: center; gap: var(--space-1); padding: 4px 0; }
 
 .btn {
   font: inherit; font-size: 13px; padding: 2px 10px; border-radius: var(--radius);
@@ -267,8 +319,11 @@ html[data-layout="compact"] .shell-select { height: 24px; font-size: var(--text-
 html[data-layout="compact"] .drop-zone { padding: 3px 10px; font-size: var(--text-tiny); }
 html[data-layout="compact"] .workspace { grid-template-columns: 240px 1fr; }
 html[data-layout="compact"] .tree { font-size: 12px; padding: var(--space-2); }
-html[data-layout="compact"] .tabs { padding: var(--space-1) var(--space-2); }
-html[data-layout="compact"] .tab { padding: 3px 10px; font-size: 12px; }
+html[data-layout="compact"] .dossier-header { padding: 6px 12px; gap: 8px; }
+html[data-layout="compact"] .dossier-title { font-size: 14px; }
+html[data-layout="compact"] .kpi-pill, html[data-layout="compact"] .sev-pill { padding: 2px 7px; font-size: var(--text-tiny); }
+html[data-layout="compact"] .tabs { padding: 0 var(--space-2); }
+html[data-layout="compact"] .tab { padding: 6px 10px; font-size: 12px; }
 
 /* ---------- Footer ---------- */
 

@@ -57,17 +57,32 @@
 
   <div id="status-banner" class="status-banner" role="status" aria-live="polite"></div>
 
+  <div id="dossier-header" class="dossier-header" hidden>
+    <div class="dossier-meta">
+      <h1 id="dossier-title" class="dossier-title"></h1>
+      <p id="dossier-sub" class="dossier-sub"></p>
+    </div>
+    <div id="dossier-kpis" class="dossier-kpis">
+      <span id="kpi-pous" class="kpi-pill"></span>
+      <span id="kpi-gvls" class="kpi-pill"></span>
+      <span id="kpi-tasks" class="kpi-pill"></span>
+      <span id="sev-errors" class="sev-pill sev-error"></span>
+      <span id="sev-warnings" class="sev-pill sev-warn"></span>
+      <span id="sev-unused" class="sev-pill sev-info"></span>
+    </div>
+  </div>
+
   <div class="workspace">
     <nav id="tree" class="tree" aria-label="Project tree">
       <p class="empty-state">No project loaded. Drop a file or load a demo.</p>
     </nav>
     <main class="main">
       <div class="tabs" role="tablist">
-        <button class="tab active" data-tab="svg" type="button" data-i18n="tabSvg">SVG</button>
-        <button class="tab" data-tab="st" type="button" data-i18n="tabSt">ST</button>
-        <button class="tab" data-tab="decl" type="button" data-i18n="tabDecl">Decl</button>
-        <button class="tab" data-tab="xref" type="button" data-i18n="tabXref">Xref</button>
-        <button class="tab" data-tab="warnings" type="button" data-i18n="tabWarnings">Warnings</button>
+        <button class="tab active" data-tab="svg" type="button"><span data-i18n="tabDiagrams">Diagrams</span> <span class="tab-count" id="tab-count-svg"></span></button>
+        <button class="tab" data-tab="st" type="button"><span data-i18n="tabSt">ST Code</span></button>
+        <button class="tab" data-tab="decl" type="button"><span data-i18n="tabDecl">Declarations</span> <span class="tab-count" id="tab-count-decl"></span></button>
+        <button class="tab" data-tab="xref" type="button"><span data-i18n="tabXref">Cross-Reference</span> <span class="tab-count" id="tab-count-xref"></span></button>
+        <button class="tab" data-tab="warnings" type="button"><span data-i18n="tabWarnings">Warnings</span> <span class="tab-count" id="tab-count-warnings"></span></button>
         <div class="canvas-tools">
           <button id="btn-zoom-out" class="btn" type="button" title="Zoom out">-</button>
           <button id="btn-zoom-in" class="btn" type="button" title="Zoom in">+</button>

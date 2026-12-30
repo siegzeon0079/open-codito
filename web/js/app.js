@@ -22,10 +22,13 @@ const PREFS = "open-codito-";
 const DEMOS = { conveyor: "conveyor_demo.xml", pump: "pump_station.exp" };
 const DEFAULT_DEMO = "conveyor";
 
-const state = { payload: null, errors: [], userPicked: false };
+const state = { payload: null, errors: [], counts: null, userPicked: false };
 
 const els = {
     statusBanner: document.getElementById("status-banner"),
+    dossierHeader: document.getElementById("dossier-header"),
+    dossierTitle: document.getElementById("dossier-title"),
+    dossierSub: document.getElementById("dossier-sub"),
     dropzone: document.getElementById("dropzone"),
     fileInput: document.getElementById("file-input"),
     demoSelect: document.getElementById("demo-select"),
@@ -44,19 +47,11 @@ const bridge = createBridge(setStatus);
 /* ---------- Preferences (localStorage, private-mode safe) ---------- */
 
 function loadPref(key, fallback) {
-    try {
-        return localStorage.getItem(PREFS + key) || fallback;
-    } catch (_) {
-        return fallback;
-    }
+    try { return localStorage.getItem(PREFS + key) || fallback; } catch (_) { return fallback; }
 }
 
 function savePref(key, value) {
-    try {
-        localStorage.setItem(PREFS + key, value);
-    } catch (_) {
-        /* storage unavailable - preference just won't persist */
-    }
+    try { localStorage.setItem(PREFS + key, value); } catch (_) { /* storage unavailable */ }
 }
 
 /* ---------- Status banner ---------- */
@@ -65,6 +60,62 @@ function setStatus(message, kind) {
     els.statusBanner.textContent = message;
     els.statusBanner.classList.toggle("visible", Boolean(message));
     els.statusBanner.classList.toggle("error", kind === "fail");
+}
+
+function setPill(id, text, count) {
+    const node = document.getElementById(id);
+    if (!node) return;
+    node.textContent = text;
+    if (count !== undefined) node.classList.toggle("is-zero", count === 0);
+}
+
+function computeCounts(payload, errors) {
+    const projects = (payload && payload.projects) || [];
+    const xref = payload && payload.xref;
+    let pous = 0, gvls = 0, tasks = 0, diagrams = 0, decls = 0, warnings = 0;
+    projects.forEach((p) => {
+        const list = p.pous || [];
+        pous += list.length;
+        diagrams += list.filter((u) => u.nwl || u.cfc || u.sfc).length;
+        decls += list.reduce((n, u) => n + (u.variables || []).length, 0);
+        gvls += Object.keys(p.gvls || {}).length;
+        tasks += (p.tasks || []).length;
+        warnings += (p.warnings || []).length;
+    });
+    const xrefCount = xref ? ((xref.stats && xref.stats.symbols) || Object.keys(xref.symbols || {}).length) : 0;
+    const unused = (xref && xref.stats && xref.stats.unused) || 0;
+    return { pous, gvls, tasks, diagrams, decls, xref: xrefCount, warnings, unused, errors: (errors || []).length };
+}
+
+function updateTabCounts(counts, activePou) {
+    if (!counts) {
+        ["svg", "decl", "xref", "warnings"].forEach((k) => setPill(`tab-count-${k}`, ""));
+        return;
+    }
+    setPill("tab-count-svg", `(${counts.diagrams})`);
+    setPill("tab-count-decl", `(${activePou ? (activePou.variables || []).length : counts.decls})`);
+    setPill("tab-count-xref", `(${counts.xref})`);
+    setPill("tab-count-warnings", `(${counts.warnings + counts.errors})`);
+}
+
+function renderDossierHeader(payload, errors) {
+    const project = payload && payload.projects && payload.projects[0];
+    if (!project) {
+        els.dossierHeader.hidden = true;
+        state.counts = null;
+        return updateTabCounts(null, null);
+    }
+    const c = (state.counts = computeCounts(payload, errors));
+    els.dossierTitle.textContent = project.source || "Project";
+    els.dossierSub.textContent = ["open-co3 ISA-101 Dossier", project.format_kind, project.ide_version].filter(Boolean).join(" · ");
+    setPill("kpi-pous", `${c.pous} POUs`);
+    setPill("kpi-gvls", `${c.gvls} GVLs`);
+    setPill("kpi-tasks", `${c.tasks} Tasks`);
+    setPill("sev-errors", `! ${c.errors} Errors`, c.errors);
+    setPill("sev-warnings", `▲ ${c.warnings} Warnings`, c.warnings);
+    setPill("sev-unused", `◆ ${c.unused} Unused`, c.unused);
+    els.dossierHeader.hidden = false;
+    updateTabCounts(c, null);
 }
 
 /* ---------- Shell controls: theme / layout / language ---------- */
@@ -121,35 +172,17 @@ function wireDropzone() {
     const zone = els.dropzone;
     zone.addEventListener("click", () => els.fileInput.click());
     zone.addEventListener("keydown", (ev) => {
-        if (ev.key === "Enter" || ev.key === " ") {
-            ev.preventDefault();
-            els.fileInput.click();
-        }
+        if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); els.fileInput.click(); }
     });
-    ["dragenter", "dragover"].forEach((name) =>
-        zone.addEventListener(name, (ev) => {
-            ev.preventDefault();
-            zone.classList.add("drag-over");
-        })
-    );
-    ["dragleave", "drop"].forEach((name) =>
-        zone.addEventListener(name, (ev) => {
-            ev.preventDefault();
-            zone.classList.remove("drag-over");
-        })
-    );
-    zone.addEventListener("drop", (ev) => {
-        state.userPicked = true;
-        inspectFiles(Array.from(ev.dataTransfer.files || []));
-    });
+    ["dragenter", "dragover"].forEach((n) => zone.addEventListener(n, (ev) => { ev.preventDefault(); zone.classList.add("drag-over"); }));
+    ["dragleave", "drop"].forEach((n) => zone.addEventListener(n, (ev) => { ev.preventDefault(); zone.classList.remove("drag-over"); }));
+    zone.addEventListener("drop", (ev) => { state.userPicked = true; inspectFiles(Array.from(ev.dataTransfer.files || [])); });
     els.fileInput.addEventListener("change", () => {
         state.userPicked = true;
         inspectFiles(Array.from(els.fileInput.files || []));
         els.fileInput.value = "";
     });
-    ["dragover", "drop"].forEach((name) =>
-        document.addEventListener(name, (ev) => ev.preventDefault())
-    );
+    ["dragover", "drop"].forEach((n) => document.addEventListener(n, (ev) => ev.preventDefault()));
 }
 
 /* ---------- Demo select ---------- */
@@ -269,6 +302,7 @@ async function inspectFiles(files) {
         renderXrefPanel(els.xrefView, state.payload && state.payload.xref);
         renderStPanel(els.stView, null);
         renderDeclPanel(els.declView, null);
+        renderDossierHeader(state.payload, state.errors);
         const project = state.payload.projects[0];
         const target =
             project &&
@@ -293,6 +327,7 @@ async function inspectFiles(files) {
 async function selectPou(projectIndex, pou) {
     renderStPanel(els.stView, pou);
     renderDeclPanel(els.declView, pou);
+    updateTabCounts(state.counts, pou);
     try {
         const svg = await bridge.pouSvg(projectIndex, pou.name);
         if (svg) {
@@ -310,6 +345,7 @@ async function selectPou(projectIndex, pou) {
 async function selectProject(projectIndex) {
     renderStPanel(els.stView, null);
     renderDeclPanel(els.declView, null);
+    updateTabCounts(state.counts, null);
     try {
         const svg = await bridge.deviceSvg(projectIndex);
         if (svg) {
