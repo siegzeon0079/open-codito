@@ -16,6 +16,7 @@ from typing import Any
 
 from ..detect import looks_like_utf16
 from ..ir.models import ProjectSummary
+from ..safe_io import SafeZipFile, UnsafeArchive
 from .wire import read_varint
 
 COMPILEINFO_MAGIC = 0x28092002
@@ -64,7 +65,7 @@ def classify_package_zip(raw: bytes, source: str) -> ProjectSummary:
     """Classify a CODESYS ``.package`` ZIP (warn, never fail)."""
     summary = ProjectSummary(source=source, format_kind="v3_package_zip")
     try:
-        with zipfile.ZipFile(io.BytesIO(raw)) as zf:
+        with SafeZipFile(io.BytesIO(raw), source) as zf:
             names = zf.namelist()
             summary.meta["zip_entries"] = len(names)
             manifest = next(
@@ -89,7 +90,7 @@ def classify_package_zip(raw: bytes, source: str) -> ProjectSummary:
             )
             if embedded:
                 summary.meta["embedded_projects"] = embedded
-    except zipfile.BadZipFile as exc:
+    except (zipfile.BadZipFile, UnsafeArchive) as exc:
         summary.warnings.append(f"{Path(source).name} is not a readable ZIP: {exc}")
         return summary
     summary.warnings.append(

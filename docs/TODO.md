@@ -46,13 +46,31 @@ Status legend: [x] done · [~] in progress · [ ] not started
       verified against the real Wago `DMX` bodies; targeted unit tests
       for CD2.1–CD2.5 on synthetic English-only fixtures.
 
-## CD3 — Deeper language support
+## CD3 — Phase 3A: SVG rendering & security hardening (this milestone)
 
-- [ ] CD3.1 Full IL (instruction list) operand semantics in `v3.nwl`.
-- [ ] CD3.2 SFC step/action/transition body extraction.
-- [ ] CD3.3 V2.3 `.exp` full round-trip (declaration + body split).
-- [ ] CD3.4 Symbol configuration XSD-aware validation.
-- [ ] CD3.5 Sequential-function-chart native XML export parity.
+- [x] CD3.1 Modular ISA-101.01 SVG renderers (`open_co3.render` +
+      `--svg <dir>`): `svg_common` style/layout/simulator-seam helpers
+      plus ladder/FBD networks (`svg_nwl`), CFC sheets (`svg_cfc`), SFC
+      charts (`svg_sfc`) and device/fieldbus trees (`svg_device_tree`);
+      design language in `docs/design_guidelines.md`; every node, wire
+      and tag element carries deterministic `data-sim-node-id` /
+      `data-sim-wire-id` / `data-sim-tag` seams from `ir.graphs` so
+      CD4.* can animate energization without re-rendering the SVG.
+- [x] CD3.2-sec Archive & XML security hardening: shared `open_co3.safe_io`
+      guards (bounded member/total decompressed sizes, compression-ratio
+      zip-bomb cap, archive nesting-depth cap, path-traversal member-name
+      rejection) across `v3.zip_project`, `v3.compiled_lib`, `v3.fallback`,
+      `fbs` and `inspect`; `xml/helpers.reject_unsafe_xml` rejects
+      `<!DOCTYPE>`/`<!ENTITY>` (XXE / billion-laughs guard) and oversized
+      documents with structured warnings instead of crashes.
+
+## CD3 — Deeper language support (next)
+
+- [ ] CD3.3 Full IL (instruction list) operand semantics in `v3.nwl`.
+- [ ] CD3.4 SFC step/action/transition body extraction.
+- [ ] CD3.5 V2.3 `.exp` full round-trip (declaration + body split).
+- [ ] CD3.6 Symbol configuration XSD-aware validation.
+- [ ] CD3.7 Sequential-function-chart native XML export parity.
 
 ## CD4 — Tooling & ecosystem
 

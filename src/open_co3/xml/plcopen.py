@@ -17,6 +17,7 @@ from .helpers import (
     local_name,
     parse_plcopen_type,
     parse_var_list,
+    reject_unsafe_xml,
     xhtml_text,
 )
 
@@ -278,6 +279,11 @@ def parse_plcopen_pou(pou_el: ET.Element) -> PouInfo:
 
 def parse_plcopen_xml(data: bytes, source: str) -> ProjectSummary:
     """Parse PLCopen TC6 XML into a :class:`ProjectSummary`."""
+    warn = reject_unsafe_xml(data, source)
+    if warn:
+        summary = ProjectSummary(source=source, format_kind="plcopen_xml")
+        summary.warnings.append(warn)
+        return summary
     root = ET.fromstring(data)
     fh = find_first(root, "fileHeader")
     ide_ver = fh.attrib.get("productVersion", "") if fh is not None else ""

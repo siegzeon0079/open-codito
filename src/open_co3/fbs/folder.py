@@ -20,11 +20,12 @@ import json
 import pathlib
 import re
 import xml.etree.ElementTree as ET
-import zipfile
 from collections.abc import Iterable
 
 from ..iec_decl import parse_iec_var_decls
 from ..ir.models import PouInfo, ProjectSummary, TaskInfo
+from ..safe_io import SafeZipFile
+from ..xml.helpers import reject_unsafe_xml
 
 FBS_ROOT_SUFFIXES = (".fbsproj", ".fbslib")
 FBS_ARCHIVE_SUFFIXES = (".fbsproj", ".fbslib", ".fbslibpack")
@@ -88,6 +89,8 @@ def _decode_taskconfig(data: bytes, fallback_name: str) -> TaskInfo:
     """Best-effort task info from a ``*.taskconfig.xml.v3`` fallback object."""
     name, interval, priority, kind, calls = fallback_name, "", "", "", []
     try:
+        if reject_unsafe_xml(data, fallback_name):
+            return TaskInfo(name=fallback_name, kind="Cyclic")
         root = ET.fromstring(data)
         iv = root.findtext(".//Single[@Name='Interval']")
         if iv:
@@ -177,9 +180,9 @@ def parse_fbs_folder(root: pathlib.Path, source: str) -> ProjectSummary:
     return parse_fbs_files(files, source, kind)
 
 
-def parse_fbs_zip(data: bytes, source: str) -> ProjectSummary:
+def parse_fbs_zip(data: bytes, source: str, depth: int = 0) -> ProjectSummary:
     """Parse a zipped FBS folder tree (or ``.fbslibpack``) without extraction."""
     kind = "fbs_libpack" if source.lower().endswith(".fbslibpack") else "fbs_project"
-    with zipfile.ZipFile(io.BytesIO(data)) as zf:
+    with SafeZipFile(io.BytesIO(data), source, depth=depth) as zf:
         files = [(n, zf.read(n)) for n in sorted(zf.namelist()) if not n.endswith("/")]
     return parse_fbs_files(files, source, kind)

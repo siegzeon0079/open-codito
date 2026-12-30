@@ -6,6 +6,27 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased] — 0.2.0 — 2026-12-30
 
+### Added — CD3 Phase 3A: SVG rendering & security hardening
+
+- `open_co3.render` + `--svg <dir>`: modular ISA-101.01 SVG renderers
+  (pure stdlib, deterministic) — ladder/FBD networks, CFC sheets, SFC
+  charts and device/fieldbus trees, with Day-1 simulator seams
+  (`data-sim-node-id` / `data-sim-wire-id` / `data-sim-tag`) on every
+  node, wire and tag so CD4.* can animate energization without
+  re-rendering; visual language defined in `docs/design_guidelines.md`.
+- `open_co3.safe_io`: shared archive/XML security guards — bounded
+  per-member and total decompressed sizes, compression-ratio zip-bomb
+  cap, archive nesting-depth cap and path-traversal member-name
+  rejection, applied across `v3.zip_project`, `v3.compiled_lib`,
+  `v3.fallback`, `fbs` and `inspect`; XML parsing now rejects
+  `<!DOCTYPE>`/`<!ENTITY>` and oversized documents with structured
+  warnings instead of crashes (billion-laughs / XXE guard).
+- Tests: `tests/test_svg_render.py` (valid XML, simulator seams, XSS
+  escaping, traversal-safe output names, determinism) and
+  `tests/test_security.py` (zip bomb, path traversal, nesting depth,
+  XML entity/size rejection); the architecture DAG test now resolves
+  relative imports and pins `render` → `ir` only.
+
 ### Added — CD2 deep parsers & cross-referencing
 
 - `open_co3.fbs`: CODESYS File-Based Storage support — `.fbsproj` /

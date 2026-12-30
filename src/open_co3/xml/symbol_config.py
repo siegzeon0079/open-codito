@@ -5,11 +5,16 @@ from __future__ import annotations
 import xml.etree.ElementTree as ET
 
 from ..ir.models import ProjectSummary, VarDecl
-from .helpers import find_children, find_first
+from .helpers import find_children, find_first, reject_unsafe_xml
 
 
 def parse_symbol_config_xml(data: bytes, source: str) -> ProjectSummary:
     """Parse a Symbol Configuration XML export into GVL variables."""
+    warn = reject_unsafe_xml(data, source)
+    if warn:
+        summary = ProjectSummary(source=source, format_kind="symbol_config_xml")
+        summary.warnings.append(warn)
+        return summary
     root = ET.fromstring(data)
     hdr = find_first(root, "Header")
     sco = find_first(hdr, "SymbolConfigObject") if hdr is not None else None

@@ -12,7 +12,6 @@ import json
 import pathlib
 import uuid
 import xml.etree.ElementTree as ET
-import zipfile
 
 from .detect import (
     GIT_LFS_MAGIC,
@@ -26,6 +25,7 @@ from .detect import (
 )
 from .fbs import is_fbs_root, looks_like_fbs_zip, parse_fbs_folder, parse_fbs_zip
 from .ir.models import ProjectSummary
+from .safe_io import SafeZipFile
 from .v3.fallback import classify_opt_file, classify_package_zip, parse_compileinfo_strings
 from .v3.guids import CODESYS_V3_LIB_GUID, CODESYS_V3_PROJECT_GUID
 from .v3.zip_project import parse_v3_zip_project
@@ -44,7 +44,9 @@ def _summmary_stub(source: str, kind: FormatKind, warning: str) -> ProjectSummar
     return s
 
 
-def inspect_bytes(raw: bytes, source: str, recover_strings: bool = False) -> list[ProjectSummary]:
+def inspect_bytes(
+    raw: bytes, source: str, recover_strings: bool = False, depth: int = 0
+) -> list[ProjectSummary]:
     """Inspect one payload; returns one summary per contained project view."""
     # Git LFS pointer stub
     if raw.startswith(GIT_LFS_MAGIC):
@@ -125,22 +127,24 @@ def inspect_bytes(raw: bytes, source: str, recover_strings: bool = False) -> lis
 
     # ZIP / .projectarchive / unencrypted ZIP .project or .compiled-library / .package
     if raw.startswith(b"PK\x03\x04"):
-        return _inspect_zip(raw, source, recover_strings=recover_strings)
+        return _inspect_zip(raw, source, recover_strings=recover_strings, depth=depth)
 
     raise UnsupportedFormatError(f"Unsupported file format: {source}")
 
 
-def _inspect_zip(raw: bytes, source: str, recover_strings: bool = False) -> list[ProjectSummary]:
+def _inspect_zip(
+    raw: bytes, source: str, recover_strings: bool = False, depth: int = 0
+) -> list[ProjectSummary]:
     results: list[ProjectSummary] = []
-    with zipfile.ZipFile(io.BytesIO(raw)) as zf:
+    with SafeZipFile(io.BytesIO(raw), source, depth=depth) as zf:
         if is_v3_zip_project(zf):
-            return [parse_v3_zip_project(raw, source, recover_strings=recover_strings)]
+            return [parse_v3_zip_project(raw, source, recover_strings=recover_strings, depth=depth)]
 
         names = zf.namelist()
 
         # Zipped CODESYS File-Based Storage tree (or .fbslibpack bundle)
         if looks_like_fbs_zip(names, source):
-            return [parse_fbs_zip(raw, source)]
+            return [parse_fbs_zip(raw, source, depth=depth)]
 
         # V2.3 .pro / .lib inside a zip
         pro_entries = [n for n in sorted(names) if n.lower().endswith(".pro")]
@@ -174,7 +178,7 @@ def _inspect_zip(raw: bytes, source: str, recover_strings: bool = False) -> list
             if nl.endswith((".project", ".compiled-library", ".library")):
                 pdata = zf.read(n)
                 if pdata.startswith(b"PK\x03\x04"):
-                    with zipfile.ZipFile(io.BytesIO(pdata)) as inner:
+                    with SafeZipFile(io.BytesIO(pdata), source, depth=depth + 1) as inner:
                         if is_v3_zip_project(inner):
                             unenc_v3_entries.append((n, pdata))
                 elif len(pdata) >= 16:
@@ -185,11 +189,15 @@ def _inspect_zip(raw: bytes, source: str, recover_strings: bool = False) -> list
         if nested_archives or unenc_v3_entries:
             for na in nested_archives:
                 results.extend(
-                    inspect_bytes(zf.read(na), f"{source}::{na}", recover_strings=recover_strings)
+                    inspect_bytes(
+                        zf.read(na), f"{source}::{na}", recover_strings=recover_strings, depth=depth + 1
+                    )
                 )
             for pn, pdata in unenc_v3_entries:
                 results.append(
-                    parse_v3_zip_project(pdata, f"{source}::{pn}", recover_strings=recover_strings)
+                    parse_v3_zip_project(
+                        pdata, f"{source}::{pn}", recover_strings=recover_strings, depth=depth + 1
+                    )
                 )
             for pn, pdata, g in enc_v3_entries:
                 results.append(
