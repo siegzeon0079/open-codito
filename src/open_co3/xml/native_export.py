@@ -20,6 +20,7 @@ from ..v3.guids import (
     V3_TYPE_TASK,
     V3_TYPE_VISU,
 )
+from .export_bodies import decode_graph_body
 
 
 def export_extract_textdoc(el: ET.Element | None) -> str:
@@ -100,14 +101,29 @@ def parse_codesys_v3_export(data: bytes, source: str) -> ProjectSummary:
         elif tguid == V3_TYPE_POU and obj is not None:
             decl = export_extract_textdoc(obj.find("Single[@Name='Interface']"))
             impl = obj.find("Single[@Name='Implementation']")
+            impl_tguid = (impl.get("Type") or "").strip("{}").lower() if impl is not None else ""
+            impl_lang = next(
+                (lang_name for lang_name, g in V3_IMPL_LANGUAGE_GUIDS.items() if g == impl_tguid),
+                None,
+            ) or language_from_embedded(emb, V3_IMPL_LANGUAGE_GUIDS)
             lang = "ST"
             st_code = ""
-            impl_lang = language_from_embedded(emb, V3_IMPL_LANGUAGE_GUIDS)
+            nwl = None
+            sfc = None
+            cfc = None
             if impl_lang == "ST":
                 lang = "ST"
                 st_code = export_extract_textdoc(impl)
             elif impl_lang in ("NWL", "CFC", "SFC"):
                 lang = impl_lang
+                body = decode_graph_body(impl, impl_lang)
+                if impl_lang == "NWL" and body is not None:
+                    nwl = body
+                    lang = str(body.get("mode") or "NWL").upper()
+                elif impl_lang == "CFC":
+                    cfc = body
+                else:
+                    sfc = body
             pou_type = pou_type_from_decl(decl)
             summary.pous.append(
                 PouInfo(
@@ -116,6 +132,9 @@ def parse_codesys_v3_export(data: bytes, source: str) -> ProjectSummary:
                     language=lang,
                     variables=parse_iec_var_decls(decl),
                     st_code=st_code,
+                    sfc=sfc,
+                    cfc=cfc,
+                    nwl=nwl,
                     raw_decl=decl,
                 )
             )
