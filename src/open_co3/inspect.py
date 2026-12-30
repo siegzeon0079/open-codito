@@ -24,6 +24,7 @@ from .detect import (
     looks_like_xml,
     sniff_xml_kind,
 )
+from .fbs import is_fbs_root, looks_like_fbs_zip, parse_fbs_folder, parse_fbs_zip
 from .ir.models import ProjectSummary
 from .v3.fallback import classify_opt_file, classify_package_zip, parse_compileinfo_strings
 from .v3.guids import CODESYS_V3_LIB_GUID, CODESYS_V3_PROJECT_GUID
@@ -43,7 +44,7 @@ def _summmary_stub(source: str, kind: FormatKind, warning: str) -> ProjectSummar
     return s
 
 
-def inspect_bytes(raw: bytes, source: str) -> list[ProjectSummary]:
+def inspect_bytes(raw: bytes, source: str, recover_strings: bool = False) -> list[ProjectSummary]:
     """Inspect one payload; returns one summary per contained project view."""
     # Git LFS pointer stub
     if raw.startswith(GIT_LFS_MAGIC):
@@ -98,6 +99,17 @@ def inspect_bytes(raw: bytes, source: str) -> list[ProjectSummary]:
     if source.lower().endswith(".opt"):
         return [classify_opt_file(raw, source)]
 
+    # CODESYS File-Based Storage: .fbsws JSON workspace stub
+    if source.lower().endswith(".fbsws"):
+        return [
+            _summmary_stub(
+                source,
+                FormatKind.FBS_WORKSPACE,
+                f"{pathlib.Path(source).name} is a File-Based Storage workspace JSON; "
+                "inspect its member .fbsproj/.fbslib folders directly",
+            )
+        ]
+
     # Standalone encrypted CODESYS V3 .project / .library / .compiled-library-v3
     if len(raw) >= 16 and not raw.startswith(b"PK\x03\x04"):
         g = uuid.UUID(bytes_le=raw[:16])
@@ -113,18 +125,22 @@ def inspect_bytes(raw: bytes, source: str) -> list[ProjectSummary]:
 
     # ZIP / .projectarchive / unencrypted ZIP .project or .compiled-library / .package
     if raw.startswith(b"PK\x03\x04"):
-        return _inspect_zip(raw, source)
+        return _inspect_zip(raw, source, recover_strings=recover_strings)
 
     raise UnsupportedFormatError(f"Unsupported file format: {source}")
 
 
-def _inspect_zip(raw: bytes, source: str) -> list[ProjectSummary]:
+def _inspect_zip(raw: bytes, source: str, recover_strings: bool = False) -> list[ProjectSummary]:
     results: list[ProjectSummary] = []
     with zipfile.ZipFile(io.BytesIO(raw)) as zf:
         if is_v3_zip_project(zf):
-            return [parse_v3_zip_project(raw, source)]
+            return [parse_v3_zip_project(raw, source, recover_strings=recover_strings)]
 
         names = zf.namelist()
+
+        # Zipped CODESYS File-Based Storage tree (or .fbslibpack bundle)
+        if looks_like_fbs_zip(names, source):
+            return [parse_fbs_zip(raw, source)]
 
         # V2.3 .pro / .lib inside a zip
         pro_entries = [n for n in sorted(names) if n.lower().endswith(".pro")]
@@ -168,9 +184,13 @@ def _inspect_zip(raw: bytes, source: str) -> list[ProjectSummary]:
 
         if nested_archives or unenc_v3_entries:
             for na in nested_archives:
-                results.extend(inspect_bytes(zf.read(na), f"{source}::{na}"))
+                results.extend(
+                    inspect_bytes(zf.read(na), f"{source}::{na}", recover_strings=recover_strings)
+                )
             for pn, pdata in unenc_v3_entries:
-                results.append(parse_v3_zip_project(pdata, f"{source}::{pn}"))
+                results.append(
+                    parse_v3_zip_project(pdata, f"{source}::{pn}", recover_strings=recover_strings)
+                )
             for pn, pdata, g in enc_v3_entries:
                 results.append(
                     _summmary_stub(
@@ -216,6 +236,10 @@ def _inspect_zip(raw: bytes, source: str) -> list[ProjectSummary]:
     return results
 
 
-def inspect_path(path: pathlib.Path) -> list[ProjectSummary]:
-    """Read a file and inspect it."""
-    return inspect_bytes(path.read_bytes(), path.name)
+def inspect_path(path: pathlib.Path, recover_strings: bool = False) -> list[ProjectSummary]:
+    """Read a file (or FBS project folder) and inspect it."""
+    if path.is_dir():
+        if is_fbs_root(path):
+            return [parse_fbs_folder(path, path.name)]
+        raise UnsupportedFormatError(f"Unsupported directory (not an FBS project root): {path}")
+    return inspect_bytes(path.read_bytes(), path.name, recover_strings=recover_strings)

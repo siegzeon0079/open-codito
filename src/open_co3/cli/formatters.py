@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from ..ir.models import PouInfo, ProjectSummary
+
+XREF_LIST_LIMIT = 40
 
 
 def print_nwl_details(pou: PouInfo) -> None:
@@ -126,3 +130,29 @@ def print_report(
             print(f"       WARN: {w}")
 
     print(f"\nSummary: {len(summaries)} project views parsed cleanly (0 failures).")
+
+
+def print_xref(xref: dict[str, Any]) -> None:
+    """Print the human-readable cross-reference report (``--xref``)."""
+    stats = xref.get("stats", {})
+    symbols: dict[str, Any] = xref.get("symbols", {})
+    print(
+        f"\nCross-Reference: {stats.get('symbols', 0)} symbols, "
+        f"{stats.get('references', 0)} references, {stats.get('unused', 0)} unused "
+        f"({stats.get('projects', 0)} projects)"
+    )
+    for name in sorted(symbols)[:XREF_LIST_LIMIT]:
+        entry = symbols[name]
+        counts: dict[str, int] = {}
+        for ref in entry.get("refs", []):
+            counts[ref["kind"]] = counts.get(ref["kind"], 0) + int(ref.get("count", 0))
+        kinds = " ".join(f"{k}:{v}" for k, v in sorted(counts.items())) or "no refs"
+        decl = ", ".join(entry.get("declared_in", [])) or "(undeclared)"
+        flag = " [UNUSED]" if entry.get("unused") else ""
+        print(f"  {name:32s} {kinds:18s} declared: {decl}{flag}")
+    hidden = len(symbols) - XREF_LIST_LIMIT
+    if hidden > 0:
+        print(f"  ... +{hidden} more symbols")
+    unused_names = [n for n in sorted(symbols) if symbols[n].get("unused")]
+    if unused_names:
+        print(f"  Unused declarations ({len(unused_names)}): {', '.join(unused_names)}")
