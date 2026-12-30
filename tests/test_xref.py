@@ -89,6 +89,55 @@ class TestBuildXref:
         assert xref["stats"] == {"symbols": 0, "references": 0, "unused": 0, "projects": 0}
 
 
+class TestStScanRegressions:
+    """Regressions for string-literal stripping and ``:=`` splitting in ``_scan_st``."""
+
+    def _symbols_for_st(self, st_code: str) -> dict:
+        pou = PouInfo(
+            name="PLC_PRG",
+            pou_type="program",
+            language="ST",
+            variables=[
+                VarDecl(name="x", data_type="INT"),
+                VarDecl(name="i", data_type="INT"),
+                VarDecl(name="gMsg", data_type="STRING"),
+            ],
+            st_code=st_code,
+            raw_decl="PROGRAM PLC_PRG",
+        )
+        summary = ProjectSummary(
+            source="Synthetic.project", format_kind="v3_zip_project", pous=[pou]
+        )
+        return build_xref([summary])["symbols"]
+
+    def test_assignment_records_write_and_read(self) -> None:
+        # x := x + 1 must record x as BOTH a write (LHS) and a read (RHS).
+        refs = self._symbols_for_st("x := x + 1;")["x"]["refs"]
+        assert {"kind": "write", "location": "PLC_PRG", "count": 1} in refs
+        assert {"kind": "read", "location": "PLC_PRG", "count": 1} in refs
+
+    def test_for_counter_is_write_only(self) -> None:
+        # FOR i := 0 TO 10 DO records i as a write only (no RHS reads).
+        refs = self._symbols_for_st("FOR i := 0 TO 10 DO\nEND_FOR")["i"]["refs"]
+        assert refs == [{"kind": "write", "location": "PLC_PRG", "count": 1}]
+
+    def test_single_quoted_strings_are_ignored(self) -> None:
+        symbols = self._symbols_for_st("gMsg := 'x := Motor(y) stopped';")
+        assert {"kind": "write", "location": "PLC_PRG", "count": 1} in symbols["gMsg"]["refs"]
+        assert "Motor" not in symbols
+        assert "y" not in symbols
+
+    def test_double_quoted_strings_are_ignored(self) -> None:
+        symbols = self._symbols_for_st('gMsg := "PLC_PRG fault in section 7";')
+        assert "PLC_PRG" not in symbols
+        assert {"kind": "write", "location": "PLC_PRG", "count": 1} in symbols["gMsg"]["refs"]
+
+    def test_doubled_quote_escape_inside_string(self) -> None:
+        # ST escapes a quote by doubling it; the whole literal is one string.
+        symbols = self._symbols_for_st("gMsg := 'It''s running PLC_PRG';")
+        assert "PLC_PRG" not in symbols
+
+
 class TestXrefCli:
     def test_text_mode(self, tmp_path: pathlib.Path, capsys) -> None:
         from open_co3.inspect import inspect_path
