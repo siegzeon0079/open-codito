@@ -78,14 +78,16 @@
   </div>
 
   <div class="tabs" role="tablist">
-    <button class="tab active" data-tab="svg" type="button"><span data-i18n="tabDiagrams">Diagrams</span> <span class="tab-count" id="tab-count-svg"></span></button>
-    <button class="tab" data-tab="st" type="button"><span data-i18n="tabSt">ST Code</span></button>
-    <button class="tab" data-tab="decl" type="button"><span data-i18n="tabDecl">Declarations</span> <span class="tab-count" id="tab-count-decl"></span></button>
+    <button class="tab active" data-tab="pous" type="button"><span data-i18n="tabPous">POUs</span> <span class="tab-count" id="tab-count-pous"></span></button>
+    <button class="tab" data-tab="globals" type="button"><span data-i18n="tabGlobals">Globals</span> <span class="tab-count" id="tab-count-globals"></span></button>
+    <button class="tab" data-tab="dut" type="button"><span data-i18n="tabDut">Data Types</span> <span class="tab-count" id="tab-count-dut"></span></button>
     <button class="tab" data-tab="xref" type="button"><span data-i18n="tabXref">Cross-Reference</span> <span class="tab-count" id="tab-count-xref"></span></button>
+    <button class="tab" data-tab="hardware" type="button"><span data-i18n="tabHardware">Hardware</span></button>
+    <button class="tab" data-tab="tasks" type="button"><span data-i18n="tabTasks">Tasks</span> <span class="tab-count" id="tab-count-tasks"></span></button>
     <button class="tab" data-tab="warnings" type="button"><span data-i18n="tabWarnings">Warnings</span> <span class="tab-count" id="tab-count-warnings"></span></button>
   </div>
 
-  <div class="workspace">
+  <div id="workspace" class="workspace">
     <aside class="explorer-card">
       <div class="card-header" data-i18n="blockExplorer">BLOCK EXPLORER</div>
       <nav id="tree" class="tree" aria-label="Block Explorer">
@@ -105,10 +107,16 @@
           <button id="btn-zoom-reset" class="btn" type="button" title="Reset view" data-i18n="zoomReset">Reset</button>
         </div>
       </div>
-      <section id="panel-svg" class="panel active"><div id="canvas-host"></div><div id="rungs-view" class="rungs-view" hidden></div></section>
-      <section id="panel-st" class="panel"><div id="st-view" class="st-wrap"></div></section>
-      <section id="panel-decl" class="panel"><div id="decl-view" class="table-wrap"></div></section>
+      <section id="panel-pous" class="panel active">
+        <div id="rungs-view" class="rungs-view" hidden></div>
+        <div id="canvas-host" hidden></div>
+        <div id="st-view" class="st-wrap" hidden></div>
+      </section>
+      <section id="panel-globals" class="panel"><div id="globals-view" class="table-wrap"></div></section>
+      <section id="panel-dut" class="panel"><div id="dut-view" class="table-wrap"></div></section>
       <section id="panel-xref" class="panel"><div id="xref-view" class="table-wrap"></div></section>
+      <section id="panel-hardware" class="panel"><div id="hardware-canvas"></div></section>
+      <section id="panel-tasks" class="panel"><div id="tasks-view" class="table-wrap"></div></section>
       <section id="panel-warnings" class="panel"><div id="warnings-view" class="warnings"></div></section>
     </main>
   </div>

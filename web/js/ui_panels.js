@@ -85,7 +85,11 @@ export function renderStPanel(container, pou) {
         return;
     }
     if (pou.st_code && pou.st_code.trim()) {
-        const toolbar = el("div", "st-toolbar");
+        const lineCount = pou.st_code.split(/\r?\n/).length;
+        const card = el("article", "rung-card");
+        const head = el("div", "rung-head");
+        head.appendChild(el("strong", "", `Structured Text Source (${lineCount} lines)`));
+        const actions = el("div", "st-actions");
         const copyBtn = el("button", "btn", "Copy");
         copyBtn.type = "button";
         copyBtn.addEventListener("click", async () => {
@@ -103,12 +107,26 @@ export function renderStPanel(container, pou) {
         const dlBtn = el("button", "btn btn-primary", "Download .st");
         dlBtn.type = "button";
         dlBtn.addEventListener("click", () => downloadSt(pou.st_code, `${pou.name || "pou"}.st`));
-        toolbar.appendChild(copyBtn);
-        toolbar.appendChild(dlBtn);
+        actions.appendChild(copyBtn);
+        actions.appendChild(dlBtn);
+        head.appendChild(actions);
         const pre = el("pre", "st-code");
         appendHighlightedSt(pre, pou.st_code);
-        container.appendChild(toolbar);
-        container.appendChild(pre);
+        card.appendChild(head);
+        card.appendChild(pre);
+        container.appendChild(card);
+        const vars = pou.variables || [];
+        if (vars.length) {
+            const det = el("details", "disclosure");
+            det.appendChild(el("summary", "", `Local Variables (${vars.length})`));
+            const body = dataTable(det, ["Name", "Type", "Scope", "Initial", "Comment"]);
+            vars.forEach((v) => {
+                const row = el("tr");
+                [v.name, v.data_type, v.scope || "VAR", v.initial || "-", v.comment || "-"].forEach((t) => row.appendChild(el("td", "", t)));
+                body.appendChild(row);
+            });
+            container.appendChild(det);
+        }
         return;
     }
     if (pou.language === "ST" || pou.language === "IL") {
@@ -199,6 +217,60 @@ export function renderXrefPanel(container, xref) {
             rows += 1;
         }
     }
+}
+
+export function renderGlobalsPanel(container, payload) {
+    container.textContent = "";
+    const rows = [];
+    ((payload && payload.projects) || []).forEach((p) => {
+        Object.entries(p.gvls || {}).forEach(([gvl, vars]) => {
+            (vars || []).forEach((v) => rows.push([gvl, v.name || "", v.data_type || "", v.initial || "-", v.comment || "-"]));
+        });
+    });
+    if (!rows.length) return renderEmpty(container, "No global variable lists in this project.");
+    const body = dataTable(container, ["GVL", "Name", "Type", "Initial", "Comment"]);
+    rows.forEach((cols) => {
+        const tr = el("tr");
+        tr.dataset.filterText = cols.join(" ").toLowerCase();
+        cols.forEach((c) => tr.appendChild(el("td", "", c)));
+        body.appendChild(tr);
+    });
+}
+
+export function renderDutPanel(container, payload) {
+    container.textContent = "";
+    const rows = [];
+    ((payload && payload.projects) || []).forEach((p) => {
+        (p.duts || []).forEach((d) => rows.push([d.name || "", d.declaration || ""]));
+    });
+    if (!rows.length) return renderEmpty(container, "No data types (DUTs) in this project.");
+    const body = dataTable(container, ["Name", "Declaration"]);
+    rows.forEach(([name, decl]) => {
+        const tr = el("tr");
+        tr.dataset.filterText = `${name} ${decl}`.toLowerCase();
+        tr.appendChild(el("td", "", name));
+        tr.appendChild(el("td", "", decl || "-"));
+        body.appendChild(tr);
+    });
+}
+
+export function renderTasksPanel(container, payload) {
+    container.textContent = "";
+    const rows = [];
+    ((payload && payload.projects) || []).forEach((p) => {
+        (p.tasks || []).forEach((t) => {
+            const pous = Array.isArray(t.pous) ? t.pous.join(", ") : t.pous || "-";
+            rows.push([t.name || "", t.kind || "-", t.interval || "-", t.priority ?? "-", pous]);
+        });
+    });
+    if (!rows.length) return renderEmpty(container, "No tasks configured in this project.");
+    const body = dataTable(container, ["Name", "Kind", "Interval", "Priority", "POUs"]);
+    rows.forEach((cols) => {
+        const tr = el("tr");
+        tr.dataset.filterText = cols.join(" ").toLowerCase();
+        cols.forEach((c) => tr.appendChild(el("td", "", c)));
+        body.appendChild(tr);
+    });
 }
 
 export function renderWarningsPanel(container, payload, inspectErrors) {
