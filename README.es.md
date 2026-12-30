@@ -93,7 +93,9 @@ inicial de simulador `applySimOverlay(svgEl, stateMap)` prevista para
 el futuro simulador CD4.
 
 `scripts/build_pages.py` construye el wheel + `manifest.json` + `web/`
-en `dist_pages/`, y `.github/workflows/pages.yml` lo publica.
+en `dist_pages/`, añade un sufijo determinista `?v=<asset_hash>` a los
+enlaces CSS/JS locales y a las importaciones de módulos ES (registrado
+en `manifest.json`), y `.github/workflows/pages.yml` lo publica.
 
 ## Esquema JSON (v0.1)
 

@@ -99,6 +99,11 @@ Status legend: [x] done · [~] in progress · [ ] not started
       AI agents); `README.md` / `README.es.md` gained the Early
       Development callout, the live Pages link, the new CLI flags and
       full bilingual parity.
+- [x] CD3.5 Deterministic Pages cache busting: `scripts/build_pages.py`
+      computes an 8-char SHA-256 `asset_hash` over sorted `web/styles/`
+      and `web/js/` assets, stamps `?v=<asset_hash>` on local CSS/JS
+      links and relative ES-module imports in `dist_pages/`, and writes
+      `"asset_hash"` into `manifest.json` without mutating `web/`.
 
 ## CD4 — Phase 4: 3-layer modular simulator (HELD)
 

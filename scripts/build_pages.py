@@ -5,10 +5,12 @@ Produces ``dist_pages/``:
 * ``wheels/open_co3-<version>-py3-none-any.whl`` - the inspection
   engine, installed client-side by ``web/js/pyodide_bridge.js`` via
   micropip;
-* ``manifest.json`` - ``{"schema", "version", "wheel"}`` pointing at
-  the wheel so the viewer never hard-codes a file name;
+* ``manifest.json`` - ``{"schema", "version", "wheel", "asset_hash"}``
+  pointing at the wheel so the viewer never hard-codes a file name, plus
+  a deterministic cache-busting hash for the web assets;
 * the full ``web/`` tree copied on top (``index.html``, ``js/``,
-  ``styles/``, ``demos/``).
+  ``styles/``, ``demos/``), with local CSS/JS links, module imports and
+  the manifest stamped with ``?v=<asset_hash>``.
 
 Requires the ``build`` package and ``setuptools>=68`` in the invoking
 environment (the Pages workflow installs both); ``--no-isolation``
@@ -17,8 +19,10 @@ keeps the wheel build offline and reproducible.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -28,9 +32,57 @@ WEB = ROOT / "web"
 OUT = ROOT / "dist_pages"
 REQUIRED_WEB = ("index.html", "js", "styles", "demos")
 
+_INDEX_ASSET_RE = re.compile(
+    r'(?P<attr>\b(?:href|src)=)(?P<q>["\'])'
+    r"(?P<path>(?:\./)?(?:styles|js)/[^\"'?#]+\.(?:css|js))"
+    r"(?P=q)"
+)
+_ES_IMPORT_RE = re.compile(
+    r'(?P<prefix>\b(?:from|import)\s*(?:\(\s*)?)'
+    r'(?P<q>["\'])(?P<spec>\.\.?/[^"\'?#]+)(?P=q)'
+)
+
 
 def _fail(message: str) -> None:
     raise SystemExit(f"[FAIL] build_pages: {message}")
+
+
+def compute_asset_hash(web: pathlib.Path = WEB) -> str:
+    """Return 8 hex chars of SHA-256 over sorted ``styles``/``js`` assets."""
+    paths: list[pathlib.Path] = []
+    for folder in ("styles", "js"):
+        paths.extend(p for p in (web / folder).rglob("*") if p.is_file())
+    digest = hashlib.sha256()
+    for path in sorted(paths, key=lambda p: p.relative_to(web).as_posix()):
+        digest.update(path.relative_to(web).as_posix().encode("utf-8"))
+        digest.update(path.read_bytes())
+    return digest.hexdigest()[:8]
+
+
+def _stamp_index(path: pathlib.Path, asset_hash: str) -> None:
+    text = path.read_text(encoding="utf-8")
+    stamped = _INDEX_ASSET_RE.sub(
+        lambda m: f"{m.group('attr')}{m.group('q')}{m.group('path')}?v={asset_hash}{m.group('q')}",
+        text,
+    )
+    if stamped != text:
+        path.write_text(stamped, encoding="utf-8")
+
+
+def _stamp_js_imports(js_dir: pathlib.Path, asset_hash: str) -> None:
+    for path in sorted(js_dir.glob("*.js")):
+        text = path.read_text(encoding="utf-8")
+        stamped = _ES_IMPORT_RE.sub(
+            lambda m: f"{m.group('prefix')}{m.group('q')}{m.group('spec')}?v={asset_hash}{m.group('q')}",
+            text,
+        )
+        if stamped != text:
+            path.write_text(stamped, encoding="utf-8")
+
+
+def _stamp_assets(out: pathlib.Path, asset_hash: str) -> None:
+    _stamp_index(out / "index.html", asset_hash)
+    _stamp_js_imports(out / "js", asset_hash)
 
 
 def build_wheel() -> pathlib.Path:
@@ -55,6 +107,7 @@ def main() -> int:
     if OUT.exists():
         shutil.rmtree(OUT)
 
+    asset_hash = compute_asset_hash()
     wheel = build_wheel()
 
     try:
@@ -66,14 +119,18 @@ def main() -> int:
         "schema": "open-codito-pages-v1",
         "version": __version__,
         "wheel": f"wheels/{wheel.name}",
+        "asset_hash": asset_hash,
     }
     (OUT / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     shutil.copytree(WEB, OUT, dirs_exist_ok=True)
+    _stamp_assets(OUT, asset_hash)
 
     files = sum(1 for p in OUT.rglob("*") if p.is_file())
+    display = OUT.relative_to(ROOT) if OUT.is_relative_to(ROOT) else OUT
     print(f"[PAGES] wheel: wheels/{wheel.name}")
     print(f"[PAGES] manifest: open-codito-pages-v1, version {__version__}")
-    print(f"[PAGES] web tree copied ({files} files total) -> {OUT.relative_to(ROOT)}")
+    print(f"[PAGES] asset_hash: {asset_hash}")
+    print(f"[PAGES] web tree copied ({files} files total) -> {display}")
     return 0
 
 

@@ -86,7 +86,9 @@ tabs, a zoom/pan canvas, and the Day-1 simulator seam stub
 `applySimOverlay(svgEl, stateMap)` for the planned CD4 simulator.
 
 `scripts/build_pages.py` builds the wheel + `manifest.json` + `web/`
-into `dist_pages/`, and `.github/workflows/pages.yml` publishes it.
+into `dist_pages/`, stamps local CSS/JS links and ES-module imports with
+a deterministic `?v=<asset_hash>` cache-buster (recorded in
+`manifest.json`), and `.github/workflows/pages.yml` publishes it.
 
 ## JSON schema (v0.1)
 
