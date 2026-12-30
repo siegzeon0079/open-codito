@@ -89,55 +89,8 @@ export function renderTree(container, payload, handlers) {
             });
         }
 
-        if (!multiProject) {
-            const list = sectionTitle(root, "Hardware");
-            const item = el("button", "tree-item");
-            item.appendChild(el("span", "", "Device Tree"));
-            item.appendChild(el("span", "badge", "TREE"));
-            item.dataset.project = String(pi);
-            item.dataset.kind = "project";
-            item.dataset.filterText = "hardware device tree";
-            item.addEventListener("click", () => {
-                mark(item);
-                handlers.onProject(pi);
-            });
-            list.appendChild(item);
-        }
-
-        const gvlEntries = Object.entries(project.gvls || {});
-        if (gvlEntries.length) {
-            const list = sectionTitle(root, "GVLs");
-            gvlEntries.forEach(([name, vars]) => {
-                list.appendChild(infoRow(name, `${vars.length} vars`));
-            });
-        }
-
-        if (project.duts && project.duts.length) {
-            const list = sectionTitle(root, "DUTs");
-            project.duts.forEach((dut) => {
-                list.appendChild(infoRow(dut.name, dut.declaration || "DUT"));
-            });
-        }
-
-        if (project.tasks && project.tasks.length) {
-            const list = sectionTitle(root, "Tasks");
-            project.tasks.forEach((task) => {
-                const meta = [task.kind, task.interval].filter(Boolean).join(" ");
-                list.appendChild(infoRow(task.name, meta || "task"));
-            });
-        }
-
         container.appendChild(root);
     });
-}
-
-function infoRow(label, meta) {
-    const row = document.createElement("div");
-    row.className = "tree-info";
-    row.dataset.filterText = `${label} ${meta}`.toLowerCase();
-    row.appendChild(el("span", "", label));
-    row.appendChild(el("span", "", meta));
-    return row;
 }
 
 export function markSelectedTreeItem(container, projectIndex, pouName) {

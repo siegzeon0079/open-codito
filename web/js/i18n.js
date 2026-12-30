@@ -16,10 +16,12 @@ export const I18N = {
         filterPlaceholder: "Filter POUs, variables, symbols...",
         blockExplorer: "BLOCK EXPLORER",
         zoomReset: "Reset",
-        tabDiagrams: "Diagrams",
-        tabSt: "ST Code",
-        tabDecl: "Declarations",
+        tabPous: "POUs",
+        tabGlobals: "Globals",
+        tabDut: "Data Types",
         tabXref: "Cross-Reference",
+        tabHardware: "Hardware",
+        tabTasks: "Tasks",
         tabWarnings: "Warnings",
         footer:
             "open-co3 is a clean-room, pure-stdlib, read-only inspector: " +
@@ -43,10 +45,12 @@ export const I18N = {
         filterPlaceholder: "Filtrar POUs, variables, símbolos...",
         blockExplorer: "EXPLORADOR DE BLOQUES",
         zoomReset: "Restablecer",
-        tabDiagrams: "Diagramas",
-        tabSt: "Código ST",
-        tabDecl: "Declaraciones",
+        tabPous: "POUs",
+        tabGlobals: "Globales",
+        tabDut: "Tipos de Datos",
         tabXref: "Referencias",
+        tabHardware: "Hardware",
+        tabTasks: "Tareas",
         tabWarnings: "Avisos",
         footer:
             "open-co3 es un inspector clean-room de solo lectura, pura stdlib: " +

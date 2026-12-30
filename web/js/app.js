@@ -2,18 +2,15 @@
  *
  * Zero-bundler ES module: glues the Pyodide bridge, Block Explorer tree,
  * zoom/pan canvas (preserving the invisible Day-1 simulator seam in
- * ui_canvas.js for CD4) and inspector panels to the elder-sibling
- * ISA-101 4-bar shell.
+ * ui_canvas.js for CD4) and project-level tabs to the ISA-101 4-bar shell.
  */
 
 import { createBridge } from "./pyodide_bridge.js";
 import { createCanvas } from "./ui_canvas.js";
 import { markSelectedTreeItem, renderTree } from "./ui_tree.js";
 import {
-    renderDeclPanel,
-    renderStPanel,
-    renderWarningsPanel,
-    renderXrefPanel,
+    renderDutPanel, renderGlobalsPanel, renderStPanel,
+    renderTasksPanel, renderWarningsPanel, renderXrefPanel,
 } from "./ui_panels.js";
 import { renderRungCards, renderSfcCard } from "./ui_rungs.js";
 import { applyI18n } from "./i18n.js";
@@ -21,45 +18,32 @@ import { applyI18n } from "./i18n.js";
 const PREFS = "open-codito-";
 const DEMOS = { conveyor: "conveyor_demo.xml", pump: "pump_station.exp" };
 const DEFAULT_DEMO = "conveyor";
+const byId = (id) => document.getElementById(id);
 
-const state = { payload: null, errors: [], counts: null, activeTab: "svg", rungsMode: false, userPicked: false };
+const state = { payload: null, errors: [], counts: null, activeTab: "pous", pouMode: "canvas", activePou: null, hwLoaded: false, userPicked: false };
 
 const els = {
-    statusBanner: document.getElementById("status-banner"),
-    dossierHeader: document.getElementById("dossier-header"),
-    dossierTitle: document.getElementById("dossier-title"),
-    dossierSub: document.getElementById("dossier-sub"),
-    dossierFilter: document.getElementById("dossier-filter"),
-    paneHeader: document.getElementById("pane-header"),
-    paneTitle: document.getElementById("pane-title"),
-    paneType: document.getElementById("pane-type"),
-    paneLang: document.getElementById("pane-lang"),
-    canvasTools: document.getElementById("canvas-tools"),
-    dropzone: document.getElementById("dropzone"),
-    fileInput: document.getElementById("file-input"),
-    demoSelect: document.getElementById("demo-select"),
-    exportSelect: document.getElementById("export-select"),
-    tree: document.getElementById("tree"),
-    stView: document.getElementById("st-view"),
-    declView: document.getElementById("decl-view"),
-    xrefView: document.getElementById("xref-view"),
-    warningsView: document.getElementById("warnings-view"),
-    canvasHost: document.getElementById("canvas-host"),
-    rungsView: document.getElementById("rungs-view"),
+    workspace: byId("workspace"), statusBanner: byId("status-banner"),
+    dossierHeader: byId("dossier-header"), dossierTitle: byId("dossier-title"),
+    dossierSub: byId("dossier-sub"), dossierFilter: byId("dossier-filter"),
+    paneHeader: byId("pane-header"), paneTitle: byId("pane-title"),
+    paneType: byId("pane-type"), paneLang: byId("pane-lang"), canvasTools: byId("canvas-tools"),
+    dropzone: byId("dropzone"), fileInput: byId("file-input"),
+    demoSelect: byId("demo-select"), exportSelect: byId("export-select"),
+    tree: byId("tree"), rungsView: byId("rungs-view"), canvasHost: byId("canvas-host"),
+    stView: byId("st-view"), globalsView: byId("globals-view"), dutView: byId("dut-view"),
+    xrefView: byId("xref-view"), hwCanvas: byId("hardware-canvas"),
+    tasksView: byId("tasks-view"), warningsView: byId("warnings-view"),
 };
 
 const canvas = createCanvas(els.canvasHost);
+const hwCanvas = createCanvas(els.hwCanvas);
 const bridge = createBridge(setStatus);
 
 /* ---------- Preferences (localStorage, private-mode safe) ---------- */
 
-function loadPref(key, fallback) {
-    try { return localStorage.getItem(PREFS + key) || fallback; } catch (_) { return fallback; }
-}
-
-function savePref(key, value) {
-    try { localStorage.setItem(PREFS + key, value); } catch (_) { /* storage unavailable */ }
-}
+const loadPref = (k, fb) => { try { return localStorage.getItem(PREFS + k) || fb; } catch (_) { return fb; } };
+const savePref = (k, v) => { try { localStorage.setItem(PREFS + k, v); } catch (_) { /* ignore */ } };
 
 /* ---------- Transient status banner (busy / error only) ---------- */
 
@@ -71,7 +55,7 @@ function setStatus(message, kind) {
 }
 
 function setPill(id, text, count) {
-    const node = document.getElementById(id);
+    const node = byId(id);
     if (!node) return;
     node.textContent = text;
     if (count !== undefined) node.classList.toggle("is-zero", count === 0);
@@ -80,50 +64,56 @@ function setPill(id, text, count) {
 function computeCounts(payload, errors) {
     const projects = (payload && payload.projects) || [];
     const xref = payload && payload.xref;
-    let pous = 0, gvls = 0, tasks = 0, diagrams = 0, decls = 0, warnings = 0;
+    let pous = 0, gvls = 0, gvlVars = 0, duts = 0, tasks = 0, warnings = 0;
     projects.forEach((p) => {
-        const list = p.pous || [];
-        pous += list.length;
-        diagrams += list.filter((u) => u.nwl || u.cfc || u.sfc).length;
-        decls += list.reduce((n, u) => n + (u.variables || []).length, 0);
-        gvls += Object.keys(p.gvls || {}).length;
+        pous += (p.pous || []).length;
+        const g = Object.values(p.gvls || {});
+        gvls += g.length;
+        gvlVars += g.reduce((n, list) => n + (list || []).length, 0);
+        duts += (p.duts || []).length;
         tasks += (p.tasks || []).length;
         warnings += (p.warnings || []).length;
     });
     const xrefCount = xref ? ((xref.stats && xref.stats.symbols) || Object.keys(xref.symbols || {}).length) : 0;
     const unused = (xref && xref.stats && xref.stats.unused) || 0;
-    return { pous, gvls, tasks, diagrams, decls, xref: xrefCount, warnings, unused, errors: (errors || []).length };
+    return { pous, gvls, gvlVars, duts, tasks, xref: xrefCount, warnings, unused, errors: (errors || []).length };
 }
 
-function updateTabCounts(counts, activePou) {
-    if (!counts) {
-        ["svg", "decl", "xref", "warnings"].forEach((k) => setPill(`tab-count-${k}`, ""));
+function updateTabCounts(c) {
+    if (!c) return ["pous", "globals", "dut", "xref", "tasks", "warnings"].forEach((k) => setPill(`tab-count-${k}`, ""));
+    setPill("tab-count-pous", `(${c.pous})`);
+    setPill("tab-count-globals", `(${c.gvlVars})`);
+    setPill("tab-count-dut", `(${c.duts})`);
+    setPill("tab-count-xref", `(${c.xref})`);
+    setPill("tab-count-tasks", `(${c.tasks})`);
+    setPill("tab-count-warnings", `(${c.warnings + c.errors})`);
+}
+
+function syncPaneHeader() {
+    if (state.activeTab === "hardware") {
+        els.paneTitle.textContent = "Device Tree";
+        els.paneType.textContent = "Project";
+        els.paneType.hidden = false;
+        els.paneLang.textContent = "TREE";
+        els.paneLang.hidden = false;
+        els.canvasTools.hidden = false;
+        els.paneHeader.hidden = false;
         return;
     }
-    setPill("tab-count-svg", `(${counts.diagrams})`);
-    setPill("tab-count-decl", `(${activePou ? (activePou.variables || []).length : counts.decls})`);
-    setPill("tab-count-xref", `(${counts.xref})`);
-    setPill("tab-count-warnings", `(${counts.warnings + counts.errors})`);
-}
-
-function updatePaneHeader(title, typeLabel, langLabel) {
-    if (!title) { els.paneHeader.hidden = true; return; }
-    els.paneTitle.textContent = title;
-    els.paneType.textContent = typeLabel || "";
-    els.paneType.hidden = !typeLabel;
-    els.paneLang.textContent = langLabel || "";
-    els.paneLang.hidden = !langLabel;
-    els.canvasTools.hidden = state.activeTab !== "svg" || state.rungsMode;
+    if (state.activeTab !== "pous" || !state.activePou) { els.paneHeader.hidden = true; return; }
+    const p = state.activePou;
+    els.paneTitle.textContent = p.name;
+    els.paneType.textContent = p.pou_type || "POU";
+    els.paneType.hidden = false;
+    els.paneLang.textContent = p.language || "";
+    els.paneLang.hidden = !p.language;
+    els.canvasTools.hidden = state.pouMode !== "canvas";
     els.paneHeader.hidden = false;
 }
 
 function renderDossierHeader(payload, errors) {
     const project = payload && payload.projects && payload.projects[0];
-    if (!project) {
-        els.dossierHeader.hidden = true;
-        state.counts = null;
-        return updateTabCounts(null, null);
-    }
+    if (!project) { els.dossierHeader.hidden = true; state.counts = null; return updateTabCounts(null); }
     const c = (state.counts = computeCounts(payload, errors));
     els.dossierTitle.textContent = project.source || "Project";
     els.dossierSub.textContent = ["open-co3 ISA-101 Dossier", project.format_kind, project.ide_version].filter(Boolean).join(" · ");
@@ -134,123 +124,89 @@ function renderDossierHeader(payload, errors) {
     setPill("sev-warnings", `▲ ${c.warnings} Warnings`, c.warnings);
     setPill("sev-unused", `◆ ${c.unused} Unused`, c.unused);
     els.dossierHeader.hidden = false;
-    updateTabCounts(c, null);
+    updateTabCounts(c);
 }
 
 /* ---------- Live search filter (Bar 3 right) ---------- */
 
 function applyFilter() {
     const q = (els.dossierFilter.value || "").trim().toLowerCase();
-    els.tree.querySelectorAll("[data-filter-text]").forEach((n) => { n.hidden = Boolean(q) && !n.dataset.filterText.includes(q); });
+    els.tree.querySelectorAll(".tree-item").forEach((n) => {
+        n.hidden = Boolean(q) && !(n.dataset.filterText || n.textContent.toLowerCase()).includes(q);
+    });
     els.tree.querySelectorAll(".tree-section").forEach((h) => {
         const list = h.nextElementSibling;
         h.hidden = Boolean(q) && !(list && Array.from(list.children).some((c) => !c.hidden));
     });
-    [els.declView, els.xrefView].forEach((v) => v.querySelectorAll("tbody tr").forEach((tr) => {
-        tr.hidden = Boolean(q) && !tr.textContent.toLowerCase().includes(q);
-    }));
+    [els.globalsView, els.dutView, els.xrefView, els.tasksView].forEach((v) => {
+        v.querySelectorAll("tbody tr").forEach((tr) => {
+            tr.hidden = Boolean(q) && !(tr.dataset.filterText || tr.textContent.toLowerCase()).includes(q);
+        });
+    });
 }
 
 /* ---------- Shell controls: theme / layout / language ---------- */
 
-function setTheme(theme) {
-    document.documentElement.setAttribute("data-theme", theme);
-    savePref("theme", theme);
-}
-
+function setTheme(theme) { document.documentElement.setAttribute("data-theme", theme); savePref("theme", theme); }
 function setLayout(layout) {
     document.documentElement.setAttribute("data-layout", layout);
-    document.querySelectorAll("[data-layout-btn]").forEach((btn) => {
-        btn.classList.toggle("active", btn.getAttribute("data-layout-btn") === layout);
-    });
+    document.querySelectorAll("[data-layout-btn]").forEach((b) => b.classList.toggle("active", b.getAttribute("data-layout-btn") === layout));
     savePref("layout", layout);
 }
-
 function setLang(lang) {
     applyI18n(lang);
-    document.querySelectorAll("[data-lang-btn]").forEach((btn) => {
-        btn.classList.toggle("active", btn.getAttribute("data-lang-btn") === lang);
-    });
+    document.querySelectorAll("[data-lang-btn]").forEach((b) => b.classList.toggle("active", b.getAttribute("data-lang-btn") === lang));
     savePref("lang", lang);
 }
 
 function wireShell() {
-    document.getElementById("btn-theme").addEventListener("click", () => setTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark"));
-    document.getElementById("btn-layout-classic").addEventListener("click", () => setLayout("classic"));
-    document.getElementById("btn-layout-compact").addEventListener("click", () => setLayout("compact"));
-    document.getElementById("btn-lang-en").addEventListener("click", () => setLang("en"));
-    document.getElementById("btn-lang-es").addEventListener("click", () => setLang("es"));
+    byId("btn-theme").addEventListener("click", () => setTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark"));
+    byId("btn-layout-classic").addEventListener("click", () => setLayout("classic"));
+    byId("btn-layout-compact").addEventListener("click", () => setLayout("compact"));
+    byId("btn-lang-en").addEventListener("click", () => setLang("en"));
+    byId("btn-lang-es").addEventListener("click", () => setLang("es"));
     els.dossierFilter.addEventListener("input", applyFilter);
 }
 
 /* ---------- Tabs ---------- */
 
-function wireTabs() {
-    const tabs = Array.from(document.querySelectorAll(".tab"));
-    tabs.forEach((tab) => {
-        tab.addEventListener("click", () => {
-            state.activeTab = tab.dataset.tab;
-            tabs.forEach((other) => other.classList.toggle("active", other === tab));
-            document.querySelectorAll(".panel").forEach((panel) => {
-                panel.classList.toggle("active", panel.id === `panel-${state.activeTab}`);
-            });
-            els.canvasTools.hidden = state.activeTab !== "svg" || state.rungsMode;
-        });
-    });
+function activateTab(tabName) {
+    state.activeTab = tabName;
+    document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === tabName));
+    document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("active", p.id === `panel-${tabName}`));
+    els.workspace.classList.toggle("full-width", tabName !== "pous");
+    syncPaneHeader();
+    if (tabName === "hardware" && !state.hwLoaded && state.payload) loadHardware(0);
 }
+
+const wireTabs = () => document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => activateTab(t.dataset.tab)));
 
 /* ---------- Dropzone ---------- */
 
 function wireDropzone() {
     const zone = els.dropzone;
     zone.addEventListener("click", () => els.fileInput.click());
-    zone.addEventListener("keydown", (ev) => {
-        if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); els.fileInput.click(); }
-    });
+    zone.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); els.fileInput.click(); } });
     ["dragenter", "dragover"].forEach((n) => zone.addEventListener(n, (ev) => { ev.preventDefault(); zone.classList.add("drag-over"); }));
     ["dragleave", "drop"].forEach((n) => zone.addEventListener(n, (ev) => { ev.preventDefault(); zone.classList.remove("drag-over"); }));
-    zone.addEventListener("drop", (ev) => {
-        state.userPicked = true;
-        els.demoSelect.value = "";
-        inspectFiles(Array.from(ev.dataTransfer.files || []));
-    });
-    els.fileInput.addEventListener("change", () => {
-        state.userPicked = true;
-        els.demoSelect.value = "";
-        inspectFiles(Array.from(els.fileInput.files || []));
-        els.fileInput.value = "";
-    });
+    zone.addEventListener("drop", (ev) => { state.userPicked = true; els.demoSelect.value = ""; inspectFiles(Array.from(ev.dataTransfer.files || [])); });
+    els.fileInput.addEventListener("change", () => { state.userPicked = true; els.demoSelect.value = ""; inspectFiles(Array.from(els.fileInput.files || [])); els.fileInput.value = ""; });
     ["dragover", "drop"].forEach((n) => document.addEventListener(n, (ev) => ev.preventDefault()));
 }
 
 /* ---------- Demo & Export selects ---------- */
 
-function wireDemoSelect() {
-    els.demoSelect.addEventListener("change", () => {
-        const file = DEMOS[els.demoSelect.value];
-        if (file) {
-            state.userPicked = true;
-            loadDemo(file);
-        }
-    });
-}
-
-function wireExportSelect() {
-    els.exportSelect.addEventListener("change", () => {
-        const name = els.exportSelect.value;
-        els.exportSelect.value = "";
-        if (name) exportCurrent(name);
-    });
-}
+const wireDemoSelect = () => els.demoSelect.addEventListener("change", () => { const f = DEMOS[els.demoSelect.value]; if (f) { state.userPicked = true; loadDemo(f); } });
+const wireExportSelect = () => els.exportSelect.addEventListener("change", () => { const n = els.exportSelect.value; els.exportSelect.value = ""; if (n) exportCurrent(n); });
 
 function downloadBlob(blob, filename) {
     const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = filename;
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
@@ -263,21 +219,20 @@ function exportCurrent(name) {
             if (!state.payload || !state.payload.xref) throw new Error("no cross-reference in the current load");
             downloadBlob(new Blob([JSON.stringify(state.payload.xref, null, 2)], { type: "application/json" }), name);
         } else if (name === "current.svg") {
-            const svg = canvas.svgEl();
+            const svg = activeCanvas().svgEl();
             if (!svg) throw new Error("no SVG currently displayed");
             downloadBlob(new Blob([new XMLSerializer().serializeToString(svg)], { type: "image/svg+xml" }), name);
         }
-    } catch (err) {
-        setStatus(`Export failed: ${err.message || err}`, "fail");
-    }
+    } catch (err) { setStatus(`Export failed: ${err.message || err}`, "fail"); }
 }
 
 /* ---------- Canvas zoom/reset ---------- */
 
+const activeCanvas = () => (state.activeTab === "hardware" ? hwCanvas : canvas);
 function wireCanvasTools() {
-    document.getElementById("btn-zoom-in").addEventListener("click", () => canvas.zoomIn());
-    document.getElementById("btn-zoom-out").addEventListener("click", () => canvas.zoomOut());
-    document.getElementById("btn-zoom-reset").addEventListener("click", () => canvas.reset());
+    byId("btn-zoom-in").addEventListener("click", () => activeCanvas().zoomIn());
+    byId("btn-zoom-out").addEventListener("click", () => activeCanvas().zoomOut());
+    byId("btn-zoom-reset").addEventListener("click", () => activeCanvas().reset());
 }
 
 /* ---------- Inspection flow ---------- */
@@ -285,16 +240,19 @@ function wireCanvasTools() {
 async function applyResult(result) {
     state.payload = result.payload;
     state.errors = result.errors || [];
+    state.hwLoaded = false;
     renderTree(els.tree, state.payload, { onProject: selectProject, onPou: selectPou });
-    renderWarningsPanel(els.warningsView, state.payload, state.errors);
+    renderGlobalsPanel(els.globalsView, state.payload);
+    renderDutPanel(els.dutView, state.payload);
     renderXrefPanel(els.xrefView, state.payload && state.payload.xref);
-    renderStPanel(els.stView, null);
-    renderDeclPanel(els.declView, null);
+    renderTasksPanel(els.tasksView, state.payload);
+    renderWarningsPanel(els.warningsView, state.payload, state.errors);
     renderDossierHeader(state.payload, state.errors);
     const project = state.payload.projects[0];
     const target = project && (project.pous.find((p) => p.nwl || p.cfc || p.sfc) || project.pous[0]);
     if (target) await selectPou(0, target);
-    else { canvas.clear(); updatePaneHeader(null, "", ""); }
+    else { state.activePou = null; canvas.clear(); syncPaneHeader(); }
+    if (state.activeTab === "hardware") await loadHardware(0);
     applyFilter();
     els.exportSelect.disabled = false;
     const bad = state.errors.length;
@@ -309,34 +267,32 @@ async function loadDemo(name) {
         const res = await fetch(`demos/${name}`);
         if (!res.ok) throw new Error(`demo file not found (${res.status})`);
         await inspectFiles([new File([await res.blob()], name)]);
-    } catch (err) {
-        setStatus(`Demo failed: ${err.message || err}`, "fail");
-    }
+    } catch (err) { setStatus(`Demo failed: ${err.message || err}`, "fail"); }
 }
 
 async function inspectFiles(files) {
     if (!files || !files.length) return setStatus("No files received.", "fail");
     setStatus(`Inspecting ${files.length} file(s) in the browser sandbox...`, "busy");
-    try {
-        await applyResult(await bridge.inspect(files, true));
-    } catch (err) {
-        setStatus(`Inspection failed: ${err.message || err}`, "fail");
-    }
+    try { await applyResult(await bridge.inspect(files, true)); }
+    catch (err) { setStatus(`Inspection failed: ${err.message || err}`, "fail"); }
+}
+
+function setPouView(mode) {
+    state.pouMode = mode;
+    els.rungsView.hidden = mode !== "rungs";
+    els.canvasHost.hidden = mode !== "canvas";
+    els.stView.hidden = mode !== "st";
+    syncPaneHeader();
 }
 
 async function selectPou(projectIndex, pou) {
-    renderStPanel(els.stView, pou);
-    renderDeclPanel(els.declView, pou);
-    updateTabCounts(state.counts, pou);
+    state.activePou = pou;
     markSelectedTreeItem(els.tree, projectIndex, pou.name);
     const isNwl = Boolean(pou.nwl && pou.nwl.network_details && pou.nwl.network_details.length);
     const isSfc = !isNwl && Boolean(pou.sfc);
-    state.rungsMode = isNwl || isSfc;
-    updatePaneHeader(pou.name, pou.pou_type || "POU", pou.language || "");
-    applyFilter();
-    if (state.rungsMode) {
-        els.canvasHost.hidden = true;
-        els.rungsView.hidden = false;
+    const isSt = !isNwl && !isSfc && !pou.cfc && Boolean(pou.st_code && pou.st_code.trim());
+    if (isNwl || isSfc) {
+        setPouView("rungs");
         try {
             if (isNwl) renderRungCards(els.rungsView, await bridge.pouRungs(projectIndex, pou.name), pou);
             else renderSfcCard(els.rungsView, await bridge.pouSvg(projectIndex, pou.name), pou);
@@ -346,54 +302,34 @@ async function selectPou(projectIndex, pou) {
         }
         return;
     }
-    els.rungsView.hidden = true;
-    els.canvasHost.hidden = false;
+    if (isSt) { setPouView("st"); renderStPanel(els.stView, pou); return; }
+    setPouView("canvas");
     try {
         const svg = await bridge.pouSvg(projectIndex, pou.name);
         if (svg) canvas.setSvg(svg);
-        else { canvas.clear(); canvas.message(`${pou.name} has no graphical body (language: ${pou.language || "unknown"}).`); }
-    } catch (err) {
-        canvas.clear();
-        canvas.message(`Rendering failed: ${err.message || err}`);
-    }
+        else { setPouView("st"); renderStPanel(els.stView, pou); }
+    } catch (err) { canvas.clear(); canvas.message(`Rendering failed: ${err.message || err}`); }
 }
 
-async function selectProject(projectIndex) {
-    renderStPanel(els.stView, null);
-    renderDeclPanel(els.declView, null);
-    updateTabCounts(state.counts, null);
-    markSelectedTreeItem(els.tree, projectIndex, null);
-    state.rungsMode = false;
-    els.rungsView.hidden = true;
-    els.canvasHost.hidden = false;
-    const proj = state.payload && state.payload.projects && state.payload.projects[projectIndex];
-    updatePaneHeader((proj && proj.source) || "Device Tree", "Project", "TREE");
+async function loadHardware(projectIndex) {
+    state.hwLoaded = true;
     try {
         const svg = await bridge.deviceSvg(projectIndex);
-        if (svg) canvas.setSvg(svg);
-        else { canvas.clear(); canvas.message("No device tree information in this project."); }
-    } catch (err) {
-        canvas.clear();
-        canvas.message(`Rendering failed: ${err.message || err}`);
-    }
+        if (svg) hwCanvas.setSvg(svg);
+        else { hwCanvas.clear(); hwCanvas.message("No device tree information in this project."); }
+    } catch (err) { hwCanvas.clear(); hwCanvas.message(`Rendering failed: ${err.message || err}`); }
 }
+
+async function selectProject(projectIndex) { activateTab("hardware"); await loadHardware(projectIndex); }
 
 /* ---------- Boot ---------- */
 
 async function boot() {
-    if (!state.userPicked) {
-        els.demoSelect.value = DEFAULT_DEMO;
-        await loadDemo(DEMOS[DEFAULT_DEMO]);
-    }
+    if (!state.userPicked) { els.demoSelect.value = DEFAULT_DEMO; await loadDemo(DEMOS[DEFAULT_DEMO]); }
 }
 
 setTheme(loadPref("theme", "light"));
 setLayout(loadPref("layout", "classic"));
 setLang(loadPref("lang", "en"));
-wireShell();
-wireDropzone();
-wireDemoSelect();
-wireExportSelect();
-wireTabs();
-wireCanvasTools();
+wireShell(); wireDropzone(); wireDemoSelect(); wireExportSelect(); wireTabs(); wireCanvasTools();
 boot();
