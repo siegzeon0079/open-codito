@@ -19,15 +19,32 @@ Status legend: [x] done · [~] in progress · [ ] not started
 - [x] CI (ruff + pytest + wheel), architecture tests (<= 400 LOC, one-way
       import DAG), parallel sample runner, docs.
 
-## CD2 — Robustness & coverage
+## CD2 — Deep parsers & cross-referencing (this milestone)
 
-- [ ] CD2.1 Property-based round-trip tests for `ir.serialize` (JSON v0.1).
-- [ ] CD2.2 Fuzz corpus for `v3.wire` and `v23.pro_header` (truncated,
-      malformed, adversarial inputs).
-- [ ] CD2.3 Cross-format golden snapshots for every `Samples/` file
-      (hash-stable across runs).
-- [ ] CD2.4 CI matrix on Windows (path & encoding edge cases).
-- [ ] CD2.5 `--nwl` deep-dive output for CFC/SFC networks.
+- [x] CD2.0 Recursive sample runner: `scripts/test_samples.py` discovers
+      all 133 files across the sorted `Samples/` subfolders via `rglob`,
+      printing root-relative paths, still with `ProcessPoolExecutor`.
+- [x] CD2.1 `open_co3.fbs`: CODESYS File-Based Storage projects
+      (`.fbsproj` / `.fbslib` folder trees, zipped trees and `.fbslibpack`)
+      — ST object files, GVL/DUT files, OOP members, devices, task
+      config, `ProjectInfo.json`; wired through `detect` and `inspect`
+      (`.fbsws` workspaces classified with warnings).
+- [x] CD2.2 `open_co3.v3.recover` + `--recover-strings`: SP13-downgrade
+      string-table fragment recovery as clearly labelled advisory notes
+      (never fabricates or overwrites parsed code).
+- [x] CD2.3 `open_co3.xml.export_bodies`: native `.export` NWL (LD/FBD),
+      CFC and SFC implementations decode into the same deterministic
+      graph dicts as `.project` parsing; 3-way parity verified by
+      `scripts/verify_graph_parity.py` (also fixed SP13 binary operands
+      carrying no `Boolean` marker, restoring LD contact parity).
+- [x] CD2.4 `open_co3.xref` + `--xref`: cross-reference engine indexing
+      GVLs, POU declarations, ST bodies, NWL/CFC/SFC operands and task
+      calls; read/write/call classification, unused-declaration flags,
+      human and `--json` output.
+- [x] CD2.5 `open_co3.v23.pro_fbd`: multi-network V2.3 `0x11` FBD body
+      decoding (bounded signature scan, deterministic `wire_id` seams),
+      verified against the real Wago `DMX` bodies; targeted unit tests
+      for CD2.1–CD2.5 on synthetic English-only fixtures.
 
 ## CD3 — Deeper language support
 
@@ -45,3 +62,13 @@ Status legend: [x] done · [~] in progress · [ ] not started
       draft-07 document.
 - [ ] CD4.4 Optional rich console output plugin (still zero required deps).
 - [ ] CD4.5 Packaging: signed wheels, release automation on tags.
+
+## Backlog — robustness ideas (from the original CD2 sketch)
+
+- [ ] Property-based round-trip tests for `ir.serialize` (JSON v0.1).
+- [ ] Fuzz corpus for `v3.wire` and `v23.pro_header` (truncated,
+      malformed, adversarial inputs).
+- [ ] Cross-format golden snapshots for every `Samples/` file
+      (hash-stable across runs).
+- [ ] CI matrix on Windows (path & encoding edge cases).
+- [ ] `--nwl` deep-dive output for CFC/SFC networks.
