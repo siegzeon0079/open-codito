@@ -169,8 +169,9 @@ body {
   background: var(--bg-surface); border-bottom: 1px solid var(--border);
 }
 
-.tree { flex: 1; overflow-y: auto; min-width: 0; padding: var(--space-2); font-size: 13px; }
-.tree-project { margin-bottom: var(--space-3); }
+.tree { flex: 1; overflow-y: auto; min-width: 0; padding: 0; font-size: 13px; }
+.tree-project { margin-bottom: 0; }
+.tree-project + .tree-project { border-top: 1px solid var(--border); }
 .tree-head {
   display: flex; align-items: center; gap: var(--space-2); width: 100%; text-align: left;
   font: inherit; font-weight: 600; padding: 6px 8px; border-radius: var(--radius);
@@ -188,20 +189,32 @@ body {
 .badge-fault { border-color: var(--accent-error); color: var(--accent-error); }
 
 .tree-section {
-  margin: var(--space-2) 0 4px; padding: 0 8px; list-style: none;
-  color: var(--ink-secondary); font-weight: 600; font-size: var(--text-tiny);
-  text-transform: uppercase; letter-spacing: 0.06em;
+  margin: 0; padding: 8px 10px 4px 13px; list-style: none;
+  color: var(--ink-secondary); font-weight: 700; font-size: var(--text-tiny);
+  text-transform: uppercase; letter-spacing: 0.05em;
 }
 .tree-list { margin: 0; padding: 0; list-style: none; }
 .tree-item {
-  width: 100%; text-align: left; font: inherit; padding: 6px 8px; border: none;
-  border-radius: var(--radius); background: transparent; cursor: pointer;
-  color: var(--ink-primary); display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);
+  width: 100%; text-align: left; font-family: inherit; font-size: 13px; font-weight: 400;
+  padding: 7px 10px; border: 0; border-left: 3px solid transparent; border-radius: 0;
+  background: transparent; cursor: pointer; color: var(--ink-primary);
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
 }
 .tree-item > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.tree-item:hover { background: var(--bg-elevated); }
-.tree-item.selected { background: var(--accent-info-bg); color: var(--ink-primary); font-weight: 600; border-left: 2px solid var(--accent-active); }
-.tree-info { padding: 4px 8px; color: var(--ink-secondary); font-size: 12px; display: flex; justify-content: space-between; gap: var(--space-2); }
+.tree-item:hover { background: var(--row-hover); }
+.tree-item.selected, .tree-item.selected:hover {
+  border-left: 3px solid #2563EB; font-weight: 600; background: var(--accent-active-bg); color: #1D4ED8;
+}
+[data-theme="dark"] .tree-item.selected, [data-theme="dark"] .tree-item.selected:hover { color: #E2E6EC; }
+.tree-item .badge {
+  font-family: inherit; font-size: 11px; font-weight: 600; letter-spacing: 0.03em;
+  text-transform: uppercase; padding: 2px 6px; border-radius: 4px;
+  border: 1px solid #CFD5DE; background: #F7F8FA; color: #525D6B; white-space: nowrap; flex-shrink: 0;
+}
+.tree-item.selected .badge { color: #1D4ED8; background: #FFFFFF; border-color: #93C5FD; }
+[data-theme="dark"] .tree-item .badge { color: #CBD5E1; background: #252B33; border-color: #38414D; }
+[data-theme="dark"] .tree-item.selected .badge { color: #E2E6EC; background: rgba(37, 99, 235, 0.18); border-color: #3B82F6; }
+.tree-info { padding: 5px 10px 5px 13px; color: var(--ink-secondary); font-size: 12px; display: flex; justify-content: space-between; gap: 8px; }
 .empty-state { padding: var(--space-4); color: var(--ink-secondary); font-size: 13px; }
 
 /* ---------- Viewer Pane Header Bar & Panels ---------- */
@@ -260,6 +273,7 @@ html[data-layout="compact"] .dossier-filter { height: 24px; width: 190px; font-s
 html[data-layout="compact"] .tabs { padding: 0 10px; }
 html[data-layout="compact"] .tab { padding: 6px 10px; font-size: 12px; }
 html[data-layout="compact"] .workspace { grid-template-columns: 225px 1fr; padding: 8px 10px; gap: 8px; }
+html[data-layout="compact"] .tree-item { padding: 5px 8px; font-size: 12px; }
 
 /* ---------- Footer & Responsive ---------- */
 

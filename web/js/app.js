@@ -8,7 +8,7 @@
 
 import { createBridge } from "./pyodide_bridge.js";
 import { createCanvas } from "./ui_canvas.js";
-import { renderTree } from "./ui_tree.js";
+import { markSelectedTreeItem, renderTree } from "./ui_tree.js";
 import {
     renderDeclPanel,
     renderStPanel,
@@ -331,6 +331,7 @@ async function selectPou(projectIndex, pou) {
     renderStPanel(els.stView, pou);
     renderDeclPanel(els.declView, pou);
     updateTabCounts(state.counts, pou);
+    markSelectedTreeItem(els.tree, projectIndex, pou.name);
     updatePaneHeader(pou.name, pou.pou_type || "POU", pou.language || "");
     applyFilter();
     try {
@@ -351,6 +352,7 @@ async function selectProject(projectIndex) {
     renderStPanel(els.stView, null);
     renderDeclPanel(els.declView, null);
     updateTabCounts(state.counts, null);
+    markSelectedTreeItem(els.tree, projectIndex, null);
     const proj = state.payload && state.payload.projects && state.payload.projects[projectIndex];
     updatePaneHeader((proj && proj.source) || "Device Tree", "Project", "TREE");
     try {
