@@ -6,7 +6,7 @@
  */
 
 import { createBridge } from "./pyodide_bridge.js";
-import { createCanvas } from "./ui_canvas.js";
+import { createCanvas, wireCanvasToolbar } from "./ui_canvas.js";
 import { markSelectedTreeItem, renderTree } from "./ui_tree.js";
 import {
     renderDutPanel, renderGlobalsPanel, renderStPanel,
@@ -91,10 +91,12 @@ function updateTabCounts(c) {
 }
 
 const isNwlPou = (pou) => Boolean(pou && pou.nwl && pou.nwl.network_details && pou.nwl.network_details.length);
+const isCfcPou = (pou) => Boolean(pou && !isNwlPou(pou) && pou.cfc && ((pou.cfc.blocks || []).length || (pou.cfc.wires || []).length));
 
 function effectiveView(projectIndex, pou) {
     const ov = state.pouOverrides[`${projectIndex}:${pou.name}`];
     if (ov) return ov;
+    if (isCfcPou(pou)) return state.bulkView === "st" ? "st" : "cfc";
     if (state.bulkView !== "auto") return state.bulkView;
     return (pou.language || "").toUpperCase() === "FBD" ? "fbd" : "lad";
 }
@@ -119,15 +121,20 @@ function syncPaneHeader() {
     }
     const p = state.activePou;
     const nwl = isNwlPou(p);
+    const cfc = isCfcPou(p);
     els.paneTitle.textContent = p.name;
     els.paneType.textContent = p.pou_type || "POU";
     els.paneType.hidden = false;
     els.paneLang.textContent = p.language || "";
     els.paneLang.hidden = !p.language;
-    els.pouViewSeg.hidden = !nwl;
-    if (nwl) {
+    els.pouViewSeg.hidden = !(nwl || cfc);
+    if (nwl || cfc) {
         const mode = effectiveView(state.activeProjectIndex, p);
-        els.pouViewSeg.querySelectorAll("[data-pou-view]").forEach((b) => b.classList.toggle("active", b.dataset.pouView === mode));
+        els.pouViewSeg.querySelectorAll("[data-pou-view]").forEach((b) => {
+            const v = b.dataset.pouView;
+            b.hidden = cfc ? (v === "lad" || v === "fbd") : v === "cfc";
+            b.classList.toggle("active", v === mode);
+        });
     }
     els.canvasTools.hidden = state.pouMode !== "canvas";
     els.paneHeader.hidden = false;
@@ -192,7 +199,7 @@ function wireShell() {
         state.bulkView = b.dataset.bulkView;
         state.pouOverrides = {};
         els.bulkViewSeg.querySelectorAll("[data-bulk-view]").forEach((x) => x.classList.toggle("active", x === b));
-        if (isNwlPou(state.activePou)) selectPou(state.activeProjectIndex, state.activePou);
+        if (isNwlPou(state.activePou) || isCfcPou(state.activePou)) selectPou(state.activeProjectIndex, state.activePou);
     }));
     els.pouViewSeg.querySelectorAll("[data-pou-view]").forEach((b) => b.addEventListener("click", () => {
         if (!state.activePou) return;
@@ -262,11 +269,6 @@ function exportCurrent(name) {
 /* ---------- Canvas zoom/reset ---------- */
 
 const activeCanvas = () => (state.activeTab === "hardware" ? hwCanvas : canvas);
-function wireCanvasTools() {
-    byId("btn-zoom-in").addEventListener("click", () => activeCanvas().zoomIn());
-    byId("btn-zoom-out").addEventListener("click", () => activeCanvas().zoomOut());
-    byId("btn-zoom-reset").addEventListener("click", () => activeCanvas().reset());
-}
 
 /* ---------- Inspection flow ---------- */
 
@@ -351,6 +353,11 @@ async function selectPou(projectIndex, pou) {
         catch (err) { setStatus(`Rendering failed: ${err.message || err}`, "fail"); }
         return;
     }
+    if (isCfcPou(pou) && effectiveView(projectIndex, pou) === "st") {
+        try { const stCode = await bridge.pouSt(projectIndex, pou.name); setPouView("st"); renderStPanel(els.stView, pou, stCode); }
+        catch (err) { setStatus(`Rendering failed: ${err.message || err}`, "fail"); }
+        return;
+    }
     if (isSt) { setPouView("st"); renderStPanel(els.stView, pou); return; }
     setPouView("canvas");
     try {
@@ -380,5 +387,6 @@ async function boot() {
 setTheme(loadPref("theme", "light"));
 setLayout(loadPref("layout", "classic"));
 setLang(loadPref("lang", "en"));
-wireShell(); wireDropzone(); wireDemoSelect(); wireExportSelect(); wireTabs(); wireCanvasTools();
+wireShell(); wireDropzone(); wireDemoSelect(); wireExportSelect(); wireTabs();
+wireCanvasToolbar(activeCanvas, () => (state.activeTab === "hardware" ? "device_tree" : (state.activePou && state.activePou.name) || "diagram"));
 boot();

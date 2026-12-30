@@ -8,6 +8,8 @@
  * open_co3.render, without ever re-rendering the SVG.
  */
 
+import { copySvgAsPng, downloadSvgFile, saveSvgAsPng } from "./ui_rungs.js";
+
 export function createCanvas(container) {
     const viewport = document.createElement("div");
     viewport.className = "svg-viewport";
@@ -89,6 +91,7 @@ export function createCanvas(container) {
         }
         view.svgEl = doc.documentElement;
         viewport.appendChild(view.svgEl);
+        fit();
         return view.svgEl;
     }
 
@@ -96,6 +99,35 @@ export function createCanvas(container) {
         viewport.textContent = "";
         view.svgEl = null;
         reset();
+    }
+
+    function fit() {
+        if (!view.svgEl) return reset();
+        const vb = view.svgEl.viewBox && view.svgEl.viewBox.baseVal;
+        const w = (vb && vb.width) || Number(view.svgEl.getAttribute("width")) || 0;
+        const h = (vb && vb.height) || Number(view.svgEl.getAttribute("height")) || 0;
+        const cw = container.clientWidth || 0;
+        const ch = container.clientHeight || 0;
+        if (!w || !h || !cw || !ch) {
+            view.scale = 1;
+            view.tx = 20;
+            view.ty = 20;
+            apply();
+            return;
+        }
+        const pad = 24;
+        const scale = Math.min(1, (cw - pad * 2) / w, (ch - pad * 2) / h);
+        view.scale = clampScale(scale);
+        view.tx = Math.max(0, (cw - w * view.scale) / 2);
+        view.ty = Math.max(0, (ch - h * view.scale) / 2);
+        apply();
+    }
+
+    function zoom100() {
+        view.scale = 1;
+        view.tx = 20;
+        view.ty = 20;
+        apply();
     }
 
     function reset() {
@@ -108,6 +140,8 @@ export function createCanvas(container) {
     return {
         setSvg,
         clear,
+        fit,
+        zoom100,
         reset,
         message,
         svgEl: () => view.svgEl,
@@ -120,6 +154,33 @@ export function createCanvas(container) {
             apply();
         },
     };
+}
+
+export function wireCanvasToolbar(getCanvas, getBaseName) {
+    const byId = (id) => document.getElementById(id);
+    const btnFit = byId("btn-zoom-fit");
+    const btn100 = byId("btn-zoom-100");
+    const btnCopy = byId("btn-canvas-copy-png");
+    const btnSave = byId("btn-canvas-save-png");
+    const btnSvg = byId("btn-canvas-dl-svg");
+    const setActive = (fitActive) => {
+        if (btnFit) btnFit.classList.toggle("active", fitActive);
+        if (btn100) btn100.classList.toggle("active", !fitActive);
+    };
+    if (btnFit) btnFit.addEventListener("click", () => { getCanvas().fit(); setActive(true); });
+    if (btn100) btn100.addEventListener("click", () => { getCanvas().zoom100(); setActive(false); });
+    if (btnCopy) btnCopy.addEventListener("click", () => {
+        const svg = getCanvas().svgEl();
+        if (svg) copySvgAsPng(btnCopy, svg, `${getBaseName()}.png`);
+    });
+    if (btnSave) btnSave.addEventListener("click", () => {
+        const svg = getCanvas().svgEl();
+        if (svg) saveSvgAsPng(svg, `${getBaseName()}.png`);
+    });
+    if (btnSvg) btnSvg.addEventListener("click", () => {
+        const svg = getCanvas().svgEl();
+        if (svg) downloadSvgFile(svg, `${getBaseName()}.svg`);
+    });
 }
 
 export function applySimOverlay(svgEl, stateMap) {

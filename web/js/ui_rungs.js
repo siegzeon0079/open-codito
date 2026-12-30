@@ -59,7 +59,7 @@ function svgToPngBlob(svgEl) {
     });
 }
 
-async function copySvgAsPng(btn, svgEl, filename) {
+export async function copySvgAsPng(btn, svgEl, filename) {
     const prev = btn.textContent;
     btn.disabled = true;
     try {
@@ -75,6 +75,18 @@ async function copySvgAsPng(btn, svgEl, filename) {
     } finally {
         setTimeout(() => { btn.textContent = prev; btn.disabled = false; }, 1500);
     }
+}
+
+export async function saveSvgAsPng(svgEl, filename) {
+    if (!svgEl) return;
+    const blob = await svgToPngBlob(svgEl);
+    downloadPng(blob, filename);
+}
+
+export function downloadSvgFile(svgEl, filename) {
+    if (!svgEl) return;
+    const resolved = resolveCssVars(new XMLSerializer().serializeToString(svgEl));
+    downloadPng(new Blob([resolved], { type: "image/svg+xml;charset=utf-8" }), filename);
 }
 
 function buildLocalVarsDisclosure(vars) {

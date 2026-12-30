@@ -149,6 +149,8 @@ def render_cfc_svg(pou: PouInfo) -> str:
     body = section_label(MARGIN, 22, f"{pou.name} ({pou.language})", "CFC sheet")
 
     # Render wires first so orthogonal routes stay cleanly behind opaque boxes.
+    fanout_counts: dict[tuple[float, float], int] = {}
+    wire_items: list[tuple[dict[str, Any], dict[str, Any], dict[str, Any], float, float, float, float]] = []
     for w in wires:
         src = els.get(str(w.get("from_id")))
         dst = els.get(str(w.get("to_id")))
@@ -156,9 +158,22 @@ def render_cfc_svg(pou: PouInfo) -> str:
             continue
         x1, y1 = _pin_point(src, w.get("from_pin"), out=True)
         x2, y2 = _pin_point(dst, w.get("to_pin"), out=False)
+        key = (round(x1, 1), round(y1, 1))
+        fanout_counts[key] = fanout_counts.get(key, 0) + 1
+        wire_items.append((w, src, dst, x1, y1, x2, y2))
+
+    for w, src, dst, x1, y1, x2, y2 in wire_items:
         pts = _wire_points(src, dst, x1, y1, x2, y2)
         wid = str(w.get("wire_id") or "")
         body.append(polyline(pts, stroke=STRUCTURE, sw=1.4, extra=sim_attrs(wire_id=wid)))
+
+    for (x1, y1), count in fanout_counts.items():
+        if count >= 2:
+            jx = x1 + STUB
+            body.append(
+                f'<circle cx="{jx:.1f}" cy="{y1:.1f}" r="2.5" '
+                f'fill="var(--svg-wire, #475569)" class="wire-junction"/>'
+            )
 
     vseq = IdSequencer(pou.name)
     for lid in sorted(els):
@@ -207,3 +222,63 @@ def render_cfc_svg(pou: PouInfo) -> str:
     for i, comment in enumerate(comments):
         body.append(text(LEFT_OFFSET, max_bottom + 20.0 + i * 16.0, comment, size=10.5, fill=TEXT_MUTED))
     return svg_document(f"{pou.name} CFC", sheet_w, sheet_h, body)
+
+
+def cfc_to_st(pou: PouInfo) -> str:
+    """Lower a CFC POU dict into readable IEC 61131-3 Structured Text."""
+    cfc = pou.cfc or {}
+    blocks = list(cfc.get("blocks") or [])
+    in_vars = list(cfc.get("inVariables") or [])
+    out_vars = list(cfc.get("outVariables") or [])
+    wires = list(cfc.get("wires") or [])
+    comments = list(cfc.get("comments") or [])
+
+    lines: list[str] = [f"(* CFC lowered to Structured Text: {pou.name} *)"]
+    for comment in comments:
+        txt = str(comment).strip()
+        if txt:
+            lines.append(f"(* {txt} *)")
+
+    src_map: dict[str, str] = {}
+    for rec in in_vars:
+        lid = str(rec.get("localId"))
+        src_map[lid] = str(rec.get("expression") or lid)
+    for rec in blocks:
+        lid = str(rec.get("localId"))
+        name = str(rec.get("instanceName") or rec.get("typeName") or lid)
+        src_map[lid] = name
+
+    incoming: dict[str, list[tuple[str, str]]] = {}
+    single_in: dict[str, str] = {}
+    for w in wires:
+        fid = str(w.get("from_id"))
+        tid = str(w.get("to_id"))
+        fpin = str(w.get("from_pin") or "").strip()
+        tpin = str(w.get("to_pin") or "").strip()
+        base = src_map.get(fid, fid)
+        expr = f"{base}.{fpin}" if fpin and fid in {str(b.get("localId")) for b in blocks} else base
+        incoming.setdefault(tid, []).append((tpin, expr))
+        single_in.setdefault(tid, expr)
+
+    def _order_key(rec: dict[str, Any], idx: int) -> tuple[int, float, float, int]:
+        eo = rec.get("executionOrderId")
+        has_eo = 0 if isinstance(eo, int) else 1
+        pos = rec.get("pos") or (0, 0)
+        return (has_eo, float(eo) if isinstance(eo, int) else 0.0, float(pos[1]), idx)
+
+    ordered_blocks = [b for _, b in sorted(enumerate(blocks), key=lambda pair: _order_key(pair[1], pair[0]))]
+    for rec in ordered_blocks:
+        lid = str(rec.get("localId"))
+        call_name = str(rec.get("instanceName") or rec.get("typeName") or f"BLOCK_{lid}")
+        args = [f"{pin} := {expr}" if pin else expr for pin, expr in incoming.get(lid, [])]
+        lines.append(f"{call_name}({', '.join(args)});")
+
+    ordered_outs = [o for _, o in sorted(enumerate(out_vars), key=lambda pair: _order_key(pair[1], pair[0]))]
+    for rec in ordered_outs:
+        lid = str(rec.get("localId"))
+        target = str(rec.get("expression") or f"OUT_{lid}")
+        expr = single_in.get(lid)
+        if expr:
+            lines.append(f"{target} := {expr};")
+
+    return "\n".join(lines) + "\n"
