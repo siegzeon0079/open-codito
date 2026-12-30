@@ -15,7 +15,7 @@
     <div class="shell-brand">
       <span class="brand-name">open-codito</span>
       <a class="gh-link" href="https://github.com/siegzeon0079/open-codito" target="_blank" rel="noopener noreferrer">GitHub</a>
-      <span class="privacy-pill" data-i18n="privacy">100% local in your browser - files never leave your device</span>
+      <span class="privacy-pill" data-i18n="privacy">100% Local in Your Browser (WebAssembly) — Files Never Leave Your Device</span>
     </div>
     <div class="shell-controls">
       <div class="seg" role="group" aria-label="Layout">
@@ -70,24 +70,39 @@
       <span id="sev-warnings" class="sev-pill sev-warn"></span>
       <span id="sev-unused" class="sev-pill sev-info"></span>
     </div>
+    <div class="dossier-search">
+      <input id="dossier-filter" class="dossier-filter" type="search"
+             placeholder="Filter POUs, variables, symbols..."
+             data-i18n-placeholder="filterPlaceholder" aria-label="Filter POUs, variables, symbols"/>
+    </div>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button class="tab active" data-tab="svg" type="button"><span data-i18n="tabDiagrams">Diagrams</span> <span class="tab-count" id="tab-count-svg"></span></button>
+    <button class="tab" data-tab="st" type="button"><span data-i18n="tabSt">ST Code</span></button>
+    <button class="tab" data-tab="decl" type="button"><span data-i18n="tabDecl">Declarations</span> <span class="tab-count" id="tab-count-decl"></span></button>
+    <button class="tab" data-tab="xref" type="button"><span data-i18n="tabXref">Cross-Reference</span> <span class="tab-count" id="tab-count-xref"></span></button>
+    <button class="tab" data-tab="warnings" type="button"><span data-i18n="tabWarnings">Warnings</span> <span class="tab-count" id="tab-count-warnings"></span></button>
   </div>
 
   <div class="workspace">
-    <nav id="tree" class="tree" aria-label="Project tree">
-      <p class="empty-state">No project loaded. Drop a file or load a demo.</p>
-    </nav>
-    <main class="main">
-      <div class="tabs" role="tablist">
-        <button class="tab active" data-tab="svg" type="button"><span data-i18n="tabDiagrams">Diagrams</span> <span class="tab-count" id="tab-count-svg"></span></button>
-        <button class="tab" data-tab="st" type="button"><span data-i18n="tabSt">ST Code</span></button>
-        <button class="tab" data-tab="decl" type="button"><span data-i18n="tabDecl">Declarations</span> <span class="tab-count" id="tab-count-decl"></span></button>
-        <button class="tab" data-tab="xref" type="button"><span data-i18n="tabXref">Cross-Reference</span> <span class="tab-count" id="tab-count-xref"></span></button>
-        <button class="tab" data-tab="warnings" type="button"><span data-i18n="tabWarnings">Warnings</span> <span class="tab-count" id="tab-count-warnings"></span></button>
-        <div class="canvas-tools">
+    <aside class="explorer-card">
+      <div class="card-header" data-i18n="blockExplorer">BLOCK EXPLORER</div>
+      <nav id="tree" class="tree" aria-label="Block Explorer">
+        <p class="empty-state">No project loaded. Drop a file or load a demo.</p>
+      </nav>
+    </aside>
+    <main class="viewer-card">
+      <div id="pane-header" class="pane-header" hidden>
+        <div class="pane-title-group">
+          <span id="pane-title" class="pane-title"></span>
+          <span id="pane-type" class="badge"></span>
+          <span id="pane-lang" class="badge badge-lang"></span>
+        </div>
+        <div id="canvas-tools" class="canvas-tools">
           <button id="btn-zoom-out" class="btn" type="button" title="Zoom out">-</button>
           <button id="btn-zoom-in" class="btn" type="button" title="Zoom in">+</button>
-          <button id="btn-zoom-reset" class="btn" type="button" title="Reset view">Reset</button>
-          <button id="btn-sim" class="btn" type="button" title="Energization preview">Energize</button>
+          <button id="btn-zoom-reset" class="btn" type="button" title="Reset view" data-i18n="zoomReset">Reset</button>
         </div>
       </div>
       <section id="panel-svg" class="panel active"><div id="canvas-host"></div></section>

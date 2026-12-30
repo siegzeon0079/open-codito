@@ -1,14 +1,13 @@
 /** open-codito web viewer - application wiring.
  *
- * Zero-bundler ES module: imports the Pyodide bridge, the project tree,
- * the zoom/pan canvas (with the Day-1 simulator seam stub) and the
- * inspector panels, then glues them to the standardized Pages shell
- * declared in index.html. Shell preferences (theme, layout, language)
- * persist in localStorage; all inspection stays in the browser sandbox.
+ * Zero-bundler ES module: glues the Pyodide bridge, Block Explorer tree,
+ * zoom/pan canvas (preserving the invisible Day-1 simulator seam in
+ * ui_canvas.js for CD4) and inspector panels to the elder-sibling
+ * ISA-101 4-bar shell.
  */
 
 import { createBridge } from "./pyodide_bridge.js";
-import { applySimOverlay, createCanvas } from "./ui_canvas.js";
+import { createCanvas } from "./ui_canvas.js";
 import { renderTree } from "./ui_tree.js";
 import {
     renderDeclPanel,
@@ -22,13 +21,19 @@ const PREFS = "open-codito-";
 const DEMOS = { conveyor: "conveyor_demo.xml", pump: "pump_station.exp" };
 const DEFAULT_DEMO = "conveyor";
 
-const state = { payload: null, errors: [], counts: null, userPicked: false };
+const state = { payload: null, errors: [], counts: null, activeTab: "svg", userPicked: false };
 
 const els = {
     statusBanner: document.getElementById("status-banner"),
     dossierHeader: document.getElementById("dossier-header"),
     dossierTitle: document.getElementById("dossier-title"),
     dossierSub: document.getElementById("dossier-sub"),
+    dossierFilter: document.getElementById("dossier-filter"),
+    paneHeader: document.getElementById("pane-header"),
+    paneTitle: document.getElementById("pane-title"),
+    paneType: document.getElementById("pane-type"),
+    paneLang: document.getElementById("pane-lang"),
+    canvasTools: document.getElementById("canvas-tools"),
     dropzone: document.getElementById("dropzone"),
     fileInput: document.getElementById("file-input"),
     demoSelect: document.getElementById("demo-select"),
@@ -54,11 +59,12 @@ function savePref(key, value) {
     try { localStorage.setItem(PREFS + key, value); } catch (_) { /* storage unavailable */ }
 }
 
-/* ---------- Status banner ---------- */
+/* ---------- Transient status banner (busy / error only) ---------- */
 
 function setStatus(message, kind) {
-    els.statusBanner.textContent = message;
-    els.statusBanner.classList.toggle("visible", Boolean(message));
+    const show = Boolean(message) && (kind === "busy" || kind === "fail");
+    els.statusBanner.textContent = show ? message : "";
+    els.statusBanner.classList.toggle("visible", show);
     els.statusBanner.classList.toggle("error", kind === "fail");
 }
 
@@ -98,6 +104,17 @@ function updateTabCounts(counts, activePou) {
     setPill("tab-count-warnings", `(${counts.warnings + counts.errors})`);
 }
 
+function updatePaneHeader(title, typeLabel, langLabel) {
+    if (!title) { els.paneHeader.hidden = true; return; }
+    els.paneTitle.textContent = title;
+    els.paneType.textContent = typeLabel || "";
+    els.paneType.hidden = !typeLabel;
+    els.paneLang.textContent = langLabel || "";
+    els.paneLang.hidden = !langLabel;
+    els.canvasTools.hidden = state.activeTab !== "svg";
+    els.paneHeader.hidden = false;
+}
+
 function renderDossierHeader(payload, errors) {
     const project = payload && payload.projects && payload.projects[0];
     if (!project) {
@@ -116,6 +133,20 @@ function renderDossierHeader(payload, errors) {
     setPill("sev-unused", `◆ ${c.unused} Unused`, c.unused);
     els.dossierHeader.hidden = false;
     updateTabCounts(c, null);
+}
+
+/* ---------- Live search filter (Bar 3 right) ---------- */
+
+function applyFilter() {
+    const q = (els.dossierFilter.value || "").trim().toLowerCase();
+    els.tree.querySelectorAll("[data-filter-text]").forEach((n) => { n.hidden = Boolean(q) && !n.dataset.filterText.includes(q); });
+    els.tree.querySelectorAll(".tree-section").forEach((h) => {
+        const list = h.nextElementSibling;
+        h.hidden = Boolean(q) && !(list && Array.from(list.children).some((c) => !c.hidden));
+    });
+    [els.declView, els.xrefView].forEach((v) => v.querySelectorAll("tbody tr").forEach((tr) => {
+        tr.hidden = Boolean(q) && !tr.textContent.toLowerCase().includes(q);
+    }));
 }
 
 /* ---------- Shell controls: theme / layout / language ---------- */
@@ -143,13 +174,13 @@ function setLang(lang) {
 
 function wireShell() {
     document.getElementById("btn-theme").addEventListener("click", () => {
-        const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
-        setTheme(next);
+        setTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark");
     });
     document.getElementById("btn-layout-classic").addEventListener("click", () => setLayout("classic"));
     document.getElementById("btn-layout-compact").addEventListener("click", () => setLayout("compact"));
     document.getElementById("btn-lang-en").addEventListener("click", () => setLang("en"));
     document.getElementById("btn-lang-es").addEventListener("click", () => setLang("es"));
+    els.dossierFilter.addEventListener("input", applyFilter);
 }
 
 /* ---------- Tabs ---------- */
@@ -158,10 +189,12 @@ function wireTabs() {
     const tabs = Array.from(document.querySelectorAll(".tab"));
     tabs.forEach((tab) => {
         tab.addEventListener("click", () => {
+            state.activeTab = tab.dataset.tab;
             tabs.forEach((other) => other.classList.toggle("active", other === tab));
             document.querySelectorAll(".panel").forEach((panel) => {
-                panel.classList.toggle("active", panel.id === `panel-${tab.dataset.tab}`);
+                panel.classList.toggle("active", panel.id === `panel-${state.activeTab}`);
             });
+            els.canvasTools.hidden = state.activeTab !== "svg";
         });
     });
 }
@@ -176,16 +209,21 @@ function wireDropzone() {
     });
     ["dragenter", "dragover"].forEach((n) => zone.addEventListener(n, (ev) => { ev.preventDefault(); zone.classList.add("drag-over"); }));
     ["dragleave", "drop"].forEach((n) => zone.addEventListener(n, (ev) => { ev.preventDefault(); zone.classList.remove("drag-over"); }));
-    zone.addEventListener("drop", (ev) => { state.userPicked = true; inspectFiles(Array.from(ev.dataTransfer.files || [])); });
+    zone.addEventListener("drop", (ev) => {
+        state.userPicked = true;
+        els.demoSelect.value = "";
+        inspectFiles(Array.from(ev.dataTransfer.files || []));
+    });
     els.fileInput.addEventListener("change", () => {
         state.userPicked = true;
+        els.demoSelect.value = "";
         inspectFiles(Array.from(els.fileInput.files || []));
         els.fileInput.value = "";
     });
     ["dragover", "drop"].forEach((n) => document.addEventListener(n, (ev) => ev.preventDefault()));
 }
 
-/* ---------- Demo select ---------- */
+/* ---------- Demo & Export selects ---------- */
 
 function wireDemoSelect() {
     els.demoSelect.addEventListener("change", () => {
@@ -197,15 +235,11 @@ function wireDemoSelect() {
     });
 }
 
-/* ---------- Export select (client-side Blob downloads) ---------- */
-
 function wireExportSelect() {
     els.exportSelect.addEventListener("change", () => {
         const name = els.exportSelect.value;
         els.exportSelect.value = "";
-        if (name) {
-            exportCurrent(name);
-        }
+        if (name) exportCurrent(name);
     });
 }
 
@@ -223,52 +257,27 @@ function downloadBlob(blob, filename) {
 function exportCurrent(name) {
     try {
         if (name === "project.json") {
-            if (!state.payload) {
-                throw new Error("no project loaded");
-            }
+            if (!state.payload) throw new Error("no project loaded");
             downloadBlob(new Blob([JSON.stringify(state.payload, null, 2)], { type: "application/json" }), name);
         } else if (name === "xref.json") {
-            if (!state.payload || !state.payload.xref) {
-                throw new Error("no cross-reference in the current load");
-            }
+            if (!state.payload || !state.payload.xref) throw new Error("no cross-reference in the current load");
             downloadBlob(new Blob([JSON.stringify(state.payload.xref, null, 2)], { type: "application/json" }), name);
         } else if (name === "current.svg") {
             const svg = canvas.svgEl();
-            if (!svg) {
-                throw new Error("no SVG currently displayed");
-            }
+            if (!svg) throw new Error("no SVG currently displayed");
             downloadBlob(new Blob([new XMLSerializer().serializeToString(svg)], { type: "image/svg+xml" }), name);
-        } else {
-            return;
         }
-        setStatus(`Exported ${name} (downloaded from the browser sandbox).`, "ok");
     } catch (err) {
         setStatus(`Export failed: ${err.message || err}`, "fail");
     }
 }
 
-/* ---------- Canvas tools (zoom / pan / Day-1 simulator seam) ---------- */
+/* ---------- Canvas zoom/reset ---------- */
 
 function wireCanvasTools() {
     document.getElementById("btn-zoom-in").addEventListener("click", () => canvas.zoomIn());
     document.getElementById("btn-zoom-out").addEventListener("click", () => canvas.zoomOut());
     document.getElementById("btn-zoom-reset").addEventListener("click", () => canvas.reset());
-    document.getElementById("btn-sim").addEventListener("click", () => {
-        const svg = canvas.svgEl();
-        if (!svg) {
-            return;
-        }
-        /* Day-1 seam preview: energize every node/wire id present in
-         * the SVG. The CD4 simulator will drive the same seam with a
-         * real per-cycle state map. */
-        const stateMap = {};
-        svg.querySelectorAll("[data-sim-node-id],[data-sim-wire-id]").forEach((node) => {
-            const id = node.getAttribute("data-sim-node-id") || node.getAttribute("data-sim-wire-id");
-            stateMap[id] = "on";
-        });
-        applySimOverlay(svg, stateMap);
-        setStatus("Simulator overlay preview applied (Day-1 seam).", "ok");
-    });
 }
 
 /* ---------- Inspection flow ---------- */
@@ -277,9 +286,7 @@ async function loadDemo(name) {
     setStatus(`Loading demo ${name}...`, "busy");
     try {
         const res = await fetch(`demos/${name}`);
-        if (!res.ok) {
-            throw new Error(`demo file not found (${res.status})`);
-        }
+        if (!res.ok) throw new Error(`demo file not found (${res.status})`);
         const blob = await res.blob();
         await inspectFiles([new File([blob], name)]);
     } catch (err) {
@@ -304,21 +311,17 @@ async function inspectFiles(files) {
         renderDeclPanel(els.declView, null);
         renderDossierHeader(state.payload, state.errors);
         const project = state.payload.projects[0];
-        const target =
-            project &&
-            (project.pous.find((p) => p.nwl || p.cfc || p.sfc) || project.pous[0]);
+        const target = project && (project.pous.find((p) => p.nwl || p.cfc || p.sfc) || project.pous[0]);
         if (target) {
             await selectPou(0, target);
         } else {
             canvas.clear();
+            updatePaneHeader(null, "", "");
         }
+        applyFilter();
         els.exportSelect.disabled = false;
         const bad = state.errors.length;
-        setStatus(
-            `Loaded ${state.payload.count} project(s)` +
-                (bad ? `, ${bad} file error(s) - see Warnings tab` : ""),
-            bad ? "fail" : "ok"
-        );
+        setStatus(bad ? `${bad} file error(s) - see Warnings tab` : "", bad ? "fail" : "ok");
     } catch (err) {
         setStatus(`Inspection failed: ${err.message || err}`, "fail");
     }
@@ -328,6 +331,8 @@ async function selectPou(projectIndex, pou) {
     renderStPanel(els.stView, pou);
     renderDeclPanel(els.declView, pou);
     updateTabCounts(state.counts, pou);
+    updatePaneHeader(pou.name, pou.pou_type || "POU", pou.language || "");
+    applyFilter();
     try {
         const svg = await bridge.pouSvg(projectIndex, pou.name);
         if (svg) {
@@ -346,6 +351,8 @@ async function selectProject(projectIndex) {
     renderStPanel(els.stView, null);
     renderDeclPanel(els.declView, null);
     updateTabCounts(state.counts, null);
+    const proj = state.payload && state.payload.projects && state.payload.projects[projectIndex];
+    updatePaneHeader((proj && proj.source) || "Device Tree", "Project", "TREE");
     try {
         const svg = await bridge.deviceSvg(projectIndex);
         if (svg) {
@@ -366,8 +373,6 @@ async function boot() {
     setStatus("Booting engine (downloads Pyodide + wheel)...", "busy");
     try {
         await bridge.boot();
-        /* Auto-load the default demo once the engine is ready, unless
-         * the user already picked a file or demo during the download. */
         if (!state.userPicked) {
             els.demoSelect.value = DEFAULT_DEMO;
             await loadDemo(DEMOS[DEFAULT_DEMO]);
@@ -377,7 +382,6 @@ async function boot() {
     }
 }
 
-/* Restore persisted shell state, then wire everything up. */
 setTheme(loadPref("theme", "light"));
 setLayout(loadPref("layout", "classic"));
 setLang(loadPref("lang", "en"));
