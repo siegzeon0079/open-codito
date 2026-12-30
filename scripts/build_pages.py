@@ -3,11 +3,12 @@
 Produces ``dist_pages/``:
 
 * ``wheels/open_co3-<version>-py3-none-any.whl`` - the inspection
-  engine, installed client-side by ``web/js/pyodide_bridge.js`` via
-  micropip;
-* ``manifest.json`` - ``{"schema", "version", "wheel", "asset_hash"}``
-  pointing at the wheel so the viewer never hard-codes a file name, plus
-  a deterministic cache-busting hash for the web assets;
+  engine, mounted directly via stdlib ``zipimport`` in
+  ``web/js/pyodide_bridge.js``;
+* ``demos/<name>.prebuilt.json`` - pre-rendered JSON payload + SVGs for
+  every built-in demo so initial load skips Pyodide boot;
+* ``manifest.json`` - ``{"schema", "version", "wheel", "asset_hash",
+  "prebuilt_demos"}`` pointing at the wheel and prebuilt demos;
 * the full ``web/`` tree copied on top (``index.html``, ``js/``,
   ``styles/``, ``demos/``), with local CSS/JS links, module imports and
   the manifest stamped with ``?v=<asset_hash>``.
@@ -85,6 +86,38 @@ def _stamp_assets(out: pathlib.Path, asset_hash: str) -> None:
     _stamp_js_imports(out / "js", asset_hash)
 
 
+def prebake_demos(out: pathlib.Path, asset_hash: str) -> dict[str, str]:
+    """Pre-inspect every built-in demo and write ``*.prebuilt.json``."""
+    from open_co3.inspect import inspect_path
+    from open_co3.ir.serialize import json_payload
+    from open_co3.render import render_device_tree_svg, render_pou_svg
+    from open_co3.xref import build_xref
+
+    demos_out = out / "demos"
+    demos_out.mkdir(parents=True, exist_ok=True)
+    prebuilt: dict[str, str] = {}
+    for path in sorted((WEB / "demos").iterdir()):
+        if not path.is_file() or path.name.endswith(".prebuilt.json"):
+            continue
+        summaries = inspect_path(path, recover_strings=True)
+        payload = json_payload(summaries, xref=build_xref(summaries))
+        svgs: dict[str, str] = {}
+        for pi, summary in enumerate(summaries):
+            for pou in summary.pous:
+                svgs[f"{pi}:{pou.name}"] = render_pou_svg(pou) or ""
+            try:
+                svgs[f"{pi}:__device__"] = render_device_tree_svg(summary) or ""
+            except Exception:
+                svgs[f"{pi}:__device__"] = ""
+        out_name = f"{path.name}.prebuilt.json"
+        (demos_out / out_name).write_text(
+            json.dumps({"payload": payload, "errors": [], "svgs": svgs}, separators=(",", ":")),
+            encoding="utf-8",
+        )
+        prebuilt[path.name] = f"demos/{out_name}?v={asset_hash}"
+    return prebuilt
+
+
 def build_wheel() -> pathlib.Path:
     """Build the open_co3 wheel into ``dist_pages/wheels/``."""
     wheels = OUT / "wheels"
@@ -115,15 +148,18 @@ def main() -> int:
     except ImportError:  # pragma: no cover - fall back to the wheel name
         __version__ = wheel.name.split("-")[1]
 
+    shutil.copytree(WEB, OUT, dirs_exist_ok=True)
+    _stamp_assets(OUT, asset_hash)
+    prebuilt_demos = prebake_demos(OUT, asset_hash)
+
     manifest = {
         "schema": "open-codito-pages-v1",
         "version": __version__,
         "wheel": f"wheels/{wheel.name}",
         "asset_hash": asset_hash,
+        "prebuilt_demos": prebuilt_demos,
     }
     (OUT / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-    shutil.copytree(WEB, OUT, dirs_exist_ok=True)
-    _stamp_assets(OUT, asset_hash)
 
     files = sum(1 for p in OUT.rglob("*") if p.is_file())
     display = OUT.relative_to(ROOT) if OUT.is_relative_to(ROOT) else OUT

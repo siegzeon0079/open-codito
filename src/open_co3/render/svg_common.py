@@ -11,14 +11,14 @@ from __future__ import annotations
 from collections.abc import Iterable
 
 # ISA-101.01 muted palette (color = state; structure stays grayscale)
-CANVAS = "#F4F5F7"
-STRUCTURE = "#1F2937"
-STRUCTURE_LIGHT = "#D1D5DB"
-ACTIVE_TEAL = "#0F766E"
-ACTIVE_BLUE = "#1D4ED8"
-FAULT_RED = "#B91C1C"
-TEXT_DARK = "#111827"
-TEXT_MUTED = "#6B7280"
+CANVAS = "var(--svg-canvas, #FFFFFF)"
+STRUCTURE = "var(--svg-wire, #525D6B)"
+STRUCTURE_LIGHT = "var(--svg-border, #CFD5DE)"
+ACTIVE_TEAL = "var(--accent-ok, #0F766E)"
+ACTIVE_BLUE = "var(--accent-active, #2563EB)"
+FAULT_RED = "var(--accent-error, #DC2626)"
+TEXT_DARK = "var(--ink-primary, #1E242B)"
+TEXT_MUTED = "var(--ink-secondary, #525D6B)"
 FONT_STACK = "ui-monospace, 'Cascadia Mono', Consolas, monospace"
 
 MARGIN = 20.0

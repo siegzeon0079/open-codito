@@ -31,6 +31,9 @@
 .svg-canvas svg {
     display: block;
     user-select: none;
+    margin: 14px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
 }
 
 .canvas-message {

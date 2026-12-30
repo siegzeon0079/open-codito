@@ -51,6 +51,16 @@ def test_build_pages_stamps_assets_and_manifest(tmp_path, monkeypatch) -> None:
     )
     assert (out / "wheels" / wheel_name).is_file()
 
+    prebuilt = manifest["prebuilt_demos"]
+    demo_files = sorted(p.name for p in (ROOT / "web" / "demos").iterdir() if p.is_file())
+    assert sorted(prebuilt.keys()) == demo_files
+    for name in demo_files:
+        assert prebuilt[name] == f"demos/{name}.prebuilt.json?v={asset_hash}"
+        data = json.loads((out / "demos" / f"{name}.prebuilt.json").read_text(encoding="utf-8"))
+        assert data["errors"] == []
+        assert isinstance(data["payload"], dict) and data["payload"]["projects"]
+        assert isinstance(data["svgs"], dict) and data["svgs"]
+
     index = (out / "index.html").read_text(encoding="utf-8")
     assert f'href="styles/tokens.css?v={asset_hash}"' in index
     assert index.count(f".css?v={asset_hash}") == 3
