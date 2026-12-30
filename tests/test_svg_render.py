@@ -15,6 +15,7 @@ from open_co3.ir.graphs import iter_pou_nodes
 from open_co3.ir.models import PouInfo, ProjectSummary, TaskInfo
 from open_co3.render import (
     export_svgs,
+    nwl_to_st,
     render_cfc_svg,
     render_device_tree_svg,
     render_nwl_networks,
@@ -381,3 +382,17 @@ def test_cfc_grid_layout_no_overlap_and_wire_order() -> None:
     assert b_rects[0][0] + b_rects[0][1] < b_rects[1][0] and b_rects[1][0] + b_rects[1][1] < b_rects[2][0]
     assert all(r.attrib.get("rx") == "0" for r in root.iter(RECT) if r.attrib.get("width") != "100%")
     assert "var(--svg-hdr" in svg
+
+
+def test_fbd_renderer_and_st_lower() -> None:
+    nwl = {"mode": "Fbd", "networks": 1, "network_details": [{
+        "index": 1, "title": "Single NC", "out_commented": False,
+        "contacts": [{"kind": "NC", "operand": "xStop"}], "coils": [{"kind": "OUT", "operand": "xRun"}],
+        "operations": [], "fb_calls": [],
+    }]}
+    pou = PouInfo(name="FbdPou", pou_type="program", language="FBD", nwl=nwl)
+    svg = render_nwl_networks(pou)[0]["svg"]
+    root = ET.fromstring(svg)
+    assert "lad-svg" not in svg and "fbd-svg" in svg and not list(root.iter("{http://www.w3.org/2000/svg}path"))
+    assert list(root.iter("{http://www.w3.org/2000/svg}circle")) and "&amp;" not in svg and ">=<" in svg
+    assert "xRun := NOT xStop;" in nwl_to_st(pou)
