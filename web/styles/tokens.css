@@ -1,0 +1,47 @@
+/* open-codito web UI - design tokens.
+ * Palette and contrast rules follow the ISA-101.01 scheme documented in
+ * docs/design_guidelines.md: color is reserved exclusively for state. */
+
+:root {
+    /* ISA-101.01 muted palette */
+    --color-canvas: #F4F5F7;
+    --color-structure: #1F2937;
+    --color-structure-light: #D1D5DB;
+    --color-active-teal: #0F766E;
+    --color-active-blue: #1D4ED8;
+    --color-fault-red: #B91C1C;
+    --color-text-dark: #111827;
+    --color-text-muted: #6B7280;
+    --color-surface: #FFFFFF;
+    --color-surface-alt: #E5E7EB;
+
+    /* Typography (no text below 11px per design guidelines) */
+    --font-ui: system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    --text-base: 15px;
+    --text-small: 13px;
+    --text-tiny: 11px;
+
+    /* Spacing scale */
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 24px;
+
+    /* Shape */
+    --radius: 6px;
+    --border: 1px solid var(--color-structure-light);
+    --shadow: 0 1px 3px rgba(17, 24, 39, 0.12);
+
+    /* Layout metrics */
+    --header-height: 52px;
+    --sidebar-width: 320px;
+}
+
+/* Reduced-motion users get instant transitions only. */
+@media (prefers-reduced-motion: reduce) {
+    * {
+        transition-duration: 0s;
+    }
+}

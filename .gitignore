@@ -2,6 +2,7 @@ Samples/
 codesys_proto.py
 _scratch/
 dist/
+dist_pages/
 __pycache__/
 .pytest_cache/
 .ruff_cache/

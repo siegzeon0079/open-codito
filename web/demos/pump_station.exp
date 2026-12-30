@@ -1,0 +1,16 @@
+PROGRAM PUMP_STATION
+VAR
+ xPumpRun : BOOL;
+ nTankLevel : INT;
+ gFillRequest : BOOL;
+ gLevelMax : INT;
+ gPumpFault : BOOL;
+END_VAR
+(* @END_DECLARATION := '0' *)
+IF gFillRequest AND nTankLevel < gLevelMax THEN
+    xPumpRun := TRUE;
+ELSIF gPumpFault OR nTankLevel >= gLevelMax THEN
+    xPumpRun := FALSE;
+ELSE
+    xPumpRun := xPumpRun;
+END_IF

@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- open-codito synthetic demo: conveyor line control (English-only, clean-room). -->
+<project xmlns="http://www.plcopen.org/xml/tc6_0201">
+  <fileHeader companyName="ACME" productName="CODESYS" productVersion="3.5.14.0" />
+  <types>
+    <pous>
+      <pou name="PLC_PRG" pouType="program">
+        <interface>
+          <localVars>
+            <variable name="xBeltRun">
+              <type><BOOL/></type>
+              <documentation><xhtml>Conveyor belt running flag</xhtml></documentation>
+            </variable>
+            <variable name="nSpeed">
+              <type><INT/></type>
+              <initialValue><simpleValue value="0"/></initialValue>
+              <documentation><xhtml>Requested belt speed in percent</xhtml></documentation>
+            </variable>
+          </localVars>
+        </interface>
+        <body>
+          <ST><xhtml>IF gStart AND NOT gStop THEN
+    xBeltRun := TRUE;
+    nSpeed := gSetSpeed;
+ELSE
+    xBeltRun := FALSE;
+    nSpeed := 0;
+END_IF
+IF nSpeed &gt; gSpeedMax THEN
+    nSpeed := gSpeedMax;
+    gSpeedLimited := TRUE;
+END_IF</xhtml></ST>
+        </body>
+      </pou>
+      <pou name="FB_Sequence" pouType="functionBlock">
+        <interface>
+          <inputVars>
+            <variable name="xStart"><type><BOOL/></type></variable>
+            <variable name="xDone"><type><BOOL/></type></variable>
+          </inputVars>
+          <outputVars>
+            <variable name="xRun"><type><BOOL/></type></variable>
+          </outputVars>
+        </interface>
+        <body>
+          <SFC>
+            <inVariable localId="1">
+              <expression>xStart</expression>
+            </inVariable>
+            <inVariable localId="5">
+              <expression>xDone</expression>
+            </inVariable>
+            <step localId="2" name="Idle" initialStep="true" />
+            <step localId="3" name="Running" />
+            <actionBlock localId="4">
+              <connectionPointIn>
+                <connection refLocalId="3" />
+              </connectionPointIn>
+              <action qualifier="N">
+                <reference name="DoRun" />
+              </action>
+            </actionBlock>
+            <transition localId="6">
+              <connectionPointIn>
+                <connection refLocalId="2" />
+              </connectionPointIn>
+              <condition>
+                <connectionPointIn>
+                  <connection refLocalId="1" />
+                </connectionPointIn>
+              </condition>
+            </transition>
+            <transition localId="7">
+              <connectionPointIn>
+                <connection refLocalId="3" />
+              </connectionPointIn>
+              <condition>
+                <connectionPointIn>
+                  <connection refLocalId="5" />
+                </connectionPointIn>
+              </condition>
+            </transition>
+          </SFC>
+        </body>
+      </pou>
+    </pous>
+  </types>
+  <instances>
+    <configurations>
+      <configuration name="PLC_Conveyor">
+        <resource name="Res0">
+          <task name="MainTask" interval="T#20ms" priority="1">
+            <pouInstance name="PLC_PRG" typeId="PRG" />
+          </task>
+          <globalVars name="ConveyorVars">
+            <variable name="gStart"><type><derived name="BOOL"/></type></variable>
+            <variable name="gStop"><type><derived name="BOOL"/></type></variable>
+            <variable name="gSetSpeed"><type><derived name="INT"/></type></variable>
+            <variable name="gSpeedMax"><type><derived name="INT"/></type></variable>
+            <variable name="gSpeedLimited"><type><derived name="BOOL"/></type></variable>
+          </globalVars>
+        </resource>
+      </configuration>
+    </configurations>
+  </instances>
+</project>

@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>open-codito web viewer</title>
+  <meta name="description" content="Zero-bundler ES-module viewer for CODESYS project, library and PLCopen XML files, powered by open-co3 in Pyodide. Files are inspected locally in your browser." />
+  <link rel="stylesheet" href="styles/tokens.css" />
+  <link rel="stylesheet" href="styles/layout.css" />
+  <link rel="stylesheet" href="styles/svg.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <span class="brand-name">open-codito</span>
+      <span class="brand-sub">CODESYS offline inspector - web viewer</span>
+    </div>
+    <span id="status" class="status">Booting engine...</span>
+  </header>
+
+  <div class="app-shell">
+    <aside class="sidebar">
+      <section class="dropzone-card">
+        <div id="dropzone" class="dropzone" tabindex="0" role="button"
+             aria-label="Drop CODESYS files here or press Enter to browse">
+          <p class="dropzone-title">Drop CODESYS files here</p>
+          <p class="dropzone-hint">.project .export .xml .pro .lib .exp .zip .compiled-library</p>
+          <p class="dropzone-hint">or click to browse - files never leave your browser</p>
+        </div>
+        <input id="file-input" class="file-input" type="file" multiple
+               accept=".project,.export,.xml,.pro,.lib,.exp,.zip,.compiled-library" />
+        <div class="demo-buttons">
+          <button id="demo-conveyor" class="btn" type="button">Load Demo: Conveyor (PLCopen XML)</button>
+          <button id="demo-pump" class="btn" type="button">Load Demo: Pump Station (V2.3 EXP)</button>
+        </div>
+      </section>
+      <nav id="tree" class="tree" aria-label="Project tree">
+        <p class="empty-state">No project loaded. Drop a file or load a demo.</p>
+      </nav>
+    </aside>
+
+    <main class="main">
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-tab="svg" type="button">SVG</button>
+        <button class="tab" data-tab="st" type="button">ST</button>
+        <button class="tab" data-tab="decl" type="button">Decl</button>
+        <button class="tab" data-tab="xref" type="button">Xref</button>
+        <button class="tab" data-tab="warnings" type="button">Warnings</button>
+        <div class="canvas-tools">
+          <button id="btn-zoom-out" class="btn btn-small" type="button" title="Zoom out">-</button>
+          <button id="btn-zoom-in" class="btn btn-small" type="button" title="Zoom in">+</button>
+          <button id="btn-zoom-reset" class="btn btn-small" type="button" title="Reset view">Reset</button>
+          <button id="btn-sim" class="btn btn-small" type="button" title="Day-1 simulator overlay preview">Energize</button>
+        </div>
+      </div>
+      <section id="panel-svg" class="panel active">
+        <div id="canvas-host"></div>
+      </section>
+      <section id="panel-st" class="panel">
+        <pre id="st-view" class="st-code"></pre>
+      </section>
+      <section id="panel-decl" class="panel">
+        <div id="decl-view" class="table-wrap"></div>
+      </section>
+      <section id="panel-xref" class="panel">
+        <div id="xref-view" class="table-wrap"></div>
+      </section>
+      <section id="panel-warnings" class="panel">
+        <div id="warnings-view" class="warnings"></div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="app-footer">
+    <p>open-co3 is a clean-room, pure-stdlib, read-only inspector: project code is parsed, never executed.</p>
+    <p>
+      <a href="https://github.com/siegzeon0079/open-codito">GitHub</a> -
+      <a href="https://github.com/siegzeon0079/open-codito/blob/main/docs/design_guidelines.md">Design guidelines</a> -
+      &quot;CODESYS&quot; is a trademark of 3S-Smart Software Solutions GmbH; this project is not affiliated with, endorsed by, or sponsored by them.
+    </p>
+  </footer>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
