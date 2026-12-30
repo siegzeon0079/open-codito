@@ -82,18 +82,24 @@ python3 scripts/test_samples.py Samples/ | tail -n 20
 ## Visor web (sin bundler)
 
 `web/` es un visor de módulos ES puro — sin bundler ni paso de build
-para la propia interfaz. Carga Pyodide, instala el wheel de `open-co3`
-junto a la página e inspecciona los archivos soltados (`.project`,
-`.export`, `.xml`, `.pro`, `.lib`, `.exp`, `.zip`, `.compiled-library`)
-íntegramente en su navegador. Incluye dos demos sintéticas solo en
-inglés (`conveyor_demo.xml` PLCopen XML y `pump_station.exp` EXP V2.3),
-un árbol de proyecto lateral, pestañas de inspección SVG / ST / Decl /
-Xref / Avisos, un lienzo con zoom y desplazamiento, y la costura
-inicial de simulador `applySimOverlay(svgEl, stateMap)` prevista para
-el futuro simulador CD4.
+para la propia interfaz. Las demos integradas (`conveyor_demo.xml`
+PLCopen XML y `pump_station.exp` EXP V2.3) se pregeneran en el build
+para carga instantánea (`<100 ms`, sin arrancar Pyodide), y Pyodide se
+carga de forma diferida mediante `zipimport` de la stdlib solo al
+soltar archivos locales (`.project`, `.export`, `.xml`, `.pro`, `.lib`,
+`.exp`, `.zip`, `.compiled-library`) íntegramente en su navegador. La
+interfaz ISA-101.01 de 4 barras sigue a `open-smc2` con 7 pestañas
+(`POUs`, `Globales`, `Tipos de Datos`, `Referencias`, `Hardware`,
+`Tareas`, `Avisos`), un Explorador de Bloques que despacha cada POU
+automáticamente, tarjetas de peldaños LD/FBD IEC 61131-3 a ancho
+completo (`Copy PNG`), tarjeta SFC con tablas `Steps & Transitions`,
+tarjeta ST con resaltado de sintaxis (`Copy` / `Download .st`), SVGs
+claro/oscuro con variables CSS y la costura inicial de simulador
+`applySimOverlay(svgEl, stateMap)` prevista para CD4.
 
-`scripts/build_pages.py` construye el wheel + `manifest.json` + `web/`
-en `dist_pages/`, añade un sufijo determinista `?v=<asset_hash>` a los
+`scripts/build_pages.py` construye el wheel + `manifest.json` +
+`demos/*.prebuilt.json` + `web/` en `dist_pages/`, añade un sufijo
+determinista `?v=<asset_hash>` (incluyendo el hash del wheel) a los
 enlaces CSS/JS locales y a las importaciones de módulos ES (registrado
 en `manifest.json`), y `.github/workflows/pages.yml` lo publica.
 

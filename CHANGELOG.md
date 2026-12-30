@@ -4,6 +4,44 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.3.2] — 2026-12-30
+
+### Changed — CD3.7–CD3.13b: `open-smc2` visual parity, instant demos & schematic upgrades
+
+- **Elder-sibling 4-bar ISA-101.01 Web UI (`open-smc2` / `open-zap`):**
+  Restructured Bar 4 into 7 project-level tabs (`POUs`, `Globals`,
+  `Data Types`, `Cross-Reference`, `Hardware`, `Tasks`, `Warnings`)
+  with a balanced 3-column dossier header, live filter bar, and
+  pure-POU flush Block Explorer that auto-dispatches each POU to its
+  native renderer (`NWL`, `SFC`, `CFC`, or `ST`).
+- **ISA-101 typography, color & padding parity:** Updated
+  `web/styles/tokens.css` and `web/styles/layout.css` to match the
+  canonical palette and switched embedded SVGs (`svg_common.py`) to
+  Dark/Light CSS custom properties (`--svg-*`) with Light hex
+  fallbacks for standalone `.svg` exports.
+- **Full-width IEC 61131-3 NWL Rung Cards:** Added
+  `render_nwl_networks(pou)` (`svg_nwl.py`), dynamic FB box width,
+  left-rail and inter-box operand clearance, `Copy PNG` (2× HiDPI
+  canvas with resolved CSS variables), and collapsible
+  `Local Variables (N)` disclosures.
+- **IEC 61131-3 Table 40/42 SFC parity & SFC Card:** Sharp `rx=0`
+  steps, `#2563EB` initial step double border, `32×4` transition
+  crossbars, split `[Qualifier | Action]` blocks, solid upward
+  loop-back jump arrows, and the `open-zap`-style SFC Card with dual
+  `Steps & Transitions` tables.
+- **ST Code Visualizer:** Added Section 3b Light/Dark syntax
+  highlighting (zero `innerHTML`) inside a `.rung-card` with `Copy`
+  and `#2563EB` `Download .st` buttons plus collapsible
+  `Local Variables (N)`.
+- **Instant pre-baked demos & faster lazy Pyodide:** `build_pages.py`
+  pre-bakes `dist_pages/demos/*.prebuilt.json` (`<100 ms` load, zero
+  Pyodide boot on initial load or demo switch), removes `micropip` in
+  favor of stdlib `zipimport`, and hashes the wheel into `asset_hash`
+  for automatic cache busting on Python renderer changes.
+- **Docs:** Synced `docs/design_guidelines.md` to the canonical
+  companion suite specification (plus Section 7 for `open-codito`
+  simulator seams and architecture guardrails).
+
 ## [0.3.1] — 2026-12-30
 
 ### Added — CD3.5: deterministic Pages cache busting
