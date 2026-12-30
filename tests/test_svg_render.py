@@ -17,6 +17,7 @@ from open_co3.render import (
     export_svgs,
     render_cfc_svg,
     render_device_tree_svg,
+    render_nwl_networks,
     render_nwl_svg,
     render_pou_svg,
     render_sfc_svg,
@@ -248,3 +249,64 @@ def test_export_svgs_names_are_traversal_safe(tmp_path: pathlib.Path) -> None:
         assert (tmp_path / name).exists()
     assert not (tmp_path.parent / "evil.svg").exists()
     assert not (tmp_path.parent / "proj.svg").exists()
+
+
+def test_render_nwl_networks_cards_and_dedup_en() -> None:
+    nwl = {
+        "mode": "Ld",
+        "networks": 2,
+        "network_details": [
+            {
+                "index": 1,
+                "title": "Scale analog",
+                "out_commented": False,
+                "contacts": [],
+                "coils": [],
+                "fb_calls": [],
+                "operations": [
+                    {
+                        "box_type": "DINT_TO_REAL",
+                        "en": True,
+                        "eno": True,
+                        "inputs": {"EN": "RAIL", "IN": "iRaw"},
+                        "outputs": {"ENO": "", "OUT": "rVal"},
+                        "id": 1,
+                    },
+                    {
+                        "box_type": "DIV",
+                        "en": True,
+                        "eno": True,
+                        "inputs": {"EN": "DINT_TO_REAL(iRaw)", "IN1": "rVal", "IN2": "10.0"},
+                        "outputs": {"ENO": "", "OUT": "rScaled"},
+                        "id": 2,
+                    },
+                ],
+            },
+            {
+                "index": 2,
+                "title": "Alarm latch",
+                "out_commented": False,
+                "contacts": [{"operand": "xFault", "kind": "NO", "id": 3}],
+                "coils": [{"operand": "xAlarm", "kind": "SET", "id": 4}],
+                "fb_calls": [],
+                "operations": [],
+            },
+        ],
+    }
+    pou = PouInfo(name="ScalePou", pou_type="program", language="LD", nwl=nwl)
+    cards = render_nwl_networks(pou)
+    assert len(cards) == 2
+    assert cards[0]["index"] == 1 and cards[0]["title"] == "Scale analog"
+    assert cards[1]["index"] == 2 and cards[1]["commented"] is False
+    for card in cards:
+        root = ET.fromstring(card["svg"])
+        assert "<title>" not in card["svg"]
+        assert "aria-label" in root.attrib
+        assert "lad-svg" in root.attrib.get("class", "")
+    # No duplicate EN pin labels on DINT_TO_REAL or DIV.
+    svg1 = ET.fromstring(cards[0]["svg"])
+    en_texts = [el.text for el in svg1.iter("{http://www.w3.org/2000/svg}text") if el.text == "EN"]
+    assert len(en_texts) == 2
+    assert "DINT_TO_REAL(iRaw)" not in cards[0]["svg"]
+    # SET coil renders modifier 'S' inside arcs.
+    assert ">S<" in cards[1]["svg"]

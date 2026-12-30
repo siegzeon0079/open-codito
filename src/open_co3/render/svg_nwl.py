@@ -14,9 +14,13 @@ from typing import Any
 from ..ir.graphs import IdSequencer, iter_pou_nodes
 from ..ir.models import PouInfo
 from .svg_common import (
+    BOX_BG,
+    BOX_HDR,
+    COIL_MOD,
     MARGIN,
     STRUCTURE,
     TEXT_MUTED,
+    clip,
     line,
     rect,
     section_label,
@@ -25,18 +29,43 @@ from .svg_common import (
     text,
 )
 
-RAIL_X = 40.0
-CELL_W = 96.0
-BOX_W = 150.0
-PIN_H = 16
-BOX_TOP = 30
+MIN_LAD_WIDTH = 920.0
+RAIL_L = 32.0
+BOX_W = 148.0
+BOX_HDR_H = 24
+PIN_H = 20
+BOX_GAP = 104.0
+CONTACT_STEP = 96.0
+COIL_SPACING = 88.0
+TAG_CLIP = 22
+
+_COIL_MODS = {
+    "SET": "S", "S": "S", "RESET": "R", "R": "R",
+    "NEG": "/", "NOT": "/", "P": "P", "R_TRIG": "P", "N": "N", "F_TRIG": "N",
+}
+
+
+def _box_pins(rec: dict[str, Any]) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
+    """Deduplicate EN/ENO so boxes never emit duplicate EN/ENO pin rows."""
+    raw_in = list((rec.get("inputs") or {}).items())
+    raw_out = list((rec.get("outputs") or {}).items())
+    inputs = [(str(k), str(v or "")) for k, v in raw_in if str(k).upper() != "EN"]
+    outputs = [(str(k), str(v or "")) for k, v in raw_out if str(k).upper() != "ENO"]
+    en_op = next((str(v or "") for k, v in raw_in if str(k).upper() == "EN"), "")
+    eno_op = next((str(v or "") for k, v in raw_out if str(k).upper() == "ENO"), "")
+    if rec.get("en") or any(str(k).upper() == "EN" for k, _ in raw_in):
+        inputs.insert(0, ("EN", en_op))
+    if rec.get("eno") or any(str(k).upper() == "ENO" for k, _ in raw_out):
+        outputs.insert(0, ("ENO", eno_op))
+    return inputs, outputs
 
 
 def _net_height(net: dict[str, Any]) -> int:
-    """Vertical space for one network band (title, rung, boxes, annotations)."""
+    """Vertical space for one network band (rails, boxes, annotations)."""
     boxes = list(net.get("fb_calls") or []) + list(net.get("operations") or [])
-    pins = max((max(len(b.get("inputs") or {}), len(b.get("outputs") or {})) for b in boxes), default=0)
-    height = 92 + PIN_H * pins
+    max_pins = max((max(len(_box_pins(b)[0]), len(_box_pins(b)[1])) for b in boxes), default=0)
+    below_ry = max(48, (max_pins - 1) * PIN_H + 34) if max_pins else 48
+    height = 72 + below_ry
     if net.get("rungs"):
         height += 20
     height += 18 * len(net.get("parallel_branches") or [])
@@ -49,58 +78,69 @@ def _segment(x0: float, y0: float, x1: float, y1: float, wid: str) -> str:
 
 
 def _contact(cx: float, ry: float, rec: dict[str, Any], nid: str, tg: str) -> list[str]:
-    """One contact symbol (NO plain bars, NC with a diagonal slash)."""
+    """IEC 61131-3 contact: flush 24px vertical bars, diagonal slash for NC."""
     kind = str(rec.get("kind") or "NO").upper()
     operand = str(rec.get("operand") or "")
     out = [f"<g{sim_attrs(node_id=nid, tag=tg)}>"]
-    out.append(line(cx - 12, ry - 14, cx - 12, ry + 14))
-    out.append(line(cx + 12, ry - 14, cx + 12, ry + 14))
+    out.append(line(cx - 12, ry - 12, cx - 12, ry + 12, sw=2))
+    out.append(line(cx + 12, ry - 12, cx + 12, ry + 12, sw=2))
     if kind in ("NC", "NOT"):
-        out.append(line(cx - 12, ry + 12, cx + 12, ry - 12))
-    out.append(text(cx, ry - 22, operand, size=11, anchor="middle", extra=sim_attrs(tag=operand)))
+        out.append(line(cx - 11, ry + 11, cx + 11, ry - 11, sw=1.5))
+    out.append(text(cx, ry - 20, clip(operand, TAG_CLIP), size=11, anchor="middle", extra=sim_attrs(tag=operand)))
     out.append("</g>")
     return out
 
 
 def _coil(cx: float, ry: float, rec: dict[str, Any], nid: str, tg: str) -> list[str]:
-    """One coil symbol (twin arcs, kind letter for SET/RESET/edge coils)."""
+    """IEC 61131-3 coil: twin curved arcs with modifier letter centered inside."""
     kind = str(rec.get("kind") or "OUT").upper()
     operand = str(rec.get("operand") or "")
+    mod = _COIL_MODS.get(kind, "")
+    arc = f'fill="none" stroke="{STRUCTURE}" stroke-width="2"'
     out = [f"<g{sim_attrs(node_id=nid, tag=tg)}>"]
-    arc = f'fill="none" stroke="{STRUCTURE}" stroke-width="1.5"'
-    out.append(f'<path d="M {cx - 10:.0f} {ry - 14:.0f} q 14 14 0 28" {arc}/>')
-    out.append(f'<path d="M {cx + 10:.0f} {ry - 14:.0f} q -14 14 0 28" {arc}/>')
-    if kind != "OUT":
-        out.append(text(cx, ry + 30, kind, size=10, fill=TEXT_MUTED, anchor="middle"))
-    out.append(text(cx, ry - 22, operand, size=11, anchor="middle", extra=sim_attrs(tag=operand)))
+    out.append(f'<path d="M {cx - 9:.0f} {ry - 12:.0f} q -10 12 0 24" {arc}/>')
+    out.append(f'<path d="M {cx + 9:.0f} {ry - 12:.0f} q 10 12 0 24" {arc}/>')
+    if mod:
+        out.append(text(cx, ry + 4, mod, size=11, fill=COIL_MOD, anchor="middle"))
+    out.append(text(cx, ry - 20, clip(operand, TAG_CLIP), size=11, anchor="middle", extra=sim_attrs(tag=operand)))
     out.append("</g>")
     return out
 
 
 def _box(bx: float, ry: float, rec: dict[str, Any], nid: str, tg: str) -> list[str]:
-    """An inline FB/operator box with named input/output pin rows."""
-    inputs = list((rec.get("inputs") or {}).items())
-    outputs = list((rec.get("outputs") or {}).items())
-    if rec.get("en"):
-        inputs.insert(0, ("EN", ""))
-    if rec.get("eno"):
-        outputs.insert(0, ("ENO", ""))
-    bh = BOX_TOP + PIN_H * max(len(inputs), len(outputs))
-    by = ry - bh / 2
+    """IEC 61131-3 FB/operator box with shaded header and external operand tags."""
+    inputs, outputs = _box_pins(rec)
+    rows = max(1, max(len(inputs), len(outputs)))
+    bh = BOX_HDR_H + rows * PIN_H + 8
+    by = ry - BOX_HDR_H - 12  # Align EN/ENO (row 0) dead flush with rung wire ry.
     out = [f"<g{sim_attrs(node_id=nid, tag=tg)}>"]
-    out.append(rect(bx, by, BOX_W, bh, rx=3))
-    out.append(text(bx + BOX_W / 2, by + 17, rec.get("box_type") or "FB", size=12, anchor="middle"))
     if rec.get("instance"):
-        out.append(text(bx + BOX_W / 2, by + 30, rec.get("instance"), size=10, fill=TEXT_MUTED, anchor="middle"))
+        out.append(text(bx + BOX_W / 2, by - 6, str(rec["instance"]), size=10, fill=TEXT_MUTED, anchor="middle"))
+    out.append(rect(bx, by, BOX_W, bh, fill=BOX_BG, rx=3))
+    out.append(rect(bx, by, BOX_W, BOX_HDR_H, fill=BOX_HDR, rx=0))
+    out.append(line(bx, by + BOX_HDR_H, bx + BOX_W, by + BOX_HDR_H, sw=1))
+    out.append(text(bx + BOX_W / 2, by + 16, str(rec.get("box_type") or "FB"), size=12, anchor="middle"))
     for i, (pin, operand) in enumerate(inputs):
-        py = by + BOX_TOP + 10 + i * PIN_H
-        out.append(line(bx, py, bx - 6, py))
-        label = f"{pin}={operand}" if operand else str(pin)
-        out.append(text(bx + 8, py + 4, label, size=10, extra=sim_attrs(tag=operand) if operand else ""))
-    for i, (pin, _operand) in enumerate(outputs):
-        py = by + BOX_TOP + 10 + i * PIN_H
-        out.append(line(bx + BOX_W, py, bx + BOX_W + 6, py))
-        out.append(text(bx + BOX_W - 8, py + 4, pin, size=10, anchor="end"))
+        py = by + BOX_HDR_H + 12 + i * PIN_H
+        out.append(line(bx, py, bx - 10, py, sw=1.5))
+        out.append(text(bx + 7, py + 4, pin, size=10))
+        skip = pin.upper() == "EN" and (operand.upper() in ("", "RAIL") or "(" in operand)
+        if operand and not skip:
+            out.append(
+                text(bx - 14, py + 4, clip(operand, TAG_CLIP), size=10, anchor="end", extra=sim_attrs(tag=operand))
+            )
+    for i, (pin, operand) in enumerate(outputs):
+        py = by + BOX_HDR_H + 12 + i * PIN_H
+        out.append(line(bx + BOX_W, py, bx + BOX_W + 10, py, sw=1.5))
+        out.append(text(bx + BOX_W - 7, py + 4, pin, size=10, anchor="end"))
+        skip = pin.upper() == "ENO" and operand.upper() in ("", "RAIL")
+        if operand and not skip:
+            out.append(
+                text(
+                    bx + BOX_W + 14, py + 4, clip(operand, TAG_CLIP),
+                    size=10, anchor="start", extra=sim_attrs(tag=operand),
+                )
+            )
     out.append("</g>")
     return out
 
@@ -117,8 +157,78 @@ def _net_ids(
     return out
 
 
+def _render_network_body(
+    net: dict[str, Any],
+    net_ids: dict[str, list[tuple[str, str, dict[str, Any]]]],
+    wires: IdSequencer,
+    top_y: float,
+) -> tuple[list[str], float, int]:
+    """Render one network rung (rails, contacts, boxes, right-aligned coils)."""
+    height = _net_height(net)
+    if net.get("out_commented"):
+        return [text(MARGIN, top_y + 28, "network commented out", size=11, fill=TEXT_MUTED)], MIN_LAD_WIDTH, 52
+
+    n_contacts = len(net_ids["contacts"])
+    n_boxes = len(net_ids["boxes"])
+    n_coils = len(net_ids["coils"])
+    content_right = RAIL_L + 40 + n_contacts * CONTACT_STEP + n_boxes * (BOX_W + BOX_GAP) + n_coils * COIL_SPACING + 90
+    width = max(MIN_LAD_WIDTH, content_right)
+    rail_r = width - 32.0
+    ry = top_y + 68.0
+    body = [
+        line(RAIL_L, top_y + 8, RAIL_L, top_y + height - 8, sw=2.5),
+        line(rail_r, top_y + 8, rail_r, top_y + height - 8, sw=2.5),
+    ]
+    prev_x, prev_nid = RAIL_L, "rail"
+    for nid, tg, rec in net_ids["contacts"]:
+        cx = prev_x + 56
+        body.append(_segment(prev_x, ry, cx - 12, ry, wires.next_wire_id(prev_nid, nid)))
+        body.extend(_contact(cx, ry, rec, nid, tg))
+        prev_x, prev_nid = cx + 12, nid
+    for nid, tg, rec in net_ids["boxes"]:
+        bx = prev_x + BOX_GAP
+        body.append(_segment(prev_x, ry, bx, ry, wires.next_wire_id(prev_nid, nid)))
+        body.extend(_box(bx, ry, rec, nid, tg))
+        prev_x, prev_nid = bx + BOX_W, nid
+    if n_coils:
+        first_coil_x = rail_r - 44.0 - (n_coils - 1) * COIL_SPACING
+        for idx, (nid, tg, rec) in enumerate(net_ids["coils"]):
+            cx = first_coil_x + idx * COIL_SPACING
+            body.append(_segment(prev_x, ry, cx - 14, ry, wires.next_wire_id(prev_nid, nid)))
+            body.extend(_coil(cx, ry, rec, nid, tg))
+            prev_x, prev_nid = cx + 14, nid
+    body.append(_segment(prev_x, ry, rail_r, ry, wires.next_wire_id(prev_nid, "end")))
+    for br in net.get("parallel_branches") or []:
+        joined = ", ".join(str(b) for b in (br.get("branches") or []))
+        label = f"parallel: {br.get('input', '')} -> {joined}"
+        body.append(text(MARGIN + 16, top_y + height - 28, label, size=10, fill=TEXT_MUTED))
+    if net.get("rungs"):
+        body.append(text(MARGIN + 16, top_y + height - 10, str(net["rungs"][0]), size=11, fill=TEXT_MUTED))
+    return body, width, height
+
+
+def render_nwl_networks(pou: PouInfo) -> list[dict[str, Any]]:
+    """Return one standalone IEC 61131-3 SVG card dict per NWL network."""
+    nets = list((pou.nwl or {}).get("network_details") or [])
+    ids: Iterator[tuple[str, str]] = iter(
+        (nid, tg) for nid, tg, _ in iter_pou_nodes(pou) if tg.startswith("nwl.")
+    )
+    wires = IdSequencer(pou.name)
+    out: list[dict[str, Any]] = []
+    for i, net in enumerate(nets):
+        idx = net.get("index", i + 1)
+        title = str(net.get("title") or "")
+        commented = bool(net.get("out_commented"))
+        net_ids = {"contacts": [], "coils": [], "boxes": []} if commented else _net_ids(net, ids)
+        elems, width, height = _render_network_body(net, net_ids, wires, 0.0)
+        label = f"{pou.name} Rung {idx}" + (f" - {title}" if title else "")
+        svg = svg_document(label, int(width), int(height), elems, css_class="logic-svg lad-svg")
+        out.append({"index": idx, "title": title, "commented": commented, "svg": svg})
+    return out
+
+
 def render_nwl_svg(pou: PouInfo) -> str:
-    """Render an NWL (LD/FBD) POU body as an ISA-101.01 SVG document."""
+    """Render an NWL (LD/FBD) POU body as a combined ISA-101.01 SVG document."""
     nets = list((pou.nwl or {}).get("network_details") or [])
     ids: Iterator[tuple[str, str]] = iter(
         (nid, tg) for nid, tg, _ in iter_pou_nodes(pou) if tg.startswith("nwl.")
@@ -126,43 +236,16 @@ def render_nwl_svg(pou: PouInfo) -> str:
     wires = IdSequencer(pou.name)
     mode = str((pou.nwl or {}).get("mode") or "?")
     body = section_label(MARGIN, 28, f"{pou.name} ({pou.language})", f"Mode: {mode} - {len(nets)} network(s)")
-    cur_y = 48
-    max_x = 640.0
-    for net in nets:
-        height = _net_height(net)
+    cur_y = 52.0
+    max_w = MIN_LAD_WIDTH
+    for i, net in enumerate(nets):
         title = str(net.get("title") or "")
-        head = f"N{net.get('index', '?')}" + (f" - {title}" if title else "")
+        head = f"N{net.get('index', i + 1)}" + (f" - {title}" if title else "")
         body.append(text(MARGIN, cur_y + 16, head, size=13))
-        if net.get("out_commented"):
-            body.append(text(MARGIN, cur_y + 34, "network commented out", size=11, fill=TEXT_MUTED))
-            cur_y += height
-            continue
-        net_ids = _net_ids(net, ids)
-        ry = float(cur_y + 52)
-        body.append(line(RAIL_X, ry - 12, RAIL_X, cur_y + height - 18, sw=3))
-        prev_x, prev_nid = RAIL_X, "rail"
-        for nid, tg, rec in net_ids["contacts"]:
-            cx = prev_x + 60
-            body.append(_segment(prev_x, ry, cx - 16, ry, wires.next_wire_id(prev_nid, nid)))
-            body.extend(_contact(cx, ry, rec, nid, tg))
-            prev_x, prev_nid = cx + 16, nid
-        for nid, tg, rec in net_ids["boxes"]:
-            bx = prev_x + 56
-            body.append(_segment(prev_x, ry, bx, ry, wires.next_wire_id(prev_nid, nid)))
-            body.extend(_box(bx, ry, rec, nid, tg))
-            prev_x, prev_nid = bx + BOX_W, nid
-        for nid, tg, rec in net_ids["coils"]:
-            cx = prev_x + 60
-            body.append(_segment(prev_x, ry, cx - 18, ry, wires.next_wire_id(prev_nid, nid)))
-            body.extend(_coil(cx, ry, rec, nid, tg))
-            prev_x, prev_nid = cx + 18, nid
-        body.append(_segment(prev_x, ry, prev_x + 40, ry, wires.next_wire_id(prev_nid, "end")))
-        max_x = max(max_x, prev_x + 60)
-        for br in net.get("parallel_branches") or []:
-            joined = ", ".join(str(b) for b in (br.get("branches") or []))
-            label = f"parallel: {br.get('input', '')} -> {joined}"
-            body.append(text(MARGIN, cur_y + height - 30, label, size=10, fill=TEXT_MUTED))
-        if net.get("rungs"):
-            body.append(text(MARGIN, cur_y + height - 8, net["rungs"][0], size=11, fill=TEXT_MUTED))
-        cur_y += height
-    return svg_document(f"{pou.name} NWL", int(max_x), int(cur_y + 20), body)
+        commented = bool(net.get("out_commented"))
+        net_ids = {"contacts": [], "coils": [], "boxes": []} if commented else _net_ids(net, ids)
+        elems, width, height = _render_network_body(net, net_ids, wires, cur_y + 22)
+        body.extend(elems)
+        max_w = max(max_w, width)
+        cur_y += height + 30
+    return svg_document(f"{pou.name} NWL", int(max_w), int(cur_y + 16), body)

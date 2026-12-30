@@ -16,13 +16,14 @@ from ..ir.graphs import sanitize
 from ..ir.models import PouInfo, ProjectSummary
 from .svg_cfc import render_cfc_svg
 from .svg_device_tree import render_device_tree_svg
-from .svg_nwl import render_nwl_svg
+from .svg_nwl import render_nwl_networks, render_nwl_svg
 from .svg_sfc import render_sfc_svg
 
 __all__ = [
     "export_svgs",
     "render_cfc_svg",
     "render_device_tree_svg",
+    "render_nwl_networks",
     "render_nwl_svg",
     "render_pou_svg",
     "render_sfc_svg",
