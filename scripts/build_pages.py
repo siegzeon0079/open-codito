@@ -90,7 +90,7 @@ def prebake_demos(out: pathlib.Path, asset_hash: str) -> dict[str, str]:
     """Pre-inspect every built-in demo and write ``*.prebuilt.json``."""
     from open_co3.inspect import inspect_path
     from open_co3.ir.serialize import json_payload
-    from open_co3.render import render_device_tree_svg, render_pou_svg
+    from open_co3.render import render_device_tree_svg, render_nwl_networks, render_pou_svg
     from open_co3.xref import build_xref
 
     demos_out = out / "demos"
@@ -102,16 +102,22 @@ def prebake_demos(out: pathlib.Path, asset_hash: str) -> dict[str, str]:
         summaries = inspect_path(path, recover_strings=True)
         payload = json_payload(summaries, xref=build_xref(summaries))
         svgs: dict[str, str] = {}
+        rungs: dict[str, list[dict[str, object]]] = {}
         for pi, summary in enumerate(summaries):
             for pou in summary.pous:
                 svgs[f"{pi}:{pou.name}"] = render_pou_svg(pou) or ""
+                if isinstance(pou.nwl, dict) and pou.nwl.get("network_details"):
+                    rungs[f"{pi}:{pou.name}"] = render_nwl_networks(pou)
             try:
                 svgs[f"{pi}:__device__"] = render_device_tree_svg(summary) or ""
             except Exception:
                 svgs[f"{pi}:__device__"] = ""
         out_name = f"{path.name}.prebuilt.json"
         (demos_out / out_name).write_text(
-            json.dumps({"payload": payload, "errors": [], "svgs": svgs}, separators=(",", ":")),
+            json.dumps(
+                {"payload": payload, "errors": [], "svgs": svgs, "rungs": rungs},
+                separators=(",", ":"),
+            ),
             encoding="utf-8",
         )
         prebuilt[path.name] = f"demos/{out_name}?v={asset_hash}"

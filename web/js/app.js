@@ -15,13 +15,14 @@ import {
     renderWarningsPanel,
     renderXrefPanel,
 } from "./ui_panels.js";
+import { renderRungCards } from "./ui_rungs.js";
 import { applyI18n } from "./i18n.js";
 
 const PREFS = "open-codito-";
 const DEMOS = { conveyor: "conveyor_demo.xml", pump: "pump_station.exp" };
 const DEFAULT_DEMO = "conveyor";
 
-const state = { payload: null, errors: [], counts: null, activeTab: "svg", userPicked: false };
+const state = { payload: null, errors: [], counts: null, activeTab: "svg", rungsMode: false, userPicked: false };
 
 const els = {
     statusBanner: document.getElementById("status-banner"),
@@ -44,6 +45,7 @@ const els = {
     xrefView: document.getElementById("xref-view"),
     warningsView: document.getElementById("warnings-view"),
     canvasHost: document.getElementById("canvas-host"),
+    rungsView: document.getElementById("rungs-view"),
 };
 
 const canvas = createCanvas(els.canvasHost);
@@ -111,7 +113,7 @@ function updatePaneHeader(title, typeLabel, langLabel) {
     els.paneType.hidden = !typeLabel;
     els.paneLang.textContent = langLabel || "";
     els.paneLang.hidden = !langLabel;
-    els.canvasTools.hidden = state.activeTab !== "svg";
+    els.canvasTools.hidden = state.activeTab !== "svg" || state.rungsMode;
     els.paneHeader.hidden = false;
 }
 
@@ -173,9 +175,7 @@ function setLang(lang) {
 }
 
 function wireShell() {
-    document.getElementById("btn-theme").addEventListener("click", () => {
-        setTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark");
-    });
+    document.getElementById("btn-theme").addEventListener("click", () => setTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark"));
     document.getElementById("btn-layout-classic").addEventListener("click", () => setLayout("classic"));
     document.getElementById("btn-layout-compact").addEventListener("click", () => setLayout("compact"));
     document.getElementById("btn-lang-en").addEventListener("click", () => setLang("en"));
@@ -194,7 +194,7 @@ function wireTabs() {
             document.querySelectorAll(".panel").forEach((panel) => {
                 panel.classList.toggle("active", panel.id === `panel-${state.activeTab}`);
             });
-            els.canvasTools.hidden = state.activeTab !== "svg";
+            els.canvasTools.hidden = state.activeTab !== "svg" || state.rungsMode;
         });
     });
 }
@@ -329,16 +329,26 @@ async function selectPou(projectIndex, pou) {
     renderDeclPanel(els.declView, pou);
     updateTabCounts(state.counts, pou);
     markSelectedTreeItem(els.tree, projectIndex, pou.name);
+    state.rungsMode = Boolean(pou.nwl && pou.nwl.network_details && pou.nwl.network_details.length);
     updatePaneHeader(pou.name, pou.pou_type || "POU", pou.language || "");
     applyFilter();
+    if (state.rungsMode) {
+        els.canvasHost.hidden = true;
+        els.rungsView.hidden = false;
+        try {
+            renderRungCards(els.rungsView, await bridge.pouRungs(projectIndex, pou.name), pou);
+        } catch (err) {
+            renderRungCards(els.rungsView, [], pou);
+            setStatus(`Rendering failed: ${err.message || err}`, "fail");
+        }
+        return;
+    }
+    els.rungsView.hidden = true;
+    els.canvasHost.hidden = false;
     try {
         const svg = await bridge.pouSvg(projectIndex, pou.name);
-        if (svg) {
-            canvas.setSvg(svg);
-        } else {
-            canvas.clear();
-            canvas.message(`${pou.name} has no graphical body (language: ${pou.language || "unknown"}).`);
-        }
+        if (svg) canvas.setSvg(svg);
+        else { canvas.clear(); canvas.message(`${pou.name} has no graphical body (language: ${pou.language || "unknown"}).`); }
     } catch (err) {
         canvas.clear();
         canvas.message(`Rendering failed: ${err.message || err}`);
@@ -350,16 +360,15 @@ async function selectProject(projectIndex) {
     renderDeclPanel(els.declView, null);
     updateTabCounts(state.counts, null);
     markSelectedTreeItem(els.tree, projectIndex, null);
+    state.rungsMode = false;
+    els.rungsView.hidden = true;
+    els.canvasHost.hidden = false;
     const proj = state.payload && state.payload.projects && state.payload.projects[projectIndex];
     updatePaneHeader((proj && proj.source) || "Device Tree", "Project", "TREE");
     try {
         const svg = await bridge.deviceSvg(projectIndex);
-        if (svg) {
-            canvas.setSvg(svg);
-        } else {
-            canvas.clear();
-            canvas.message("No device tree information in this project.");
-        }
+        if (svg) canvas.setSvg(svg);
+        else { canvas.clear(); canvas.message("No device tree information in this project."); }
     } catch (err) {
         canvas.clear();
         canvas.message(`Rendering failed: ${err.message || err}`);
