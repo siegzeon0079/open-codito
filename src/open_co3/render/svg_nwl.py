@@ -240,8 +240,16 @@ def _render_network_body(
     return body, width, height
 
 
-def render_nwl_networks(pou: PouInfo) -> list[dict[str, Any]]:
+def render_nwl_networks(pou: PouInfo, view_mode: str = "auto") -> list[dict[str, Any]]:
     """Return one standalone IEC 61131-3 SVG card dict per NWL network."""
+    is_fbd = view_mode == "fbd" or (
+        view_mode == "auto"
+        and ((pou.language or "").upper() == "FBD" or str((pou.nwl or {}).get("mode") or "").lower() == "fbd")
+    )
+    if is_fbd:
+        from .svg_fbd import render_fbd_networks
+
+        return render_fbd_networks(pou)
     nets = list((pou.nwl or {}).get("network_details") or [])
     ids: Iterator[tuple[str, str]] = iter(
         (nid, tg) for nid, tg, _ in iter_pou_nodes(pou) if tg.startswith("nwl.")
