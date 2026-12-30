@@ -4,6 +4,28 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.3.3] — 2026-12-30
+
+### Changed — CD3.14–CD3.15b: CFC grid parity, true FBD renderer & LAD/FBD/ST toggles
+
+- **CFC Grid Layout Parity (`svg_cfc.py`):** Origin-normalized `22×22`
+  grid scaling (with pixel-unit fallback capped at `3600×2600`), sharp
+  `rx="0"` opaque IEC 61131-3 boxes with shaded headers and dynamic
+  widths, orthogonal wire layering behind blocks with `12px` pin stubs,
+  and bottom feedback-loop routing.
+- **True IEC 61131-3 FBD Renderer & NWL-to-ST Lowering (`svg_fbd.py`,
+  `svg_nwl.py`):** Dedicated FBD renderer (no power rails or curved
+  coils, direct single-contact wiring, sharp `&` gates, tangent
+  `<circle>` inversion bubbles, rectangular assignment boxes `=`, `S`,
+  `R`, `/=`, `P`, `N`) plus `nwl_to_st(pou)` lowering and
+  `view_mode="auto"|"lad"|"fbd"`.
+- **Web Viewer Language Toggles & GVL Parity (`web/`,
+  `scripts/build_pages.py`):** Bar 4 bulk toggle (`Default | All LAD |
+  All FBD | All ST`), per-POU `#pane-header` toggle (`LAD | FBD | ST`)
+  on NWL POUs, multi-view pre-baking in `*.prebuilt.json`, and
+  consistent GVL counts between Bar 3 and Bar 4 (listing empty GVLs in
+  the Globals table).
+
 ## [0.3.2] — 2026-12-30
 
 ### Changed — CD3.7–CD3.13b: `open-smc2` visual parity, instant demos & schematic upgrades

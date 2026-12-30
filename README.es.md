@@ -40,7 +40,8 @@ código de proyecto:
   NWL/CFC/SFC y llamadas de tarea, con banderas de declaraciones sin
   uso.
 - **Renderizado SVG ISA-101.01** (`--svg <dir>`): dibujos deterministas
-  de ladder/FBD, CFC, SFC y árboles de dispositivos, listos para el
+  de ladder, FBD IEC 61131-3 real (con conversión NWL a ST), CFC con
+  cuadrícula normalizada, SFC y árboles de dispositivos, listos para el
   simulador gracias a las costuras `data-sim-*`.
 - **Rutas alternativas que nunca fallan de forma dura**: paquetes
   `.projectarchive`, punteros Git LFS, avisos 7z/Rar, tablas de cadenas
@@ -91,10 +92,10 @@ soltar archivos locales (`.project`, `.export`, `.xml`, `.pro`, `.lib`,
 interfaz ISA-101.01 de 4 barras sigue a `open-smc2` con 7 pestañas
 (`POUs`, `Globales`, `Tipos de Datos`, `Referencias`, `Hardware`,
 `Tareas`, `Avisos`), un Explorador de Bloques que despacha cada POU
-automáticamente, tarjetas de peldaños LD/FBD IEC 61131-3 a ancho
-completo (`Copy PNG`), tarjeta SFC con tablas `Steps & Transitions`,
-tarjeta ST con resaltado de sintaxis (`Copy` / `Download .st`), SVGs
-claro/oscuro con variables CSS y la costura inicial de simulador
+automáticamente, selectores globales y por POU (`LAD | FBD | ST`) para
+POUs NWL, tarjetas de peldaños LD/FBD IEC 61131-3 a ancho completo
+(`Copy PNG`), tarjeta SFC con tablas `Steps & Transitions`, tarjeta ST
+con resaltado de sintaxis (`Copy` / `Download .st`), SVGs claro/oscuro con variables CSS y la costura inicial de simulador
 `applySimOverlay(svgEl, stateMap)` prevista para CD4.
 
 `scripts/build_pages.py` construye el wheel + `manifest.json` +
