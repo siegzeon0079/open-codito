@@ -61,32 +61,25 @@ export function renderTree(container, payload, handlers) {
                 badges.appendChild(el("span", "badge badge-fault", `${project.warnings.length} warn`));
             }
             head.appendChild(badges);
+            head.dataset.project = String(pi);
+            head.dataset.kind = "project";
             head.addEventListener("click", () => {
                 mark(head);
                 handlers.onProject(pi);
             });
             root.appendChild(head);
-        } else {
-            const list = sectionTitle(root, "Hardware");
-            const item = el("button", "tree-item");
-            item.appendChild(el("span", "", "Device Tree"));
-            item.appendChild(el("span", "badge", "TREE"));
-            item.dataset.filterText = "hardware device tree";
-            item.addEventListener("click", () => {
-                mark(item);
-                handlers.onProject(pi);
-            });
-            list.appendChild(item);
         }
 
         if (project.pous && project.pous.length) {
-            const list = sectionTitle(root, "POUs");
+            const list = multiProject ? sectionTitle(root, "POUs") : root.appendChild(el("ul", "tree-list"));
             project.pous.forEach((pou) => {
                 const item = el("button", "tree-item");
                 const nameSpan = el("span", "", pou.name);
                 nameSpan.title = pou.name;
                 item.appendChild(nameSpan);
                 item.appendChild(el("span", "badge", pou.language || "?"));
+                item.dataset.project = String(pi);
+                item.dataset.pou = pou.name;
                 item.dataset.filterText = `${pou.name} ${pou.language || ""} ${pou.pou_type || ""}`.toLowerCase();
                 item.addEventListener("click", () => {
                     mark(item);
@@ -94,6 +87,21 @@ export function renderTree(container, payload, handlers) {
                 });
                 list.appendChild(item);
             });
+        }
+
+        if (!multiProject) {
+            const list = sectionTitle(root, "Hardware");
+            const item = el("button", "tree-item");
+            item.appendChild(el("span", "", "Device Tree"));
+            item.appendChild(el("span", "badge", "TREE"));
+            item.dataset.project = String(pi);
+            item.dataset.kind = "project";
+            item.dataset.filterText = "hardware device tree";
+            item.addEventListener("click", () => {
+                mark(item);
+                handlers.onProject(pi);
+            });
+            list.appendChild(item);
         }
 
         const gvlEntries = Object.entries(project.gvls || {});
@@ -130,4 +138,15 @@ function infoRow(label, meta) {
     row.appendChild(el("span", "", label));
     row.appendChild(el("span", "", meta));
     return row;
+}
+
+export function markSelectedTreeItem(container, projectIndex, pouName) {
+    container.querySelectorAll(".selected").forEach((n) => n.classList.remove("selected"));
+    const p = String(projectIndex);
+    const match = Array.from(container.querySelectorAll("[data-project]")).find((n) =>
+        n.dataset.project === p && (pouName ? n.dataset.pou === pouName : n.dataset.kind === "project")
+    );
+    if (match) {
+        match.classList.add("selected");
+    }
 }
