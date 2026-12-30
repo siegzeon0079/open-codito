@@ -9,6 +9,7 @@ lowerable ST.
 from __future__ import annotations
 
 import pathlib
+import xml.etree.ElementTree as ET
 
 from open_co3.inspect import inspect_path
 from open_co3.render import cfc_to_st, nwl_to_st, render_device_tree_svg, render_nwl_networks, render_pou_svg
@@ -92,3 +93,41 @@ def test_demos_are_ascii_only() -> None:
     for path in DEMOS.iterdir():
         if path.is_file() and not path.name.endswith(".prebuilt.json"):
             assert path.read_bytes().isascii(), f"{path.name} must stay ASCII-only"
+
+
+def test_cfc_demos_have_no_overlapping_boxes_or_reverse_detours() -> None:
+    targets = [
+        ("packaging_line.export", "FlowSignalChain"),
+        ("conveyor_demo.xml", "CFC_Sorter"),
+    ]
+    for demo_file, pou_name in targets:
+        summary = inspect_path(DEMOS / demo_file, recover_strings=True)[0]
+        pou = next(p for p in summary.pous if p.name == pou_name)
+        svg = render_pou_svg(pou)
+        assert svg, f"{demo_file}:{pou_name} rendered empty SVG"
+        root = ET.fromstring(svg)
+        boxes: list[tuple[float, float, float, float]] = []
+        for g in root.iter():
+            if not g.tag.endswith("g") or not g.attrib.get("data-sim-node-id"):
+                continue
+            rects = [c for c in g if c.tag.endswith("rect") and c.attrib.get("width") != "100%"]
+            if rects:
+                r = rects[0]
+                x = float(r.attrib["x"])
+                y = float(r.attrib["y"])
+                boxes.append((x, y, x + float(r.attrib["width"]), y + float(r.attrib["height"])))
+        assert len(boxes) >= 6, f"{demo_file}:{pou_name}: expected element boxes, got {len(boxes)}"
+        for i in range(len(boxes)):
+            ax1, ay1, ax2, ay2 = boxes[i]
+            for j in range(i + 1, len(boxes)):
+                bx1, by1, bx2, by2 = boxes[j]
+                overlaps = ax1 < bx2 and ax2 > bx1 and ay1 < by2 and ay2 > by1
+                assert not overlaps, f"{demo_file}:{pou_name}: box {i} overlaps box {j}"
+        for pl in root.iter():
+            if not pl.tag.endswith("polyline") or not pl.attrib.get("data-sim-wire-id"):
+                continue
+            pts = [tuple(map(float, pair.split(","))) for pair in pl.attrib["points"].split()]
+            xs = [p[0] for p in pts]
+            assert all(xs[k] <= xs[k + 1] for k in range(len(xs) - 1)), (
+                f"{demo_file}:{pou_name}: reverse detour wire {pl.attrib['data-sim-wire-id']}: {pts}"
+            )
