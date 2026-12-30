@@ -85,6 +85,12 @@
     <button class="tab" data-tab="hardware" type="button"><span data-i18n="tabHardware">Hardware</span></button>
     <button class="tab" data-tab="tasks" type="button"><span data-i18n="tabTasks">Tasks</span> <span class="tab-count" id="tab-count-tasks"></span></button>
     <button class="tab" data-tab="warnings" type="button"><span data-i18n="tabWarnings">Warnings</span> <span class="tab-count" id="tab-count-warnings"></span></button>
+    <div id="bulk-view-seg" class="seg tabs-right" role="group" aria-label="Bulk view mode">
+      <button type="button" class="active" data-bulk-view="auto" data-i18n="viewDefault">Default</button>
+      <button type="button" data-bulk-view="lad" data-i18n="viewAllLad">All LAD</button>
+      <button type="button" data-bulk-view="fbd" data-i18n="viewAllFbd">All FBD</button>
+      <button type="button" data-bulk-view="st" data-i18n="viewAllSt">All ST</button>
+    </div>
   </div>
 
   <div id="workspace" class="workspace">
@@ -101,10 +107,17 @@
           <span id="pane-type" class="badge"></span>
           <span id="pane-lang" class="badge badge-lang"></span>
         </div>
-        <div id="canvas-tools" class="canvas-tools">
-          <button id="btn-zoom-out" class="btn" type="button" title="Zoom out">-</button>
-          <button id="btn-zoom-in" class="btn" type="button" title="Zoom in">+</button>
-          <button id="btn-zoom-reset" class="btn" type="button" title="Reset view" data-i18n="zoomReset">Reset</button>
+        <div class="pane-actions">
+          <div id="pou-view-seg" class="seg" role="group" aria-label="POU view mode" hidden>
+            <button type="button" data-pou-view="lad">LAD</button>
+            <button type="button" data-pou-view="fbd">FBD</button>
+            <button type="button" data-pou-view="st">ST</button>
+          </div>
+          <div id="canvas-tools" class="canvas-tools">
+            <button id="btn-zoom-out" class="btn" type="button" title="Zoom out">-</button>
+            <button id="btn-zoom-in" class="btn" type="button" title="Zoom in">+</button>
+            <button id="btn-zoom-reset" class="btn" type="button" title="Reset view" data-i18n="zoomReset">Reset</button>
+          </div>
         </div>
       </div>
       <section id="panel-pous" class="panel active">

@@ -20,12 +20,13 @@ const DEMOS = { conveyor: "conveyor_demo.xml", pump: "pump_station.exp" };
 const DEFAULT_DEMO = "conveyor";
 const byId = (id) => document.getElementById(id);
 
-const state = { payload: null, errors: [], counts: null, activeTab: "pous", pouMode: "canvas", activePou: null, hwLoaded: false, userPicked: false };
+const state = { payload: null, errors: [], counts: null, activeTab: "pous", pouMode: "canvas", activeProjectIndex: 0, activePou: null, bulkView: "auto", pouOverrides: {}, hwLoaded: false, userPicked: false };
 
 const els = {
     workspace: byId("workspace"), statusBanner: byId("status-banner"),
     dossierHeader: byId("dossier-header"), dossierTitle: byId("dossier-title"),
     dossierSub: byId("dossier-sub"), dossierFilter: byId("dossier-filter"),
+    bulkViewSeg: byId("bulk-view-seg"), pouViewSeg: byId("pou-view-seg"),
     paneHeader: byId("pane-header"), paneTitle: byId("pane-title"),
     paneType: byId("pane-type"), paneLang: byId("pane-lang"), canvasTools: byId("canvas-tools"),
     dropzone: byId("dropzone"), fileInput: byId("file-input"),
@@ -82,31 +83,52 @@ function computeCounts(payload, errors) {
 function updateTabCounts(c) {
     if (!c) return ["pous", "globals", "dut", "xref", "tasks", "warnings"].forEach((k) => setPill(`tab-count-${k}`, ""));
     setPill("tab-count-pous", `(${c.pous})`);
-    setPill("tab-count-globals", `(${c.gvlVars})`);
+    setPill("tab-count-globals", `(${c.gvlVars || c.gvls})`);
     setPill("tab-count-dut", `(${c.duts})`);
     setPill("tab-count-xref", `(${c.xref})`);
     setPill("tab-count-tasks", `(${c.tasks})`);
     setPill("tab-count-warnings", `(${c.warnings + c.errors})`);
 }
 
+const isNwlPou = (pou) => Boolean(pou && pou.nwl && pou.nwl.network_details && pou.nwl.network_details.length);
+
+function effectiveView(projectIndex, pou) {
+    const ov = state.pouOverrides[`${projectIndex}:${pou.name}`];
+    if (ov) return ov;
+    if (state.bulkView !== "auto") return state.bulkView;
+    return (pou.language || "").toUpperCase() === "FBD" ? "fbd" : "lad";
+}
+
 function syncPaneHeader() {
+    els.bulkViewSeg.hidden = state.activeTab !== "pous";
     if (state.activeTab === "hardware") {
         els.paneTitle.textContent = "Device Tree";
         els.paneType.textContent = "Project";
         els.paneType.hidden = false;
         els.paneLang.textContent = "TREE";
         els.paneLang.hidden = false;
+        els.pouViewSeg.hidden = true;
         els.canvasTools.hidden = false;
         els.paneHeader.hidden = false;
         return;
     }
-    if (state.activeTab !== "pous" || !state.activePou) { els.paneHeader.hidden = true; return; }
+    if (state.activeTab !== "pous" || !state.activePou) {
+        els.pouViewSeg.hidden = true;
+        els.paneHeader.hidden = true;
+        return;
+    }
     const p = state.activePou;
+    const nwl = isNwlPou(p);
     els.paneTitle.textContent = p.name;
     els.paneType.textContent = p.pou_type || "POU";
     els.paneType.hidden = false;
     els.paneLang.textContent = p.language || "";
     els.paneLang.hidden = !p.language;
+    els.pouViewSeg.hidden = !nwl;
+    if (nwl) {
+        const mode = effectiveView(state.activeProjectIndex, p);
+        els.pouViewSeg.querySelectorAll("[data-pou-view]").forEach((b) => b.classList.toggle("active", b.dataset.pouView === mode));
+    }
     els.canvasTools.hidden = state.pouMode !== "canvas";
     els.paneHeader.hidden = false;
 }
@@ -166,6 +188,17 @@ function wireShell() {
     byId("btn-lang-en").addEventListener("click", () => setLang("en"));
     byId("btn-lang-es").addEventListener("click", () => setLang("es"));
     els.dossierFilter.addEventListener("input", applyFilter);
+    els.bulkViewSeg.querySelectorAll("[data-bulk-view]").forEach((b) => b.addEventListener("click", () => {
+        state.bulkView = b.dataset.bulkView;
+        state.pouOverrides = {};
+        els.bulkViewSeg.querySelectorAll("[data-bulk-view]").forEach((x) => x.classList.toggle("active", x === b));
+        if (isNwlPou(state.activePou)) selectPou(state.activeProjectIndex, state.activePou);
+    }));
+    els.pouViewSeg.querySelectorAll("[data-pou-view]").forEach((b) => b.addEventListener("click", () => {
+        if (!state.activePou) return;
+        state.pouOverrides[`${state.activeProjectIndex}:${state.activePou.name}`] = b.dataset.pouView;
+        selectPou(state.activeProjectIndex, state.activePou);
+    }));
 }
 
 /* ---------- Tabs ---------- */
@@ -240,6 +273,7 @@ function wireCanvasTools() {
 async function applyResult(result) {
     state.payload = result.payload;
     state.errors = result.errors || [];
+    state.pouOverrides = {};
     state.hwLoaded = false;
     renderTree(els.tree, state.payload, { onProject: selectProject, onPou: selectPou });
     renderGlobalsPanel(els.globalsView, state.payload);
@@ -286,20 +320,35 @@ function setPouView(mode) {
 }
 
 async function selectPou(projectIndex, pou) {
+    state.activeProjectIndex = projectIndex;
     state.activePou = pou;
     markSelectedTreeItem(els.tree, projectIndex, pou.name);
-    const isNwl = Boolean(pou.nwl && pou.nwl.network_details && pou.nwl.network_details.length);
+    const isNwl = isNwlPou(pou);
     const isSfc = !isNwl && Boolean(pou.sfc);
     const isSt = !isNwl && !isSfc && !pou.cfc && Boolean(pou.st_code && pou.st_code.trim());
-    if (isNwl || isSfc) {
-        setPouView("rungs");
+    if (isNwl) {
+        const mode = effectiveView(projectIndex, pou);
         try {
-            if (isNwl) renderRungCards(els.rungsView, await bridge.pouRungs(projectIndex, pou.name), pou);
-            else renderSfcCard(els.rungsView, await bridge.pouSvg(projectIndex, pou.name), pou);
+            if (mode === "st") {
+                const stCode = await bridge.pouSt(projectIndex, pou.name);
+                setPouView("st");
+                renderStPanel(els.stView, pou, stCode);
+            } else {
+                const rungs = await bridge.pouRungs(projectIndex, pou.name, mode);
+                setPouView("rungs");
+                renderRungCards(els.rungsView, rungs, pou);
+            }
         } catch (err) {
             setStatus(`Rendering failed: ${err.message || err}`, "fail");
-            if (isNwl) renderRungCards(els.rungsView, [], pou);
+            setPouView("rungs");
+            renderRungCards(els.rungsView, [], pou);
         }
+        return;
+    }
+    if (isSfc) {
+        setPouView("rungs");
+        try { renderSfcCard(els.rungsView, await bridge.pouSvg(projectIndex, pou.name), pou); }
+        catch (err) { setStatus(`Rendering failed: ${err.message || err}`, "fail"); }
         return;
     }
     if (isSt) { setPouView("st"); renderStPanel(els.stView, pou); return; }
