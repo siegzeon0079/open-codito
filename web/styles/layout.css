@@ -244,6 +244,8 @@ body {
 .rung-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 12px; background: var(--bg-surface); border-bottom: 1px solid var(--border); font-size: 12px; }
 .rung-comment { color: var(--ink-secondary); font-weight: 400; }
 .rung-body { overflow-x: auto; background: var(--svg-canvas); }
+.sfc-body { display: flex; justify-content: center; padding: 14px; }
+.sfc-tables { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 12px; }
 .rung-body svg.lad-svg { width: 100%; height: auto; display: block; }
 .rung-body svg.wide-svg { width: auto; min-width: 100%; max-width: none; height: auto; display: block; }
 .disclosure { border: 1px solid var(--border); border-radius: 6px; overflow: hidden; background: var(--bg-elevated); }
@@ -302,6 +304,9 @@ html[data-layout="compact"] .tree-item { padding: 5px 8px; font-size: 12px; }
   .dossier-header { flex-wrap: wrap; }
   .dossier-kpis { flex-wrap: wrap; justify-content: flex-start; }
   .dossier-search { justify-content: flex-start; }
+}
+@media (max-width: 900px) {
+  .sfc-tables { grid-template-columns: 1fr; }
 }
 @media (max-width: 760px) {
   .workspace { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }

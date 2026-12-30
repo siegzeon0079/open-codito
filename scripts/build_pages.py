@@ -48,8 +48,8 @@ def _fail(message: str) -> None:
     raise SystemExit(f"[FAIL] build_pages: {message}")
 
 
-def compute_asset_hash(web: pathlib.Path = WEB) -> str:
-    """Return 8 hex chars of SHA-256 over sorted ``styles``/``js`` assets."""
+def compute_asset_hash(web: pathlib.Path = WEB, wheel: pathlib.Path | None = None) -> str:
+    """Return 8 hex chars of SHA-256 over sorted ``styles``/``js`` assets and wheel."""
     paths: list[pathlib.Path] = []
     for folder in ("styles", "js"):
         paths.extend(p for p in (web / folder).rglob("*") if p.is_file())
@@ -57,6 +57,8 @@ def compute_asset_hash(web: pathlib.Path = WEB) -> str:
     for path in sorted(paths, key=lambda p: p.relative_to(web).as_posix()):
         digest.update(path.relative_to(web).as_posix().encode("utf-8"))
         digest.update(path.read_bytes())
+    if wheel is not None:
+        digest.update(wheel.read_bytes())
     return digest.hexdigest()[:8]
 
 
@@ -146,8 +148,8 @@ def main() -> int:
     if OUT.exists():
         shutil.rmtree(OUT)
 
-    asset_hash = compute_asset_hash()
     wheel = build_wheel()
+    asset_hash = compute_asset_hash(WEB, wheel)
 
     try:
         from open_co3 import __version__

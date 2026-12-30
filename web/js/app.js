@@ -15,7 +15,7 @@ import {
     renderWarningsPanel,
     renderXrefPanel,
 } from "./ui_panels.js";
-import { renderRungCards } from "./ui_rungs.js";
+import { renderRungCards, renderSfcCard } from "./ui_rungs.js";
 import { applyI18n } from "./i18n.js";
 
 const PREFS = "open-codito-";
@@ -329,17 +329,20 @@ async function selectPou(projectIndex, pou) {
     renderDeclPanel(els.declView, pou);
     updateTabCounts(state.counts, pou);
     markSelectedTreeItem(els.tree, projectIndex, pou.name);
-    state.rungsMode = Boolean(pou.nwl && pou.nwl.network_details && pou.nwl.network_details.length);
+    const isNwl = Boolean(pou.nwl && pou.nwl.network_details && pou.nwl.network_details.length);
+    const isSfc = !isNwl && Boolean(pou.sfc);
+    state.rungsMode = isNwl || isSfc;
     updatePaneHeader(pou.name, pou.pou_type || "POU", pou.language || "");
     applyFilter();
     if (state.rungsMode) {
         els.canvasHost.hidden = true;
         els.rungsView.hidden = false;
         try {
-            renderRungCards(els.rungsView, await bridge.pouRungs(projectIndex, pou.name), pou);
+            if (isNwl) renderRungCards(els.rungsView, await bridge.pouRungs(projectIndex, pou.name), pou);
+            else renderSfcCard(els.rungsView, await bridge.pouSvg(projectIndex, pou.name), pou);
         } catch (err) {
-            renderRungCards(els.rungsView, [], pou);
             setStatus(`Rendering failed: ${err.message || err}`, "fail");
+            if (isNwl) renderRungCards(els.rungsView, [], pou);
         }
         return;
     }
