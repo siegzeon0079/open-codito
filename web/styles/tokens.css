@@ -26,6 +26,11 @@
   --accent-warn-border: #D97706;
   --accent-warn-bg: #FEF3C7;
   --code-bg: #F1F3F6;
+  --st-kw: #0550AE;
+  --st-cmt: #6B7280;
+  --st-num: #9A3412;
+  --st-str: #116329;
+  --st-op: #953800;
   --row-hover: #F7F8FA;
   --svg-canvas: #FFFFFF;
   --svg-wire: #525D6B;
@@ -71,6 +76,11 @@
   --accent-warn-border: #F59E0B;
   --accent-warn-bg: rgba(217, 119, 6, 0.22);
   --code-bg: #161A20;
+  --st-kw: #79C0FF;
+  --st-cmt: #8B949E;
+  --st-num: #FDBA74;
+  --st-str: #7EE787;
+  --st-op: #FFA657;
   --row-hover: #333C48;
   --svg-canvas: #2D3540;
   --svg-wire: #98A2B3;

@@ -33,6 +33,51 @@ export function renderEmpty(container, message) {
     container.appendChild(el("p", "empty-state", message));
 }
 
+const ST_KEYWORDS = [
+    "IF", "THEN", "ELSIF", "ELSE", "END_IF", "CASE", "OF", "END_CASE",
+    "FOR", "TO", "BY", "DO", "END_FOR", "WHILE", "END_WHILE", "REPEAT",
+    "UNTIL", "END_REPEAT", "RETURN", "EXIT", "AND", "OR", "XOR", "NOT",
+    "MOD", "VAR", "VAR_INPUT", "VAR_OUTPUT", "VAR_IN_OUT", "VAR_TEMP",
+    "VAR_GLOBAL", "CONSTANT", "END_VAR", "PROGRAM", "FUNCTION_BLOCK",
+    "FUNCTION", "END_PROGRAM", "END_FUNCTION_BLOCK", "END_FUNCTION",
+    "STRUCT", "END_STRUCT", "TYPE", "END_TYPE",
+];
+
+const ST_TOKEN_RE = new RegExp(
+    [
+        "(\\(\\*[\\s\\S]*?\\*\\)|\\/\\/[^\\n]*)",
+        "('(?:''|[^'])*'|\"(?:\"\"|[^\"])*\")",
+        `\\b(${ST_KEYWORDS.join("|")})\\b`,
+        "(\\bTRUE\\b|\\bFALSE\\b|\\bTIME#[^\\s;,)]+|\\bT#[^\\s;,)]+|\\b16#[0-9A-Fa-f_]+|\\b\\d+(?:\\.\\d+)?\\b)",
+        "(:=|=>|<=|>=|<>)",
+    ].join("|"),
+    "gi"
+);
+
+function appendHighlightedSt(pre, source) {
+    let last = 0;
+    ST_TOKEN_RE.lastIndex = 0;
+    let m;
+    while ((m = ST_TOKEN_RE.exec(source)) !== null) {
+        if (m.index > last) pre.appendChild(document.createTextNode(source.slice(last, m.index)));
+        const cls = m[1] ? "st-cmt" : m[2] ? "st-str" : m[3] ? "st-kw" : m[4] ? "st-num" : "st-op";
+        pre.appendChild(el("span", cls, m[0]));
+        last = ST_TOKEN_RE.lastIndex;
+    }
+    if (last < source.length) pre.appendChild(document.createTextNode(source.slice(last)));
+}
+
+function downloadSt(source, filename) {
+    const url = URL.createObjectURL(new Blob([source], { type: "text/plain;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
 export function renderStPanel(container, pou) {
     container.textContent = "";
     if (!pou) {
@@ -40,7 +85,30 @@ export function renderStPanel(container, pou) {
         return;
     }
     if (pou.st_code && pou.st_code.trim()) {
-        container.textContent = pou.st_code;
+        const toolbar = el("div", "st-toolbar");
+        const copyBtn = el("button", "btn", "Copy");
+        copyBtn.type = "button";
+        copyBtn.addEventListener("click", async () => {
+            const prev = copyBtn.textContent;
+            copyBtn.disabled = true;
+            try {
+                await navigator.clipboard.writeText(pou.st_code);
+                copyBtn.textContent = "Copied!";
+            } catch (_) {
+                copyBtn.textContent = "Error";
+            } finally {
+                setTimeout(() => { copyBtn.textContent = prev; copyBtn.disabled = false; }, 1500);
+            }
+        });
+        const dlBtn = el("button", "btn btn-primary", "Download .st");
+        dlBtn.type = "button";
+        dlBtn.addEventListener("click", () => downloadSt(pou.st_code, `${pou.name || "pou"}.st`));
+        toolbar.appendChild(copyBtn);
+        toolbar.appendChild(dlBtn);
+        const pre = el("pre", "st-code");
+        appendHighlightedSt(pre, pou.st_code);
+        container.appendChild(toolbar);
+        container.appendChild(pre);
         return;
     }
     if (pou.language === "ST" || pou.language === "IL") {
