@@ -59,7 +59,7 @@ function svgToPngBlob(svgEl) {
     });
 }
 
-async function copyRungPng(btn, svgEl, filename) {
+async function copySvgAsPng(btn, svgEl, filename) {
     const prev = btn.textContent;
     btn.disabled = true;
     try {
@@ -126,7 +126,7 @@ export function renderRungCards(container, rungs, pou) {
                 svgEl.classList.add(w > 1600 ? "wide-svg" : "lad-svg");
                 const copyBtn = el("button", "btn", "Copy PNG");
                 copyBtn.type = "button";
-                copyBtn.addEventListener("click", () => copyRungPng(copyBtn, svgEl, `rung-${rung.index}.png`));
+                copyBtn.addEventListener("click", () => copySvgAsPng(copyBtn, svgEl, `rung-${rung.index}.png`));
                 head.appendChild(copyBtn);
                 body.appendChild(svgEl);
             }
@@ -135,6 +135,92 @@ export function renderRungCards(container, rungs, pou) {
         card.appendChild(body);
         container.appendChild(card);
     });
+    if (pou && pou.variables && pou.variables.length) {
+        container.appendChild(buildLocalVarsDisclosure(pou.variables));
+    }
+}
+
+function buildSfcTablesDisclosure(steps, transitions) {
+    const det = el("details", "disclosure");
+    det.open = true;
+    det.appendChild(el("summary", "", "Steps & Transitions"));
+    const grid = el("div", "sfc-tables");
+
+    const stTable = el("table", "data");
+    const stHead = el("thead");
+    const stHrow = el("tr");
+    ["Step", "Name", "Init", "Actions"].forEach((h) => stHrow.appendChild(el("th", "", h)));
+    stHead.appendChild(stHrow);
+    stTable.appendChild(stHead);
+    const stBody = el("tbody");
+    steps.forEach((s, i) => {
+        const tr = el("tr");
+        tr.appendChild(el("td", "", `S${i + 1}`));
+        tr.appendChild(el("td", "", s.name || ""));
+        const initTd = el("td");
+        if (s.initial) initTd.appendChild(el("span", "badge badge-lang", "INIT"));
+        tr.appendChild(initTd);
+        const acts = (s.actions || []).map((a) => [a.qualifier, a.target].filter(Boolean).join(" ")).join(", ");
+        tr.appendChild(el("td", "", acts));
+        stBody.appendChild(tr);
+    });
+    stTable.appendChild(stBody);
+    grid.appendChild(stTable);
+
+    const trTable = el("table", "data");
+    const trHead = el("thead");
+    const trHrow = el("tr");
+    ["Transition", "Name", "Condition"].forEach((h) => trHrow.appendChild(el("th", "", h)));
+    trHead.appendChild(trHrow);
+    trTable.appendChild(trHead);
+    const trBody = el("tbody");
+    transitions.forEach((t, i) => {
+        const tr = el("tr");
+        tr.appendChild(el("td", "", `T${i + 1}`));
+        tr.appendChild(el("td", "", t.name || ""));
+        tr.appendChild(el("td", "", t.condition || ""));
+        trBody.appendChild(tr);
+    });
+    trTable.appendChild(trBody);
+    grid.appendChild(trTable);
+
+    det.appendChild(grid);
+    return det;
+}
+
+export function renderSfcCard(container, svgText, pou) {
+    container.textContent = "";
+    const sfc = (pou && pou.sfc) || {};
+    const steps = sfc.steps || [];
+    const transitions = sfc.transitions || [];
+    const jumps = sfc.jumps || [];
+    const card = el("article", "rung-card");
+    const head = el("div", "rung-head");
+    const left = el("div", "rung-head-title");
+    left.appendChild(el("strong", "", (pou && pou.name) || "SFC"));
+    const stats = `${steps.length} Steps \u00b7 ${transitions.length} Transitions` + (jumps.length ? ` \u00b7 ${jumps.length} Jumps` : "");
+    left.appendChild(el("span", "rung-comment", ` \u2014 ${stats}`));
+    head.appendChild(left);
+    const body = el("div", "rung-body sfc-body");
+    if (svgText) {
+        const doc = new DOMParser().parseFromString(svgText, "image/svg+xml");
+        const svgEl = doc.documentElement;
+        if (svgEl && svgEl.nodeName.toLowerCase() === "svg") {
+            const copyBtn = el("button", "btn", "Copy PNG");
+            copyBtn.type = "button";
+            copyBtn.addEventListener("click", () => copySvgAsPng(copyBtn, svgEl, `${(pou && pou.name) || "sfc"}.png`));
+            head.appendChild(copyBtn);
+            body.appendChild(svgEl);
+        }
+    } else {
+        body.appendChild(el("p", "empty-state", "No SFC diagram available."));
+    }
+    card.appendChild(head);
+    card.appendChild(body);
+    container.appendChild(card);
+    if (steps.length || transitions.length) {
+        container.appendChild(buildSfcTablesDisclosure(steps, transitions));
+    }
     if (pou && pou.variables && pou.variables.length) {
         container.appendChild(buildLocalVarsDisclosure(pou.variables));
     }

@@ -310,3 +310,84 @@ def test_render_nwl_networks_cards_and_dedup_en() -> None:
     assert "DINT_TO_REAL(iRaw)" not in cards[0]["svg"]
     # SET coil renders modifier 'S' inside arcs.
     assert ">S<" in cards[1]["svg"]
+
+
+def test_nwl_long_box_and_operand_clearance() -> None:
+    long_type = "AMP_SCL_Command_Execute"
+    long_op = "AMP_SCL_Command_Execute_Input_A"
+    nwl = {
+        "mode": "Ld",
+        "networks": 1,
+        "network_details": [
+            {
+                "index": 1,
+                "title": "Long FB fit",
+                "out_commented": False,
+                "contacts": [],
+                "coils": [],
+                "operations": [],
+                "fb_calls": [
+                    {
+                        "box_type": long_type,
+                        "en": True,
+                        "eno": True,
+                        "inputs": {"IN": long_op},
+                        "outputs": {"OUT": "xDone"},
+                        "id": 1,
+                    }
+                ],
+                "rungs": ["raw rung text should stay hidden"],
+            }
+        ],
+    }
+    pou = PouInfo(name="LongPou", pou_type="program", language="LD", nwl=nwl)
+    card = render_nwl_networks(pou)[0]
+    root = ET.fromstring(card["svg"])
+    # Dynamic box width accommodates long FB type.
+    box_rects = [
+        float(el.attrib["width"])
+        for el in root.iter(RECT)
+        if el.attrib.get("width", "").replace(".", "").isdigit()
+    ]
+    assert max(box_rects) > 190.0
+    # Input operand text never crosses left power rail (x=32).
+    op_el = next(
+        el
+        for el in root.iter("{http://www.w3.org/2000/svg}text")
+        if el.attrib.get("data-sim-tag") == long_op
+    )
+    anchor_x = float(op_el.attrib["x"])
+    est_width = len(op_el.text or "") * 6.0
+    assert anchor_x - est_width > 32.0
+    # Redundant raw rung text is omitted on graphical networks.
+    assert "raw rung text should stay hidden" not in card["svg"]
+
+
+def test_sfc_iec_61131_3_parity() -> None:
+    sfc = {
+        "steps": [
+            {"localId": "1", "name": "Idle", "initial": True,
+             "actions": [{"qualifier": "N", "duration": "", "target": "ResetOutputs"}]},
+            {"localId": "2", "name": "Run", "initial": False, "actions": []},
+        ],
+        "transitions": [
+            {"localId": "3", "name": "", "condition": "xStart"},
+            {"localId": "4", "name": "", "condition": "xStop"},
+        ],
+        "jumps": [{"localId": "5", "target": "Idle"}],
+        "divergences": 0, "convergences": 0,
+    }
+    pou = PouInfo(name="SeqPou", pou_type="program", language="SFC", sfc=sfc)
+    svg = render_sfc_svg(pou)
+    root = ET.fromstring(svg)
+    idle = next(el for el in root.iter() if el.attrib.get("data-sim-tag") == "sfc.step.Idle")
+    idle_rects = idle.findall(RECT)
+    assert len(idle_rects) == 2
+    assert all(r.attrib.get("rx") == "0" for r in idle_rects)
+    assert all("accent-active" in r.attrib.get("stroke", "") for r in idle_rects)
+    trans = next(el for el in root.iter() if el.attrib.get("data-sim-tag") == "sfc.transition")
+    assert trans.find(RECT).attrib.get("height") == "4"
+    polys = list(root.iter("{http://www.w3.org/2000/svg}polyline"))
+    assert len(polys) == 1
+    assert polys[0].attrib.get("marker-end") == "url(#sfc-arrow)"
+    assert "stroke-dasharray" not in polys[0].attrib
