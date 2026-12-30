@@ -4,6 +4,30 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.3.4] — 2026-12-30
+
+### Changed — CD3.16–CD3.17c: CFC diagram card, loading hardening & multi-language demos
+
+- **CFC Diagram Card Toolbar & Exports (`CD3.16`):** Replaced
+  `- | + | Reset` with `Fit | 100%`, `Copy PNG`, `Save PNG`, and
+  `Download SVG` (`ui_canvas.js`, `ui_rungs.js`), switched the canvas
+  to a solid card surface (`svg.css`), added `.wire-junction`
+  T-junction dots on fanout wires and `cfc_to_st(pou)` lowering
+  (`svg_cfc.py`), and added the `CFC | ST` view toggle in
+  `#pou-view-seg`.
+- **Loading Pipeline Hardening (`CD3.17a`):** Added loading race
+  guards, full file-picker `accept` coverage, Pyodide `/work` cleanup,
+  0-POU state reset with automatic Warnings navigation, and
+  `current.svg` export support from Rung/SFC cards.
+- **Multi-Language PLC Demos & CFC Demo Coordinates (`CD3.17b`–`CD3.17c`):**
+  Added 4 pre-baked demos (`conveyor_demo.xml`, `motor_starter_ld.export`,
+  `packaging_line.export`, `pump_station.exp`) covering LD, FBD, CFC,
+  SFC, ST, IL, GVLs, DUTs, Tasks, and Hardware alongside multi-object
+  `.exp` parsing; normalized CFC demo coordinates in
+  `packaging_line.export` (`FlowSignalChain`, grid-unit) and
+  `conveyor_demo.xml` (`CFC_Sorter`, pixel-unit) with automated overlap
+  and reverse-detour wire checks in `tests/test_demos.py`.
+
 ## [0.3.3] — 2026-12-30
 
 ### Changed — CD3.14–CD3.15b: CFC grid parity, true FBD renderer & LAD/FBD/ST toggles

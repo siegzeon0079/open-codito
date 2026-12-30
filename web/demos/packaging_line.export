@@ -803,7 +803,7 @@
 <Single Name="Output" Type="{7ba05f1d-0cea-4f0f-9f28-4e5b1c6f9c11}" Method="IArchivable">
 <Single Name="Id" Type="long">101</Single>
 </Single>
-<Single Name="Bounds" Type="string">10,30</Single>
+<Single Name="Bounds" Type="string">2,3</Single>
 <Single Name="Id" Type="long">1</Single>
 </Single><Single Type="{d51129f5-df27-4886-99d1-c564d2e2c1f6}" Method="IArchivable">
 <Single Name="Text" Type="{ee3f2711-93f0-4b6e-8c02-99b6a3d4f4a1}" Method="IArchivable">
@@ -812,7 +812,7 @@
 <Single Name="Output" Type="{7ba05f1d-0cea-4f0f-9f28-4e5b1c6f9c11}" Method="IArchivable">
 <Single Name="Id" Type="long">102</Single>
 </Single>
-<Single Name="Bounds" Type="string">10,120</Single>
+<Single Name="Bounds" Type="string">2,10</Single>
 <Single Name="Id" Type="long">2</Single>
 </Single><Single Type="{f5becf35-b1f3-4274-b411-81d4b63a1516}" Method="IArchivable">
 <Single Name="Texts" Type="{e5a377d3-6819-4b48-b29f-34ba5c5b1b34}" Method="IArchivable">
@@ -839,7 +839,7 @@
 </Single>
 <Single Name="KindOfCall" Type="string">Operator</Single>
 <Single Name="EnEno" Type="bool">False</Single>
-<Single Name="Bounds" Type="string">60,20</Single>
+<Single Name="Bounds" Type="string">11,3</Single>
 <Single Name="Id" Type="long">3</Single>
 </Single><Single Type="{f5becf35-b1f3-4274-b411-81d4b63a1516}" Method="IArchivable">
 <Single Name="Texts" Type="{e5a377d3-6819-4b48-b29f-34ba5c5b1b34}" Method="IArchivable">
@@ -874,7 +874,7 @@
 </Single>
 <Single Name="KindOfCall" Type="string">Operator</Single>
 <Single Name="EnEno" Type="bool">False</Single>
-<Single Name="Bounds" Type="string">140,70</Single>
+<Single Name="Bounds" Type="string">22,7</Single>
 <Single Name="Id" Type="long">4</Single>
 </Single><Single Type="{8d9e2b78-3efe-4fe4-8160-f3a7381ddd8f}" Method="IArchivable">
 <Single Name="Text" Type="{ee3f2711-93f0-4b6e-8c02-99b6a3d4f4a1}" Method="IArchivable">
@@ -883,7 +883,7 @@
 <Single Name="Input" Type="{7ba05f1d-0cea-4f0f-9f28-4e5b1c6f9c11}" Method="IArchivable">
 <Single Name="Id" Type="long">217</Single>
 </Single>
-<Single Name="Bounds" Type="string">260,20</Single>
+<Single Name="Bounds" Type="string">33,3</Single>
 <Single Name="Id" Type="long">5</Single>
 </Single><Single Type="{8d9e2b78-3efe-4fe4-8160-f3a7381ddd8f}" Method="IArchivable">
 <Single Name="Text" Type="{ee3f2711-93f0-4b6e-8c02-99b6a3d4f4a1}" Method="IArchivable">
@@ -892,7 +892,7 @@
 <Single Name="Input" Type="{7ba05f1d-0cea-4f0f-9f28-4e5b1c6f9c11}" Method="IArchivable">
 <Single Name="Id" Type="long">218</Single>
 </Single>
-<Single Name="Bounds" Type="string">260,80</Single>
+<Single Name="Bounds" Type="string">33,8</Single>
 <Single Name="Id" Type="long">6</Single>
 </Single><Single Type="{8d9e2b78-3efe-4fe4-8160-f3a7381ddd8f}" Method="IArchivable">
 <Single Name="Text" Type="{ee3f2711-93f0-4b6e-8c02-99b6a3d4f4a1}" Method="IArchivable">
@@ -901,7 +901,7 @@
 <Single Name="Input" Type="{7ba05f1d-0cea-4f0f-9f28-4e5b1c6f9c11}" Method="IArchivable">
 <Single Name="Id" Type="long">219</Single>
 </Single>
-<Single Name="Bounds" Type="string">260,140</Single>
+<Single Name="Bounds" Type="string">33,12</Single>
 <Single Name="Id" Type="long">7</Single>
 </Single><Single Type="{5ae2e111-ecff-4a21-b647-2d4da63f8db7}" Method="IArchivable">
 <Single Name="SourcePinId" Type="long">101</Single>
