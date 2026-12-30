@@ -93,11 +93,16 @@ export function createBridge(onStatus) {
                 const py = await globalThis.loadPyodide({ indexURL: PYODIDE_BASE });
                 say("Installing open-co3 wheel...", "busy");
                 const wheelUrl = await readManifestWheel();
-                const bytes = new Uint8Array(await (await fetch(wheelUrl)).arrayBuffer());
-                py.FS.writeFile("/tmp/open_co3_wheel.whl", bytes);
+                const wheelRes = await fetch(wheelUrl);
+                if (!wheelRes.ok) {
+                    throw new Error(`failed to fetch wheel ${wheelUrl} (${wheelRes.status})`);
+                }
+                const wheelName = wheelUrl.split("/").pop().split("?")[0];
+                const bytes = new Uint8Array(await wheelRes.arrayBuffer());
+                py.FS.writeFile(`/tmp/${wheelName}`, bytes);
                 await py.loadPackage("micropip");
                 const micropip = py.pyimport("micropip");
-                await micropip.install("emfs:/tmp/open_co3_wheel.whl");
+                await micropip.install(`emfs:/tmp/${wheelName}`);
                 micropip.destroy();
                 py.runPython(HELPERS);
                 pyodide = py;
