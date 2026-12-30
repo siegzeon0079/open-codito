@@ -18,8 +18,8 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Install
         run: |
-          pip install -e . --no-build-isolation
           pip install ruff pytest build "setuptools>=68"
+          pip install -e . --no-build-isolation
       - name: Ruff
         run: ruff check
       - name: Pytest
