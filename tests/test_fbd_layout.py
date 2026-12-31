@@ -75,3 +75,43 @@ def test_lad_parallel_labels_stacked_and_long_contact_labels_clear() -> None:
     )
     spans = [(x - 3.5 * len(t), x + 3.5 * len(t)) for x, t in labels]
     assert all(spans[i][1] <= spans[i + 1][0] for i in range(len(spans) - 1))
+
+
+def test_lad_ton_no_duplicate_operand_sharp_box_and_default_q() -> None:
+    nwl = {"mode": "Ld", "networks": 1, "network_details": [{
+        "index": 1, "title": "", "out_commented": False,
+        "contacts": [{"operand": "xStart", "kind": "NO", "type": "BOOL"}],
+        "coils": [{"operand": "xLamp", "kind": "OUT", "type": "BOOL"}],
+        "fb_calls": [{"box_type": "TON", "call_type": "FunctionBlock", "instance": "fbTmr",
+                      "en": False, "eno": False, "inputs": {"IN": "xStart", "PT": "T#2s"},
+                      "outputs": {}}],
+        "operations": [],
+    }]}
+    pou = PouInfo(name="LadTon", pou_type="program", language="LD", nwl=nwl)
+    svg = render_nwl_networks(pou)[0]["svg"]
+    assert 'rx="3"' not in svg
+    assert 'rx="0"' in svg
+    root = ET.fromstring(svg)
+    texts = [el.text or "" for el in root.iter(TEXT)]
+    assert texts.count("xStart") == 1
+    assert "Q" in texts
+
+
+def test_lad_edge_contacts_and_cfc_no_drift_color() -> None:
+    import pathlib
+
+    nwl = {"mode": "Ld", "networks": 1, "network_details": [{
+        "index": 1, "title": "", "out_commented": False,
+        "contacts": [
+            {"operand": "xEdgeP", "kind": "P", "type": "BOOL"},
+            {"operand": "xEdgeN", "kind": "N", "type": "BOOL"},
+        ],
+        "coils": [{"operand": "xOut", "kind": "OUT", "type": "BOOL"}],
+        "fb_calls": [], "operations": [],
+    }]}
+    pou = PouInfo(name="LadEdge", pou_type="program", language="LD", nwl=nwl)
+    root = ET.fromstring(render_nwl_networks(pou)[0]["svg"])
+    texts = [el.text or "" for el in root.iter(TEXT)]
+    assert "P" in texts and "N" in texts
+    cfc_src = (pathlib.Path(__file__).resolve().parents[1] / "src/open_co3/render/svg_cfc.py").read_text()
+    assert "#475569" not in cfc_src

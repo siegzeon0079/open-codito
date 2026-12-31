@@ -62,6 +62,10 @@ def _net_ids(net: dict[str, Any], ids: Iterator[tuple[str, str]]) -> dict[str, l
     return out
 
 
+_Q_OUT_FBS = {"TON", "TOF", "TP", "CTU", "CTD", "R_TRIG", "F_TRIG"}
+_Q1_OUT_FBS = {"SR", "RS"}
+
+
 def _box_pins(rec: dict[str, Any]) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
     raw_in = list((rec.get("inputs") or {}).items())
     raw_out = list((rec.get("outputs") or {}).items())
@@ -73,6 +77,14 @@ def _box_pins(rec: dict[str, Any]) -> tuple[list[tuple[str, str]], list[tuple[st
         inputs.insert(0, ("EN", en_op))
     if rec.get("eno") or any(str(k).upper() == "ENO" for k, _ in raw_out):
         outputs.insert(0, ("ENO", eno_op))
+    if not outputs:
+        bt = str(rec.get("box_type") or "").upper()
+        if bt in _Q_OUT_FBS:
+            outputs.append(("Q", ""))
+        elif bt == "CTUD":
+            outputs.append(("QU", ""))
+        elif bt in _Q1_OUT_FBS:
+            outputs.append(("Q1", ""))
     return inputs, outputs
 
 
