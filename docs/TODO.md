@@ -162,6 +162,82 @@ Status legend: [x] done · [~] in progress · [ ] not started
       duplicate collapsed-alias outputs suppressed, bit-slice reads linked
       to producers, `writer_nets` flag provenance, spaced card port dots,
       direct adjacent-column gutter routing, and wrapped `EXECUTE` I/O.
+- [x] CD3.25 ST 3-way visual views (`ST` | `Control Flow` | `2D Flow`):
+      pure-stdlib ST lexer/parser (`st/parser.py`), ST-to-FBD-tree
+      lowering (`st/to_fbd_tree.py`), control-flow / `CASE` state-machine
+      builder (`st/cfg.py`), `.st-cfg-svg` renderer (`render/svg_st_cfg.py`),
+      Pyodide `"cfg"`/`"flow"` bridge modes, `web/js/ui_st_views.js`,
+      active-view `current.svg` / `current.png` export parity, and demo
+      prebaking in `scripts/build_pages.py`.
+
+## CD3.26–CD3.30 — IEC 61131-3 & CODESYS language integration roadmap
+
+> Sequenced from the IEC language integration audit. Keep every
+> `.py`/`.js`/`.css` file `<= 400` LOC (`web/index.html <= 200` LOC) and
+> extract helper modules rather than growing near-ceiling files
+> (`web/js/app.js`: 395, `web/js/export_bundle.js`: 392,
+> `src/open_co3/v3/nwl.py`: 390, `src/open_co3/st/parser.py`: 380,
+> `src/open_co3/render/svg_fbd_layout.py`: 377,
+> `src/open_co3/xml/plcopen.py`: 370,
+> `src/open_co3/render/svg_st_cfg.py`: 370,
+> `src/open_co3/ir/fbd_flow.py`: 370).
+
+- [ ] CD3.26 Cross-reference (`xref`) expression & inline-ST completeness
+      (P1): in `src/open_co3/xref.py`, pass NWL `EXECUTE` `op["st_snippet"]`
+      into `_scan_st()`; tokenize CFC `inVariables`/`outVariables`
+      expressions (ignoring IEC literals) instead of raw `_record()`;
+      tokenize SFC transition `condition` expressions and scan step action
+      qualifiers/targets. Gate: unit tests + zero `scripts/test_samples.py`
+      regressions.
+- [ ] CD3.27 Child POU bodies — OOP (`Method`/`Property`) & SFC
+      (`Action`/`Transition`) (P1):
+      - `CD3.27a` IR: add `parent_pou` and `member_kind` fields to `PouInfo`
+        in `src/open_co3/ir/models.py` (qualified `Parent.Member` name).
+      - `CD3.27b` Parsers: decode `.object` / XML / `.st` child bodies in
+        `v3/zip_project.py`, `xml/native_export.py` + `xml/export_bodies.py`,
+        `xml/plcopen.py` (delegating to new `xml/plcopen_members.py`), and
+        `fbs/folder.py`; keep `summary.meta["oop_members"]` for compat.
+      - `CD3.27c` Xref & Web tree: scope `Parent.Member` lookup in
+        `xref.py` (`Member` locals -> `Parent` decls -> GVLs) and nest
+        child members under parent POUs with kind badges in `web/js/ui_tree.js`.
+      Gate: all 18 OOP members in
+      `Samples/archives/cds-text-sync-reference-project.zip` and SFC actions
+      in `packaging_line.export` / `conveyor_demo.xml` appear in
+      `summary.pous`, render, and index in `xref`.
+- [ ] CD3.28 PLCopen TC6 `<LD>` & `<FBD>` graphical body parser (P1): add
+      `src/open_co3/xml/plcopen_ld_fbd.py` (`<= 300` LOC) dispatched from
+      `xml/plcopen.py` to resolve `localId` / `refLocalId` /
+      `formalParameter` wiring into `nwl` + `fbd_tree`, unlocking `LAD`,
+      `FBD`, `2D Flow`, `nwl_to_st`, `xref`, and SVG/PNG exports. Gate:
+      synthetic + round-trip `<LD>`/`<FBD>` tests with strict-XML SVGs and
+      clean `nwl_to_st` lowering.
+- [ ] CD3.29 Instruction List (`IL`) first-class semantics & UI separation
+      (P2):
+      - `CD3.29a` Parsers: preserve `_IL_BODY` text in `v23/exp_parser.py`,
+        scan IL opcode operands in `xref.py`, and add
+        `src/open_co3/ir/il_format.py` (`nwl_to_il(pou)`) for V3 NWL POUs
+        with `language == "IL"` (`DefaultViewMode="Il"`).
+      - `CD3.29b` Web UI: require `(pou.language || "ST") === "ST"` in
+        `web/js/ui_st_views.js`, show `"Instruction List (IL)"` /
+        `"Lista de Instrucciones (IL)"` with opcode highlighting in
+        `web/js/ui_panels.js` + `web/js/i18n.js`, and surface `IL` view on
+        V3 `IL` POUs (`ScaleSpeed_IL`).
+      Gate: `ScaleSpeed_IL`, PLCopen `<IL>`, and V2.3 `_IL_BODY` render
+      clean IL mnemonics without ST mislabeling; `test_demos.py` + headless
+      Chrome pass.
+- [ ] CD3.30 SP22 `LD2` pin wiring, FBS `.xml.v3` fallback & `sfc_to_st`
+      parity (P2/P3):
+      - `CD3.30a` Extract `ModelJson` parameter/pin bindings into
+        `box["inputs"]`, `box["outputs"]`, and `fbd_tree` in `v3/ld2.py`.
+      - `CD3.30b` Route `IArchivable` POU `*.xml.v3` files in
+        `fbs/folder.py` through `xml/export_bodies.py`.
+      - `CD3.30c` Add `src/open_co3/render/sfc_st.py` (`sfc_to_st(pou)`)
+        with `SFC | ST` toggle and `export.zip` `st/<sfc>.st` parity (split
+        `web/js/export_bundle.js` into `web/js/export_zip.js` first if
+        touched).
+      Gate: all 133 `Samples/` pass `scripts/test_samples.py`, `LD2` POUs
+      render `2D Flow`, `SFC` supports `SFC | ST` + `All ST`, all touched
+      files `<= 400` LOC.
 
 ## CD4 — Phase 4: 3-layer modular simulator (HELD)
 
