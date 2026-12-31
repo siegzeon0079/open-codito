@@ -25,6 +25,8 @@ TOKEN_RE = re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*")
 _ST_STRING_RE = re.compile(r"'(?:[^']|'')*'|\"(?:[^\"]|\"\")*\"")
 #: IEC typed literals (T#5s, TIME#1m, 16#FF, INT#42, etc.).
 _IEC_LIT_RE = re.compile(r"\b(?:[A-Za-z_]\w*|[0-9]+)#[\w.:+-]+")
+#: CODESYS ``THIS^`` / ``SUPER^`` member dereference prefixes.
+_THIS_SUPER_RE = re.compile(r"\b(?:THIS|SUPER)\s*\^\s*\.\s*", re.IGNORECASE)
 
 _KEYWORDS = frozenset(
     [
@@ -55,6 +57,7 @@ def _tokens_of(text: str) -> list[str]:
     cleaned = re.sub(r"//.*", " ", cleaned)
     cleaned = _ST_STRING_RE.sub(" ", cleaned)
     cleaned = _IEC_LIT_RE.sub(" ", cleaned)
+    cleaned = _THIS_SUPER_RE.sub("", cleaned)
     return TOKEN_RE.findall(cleaned)
 
 
@@ -81,6 +84,7 @@ def _scan_st(refs: dict[tuple[str, str, str], int], st_code: str, location: str)
     cleaned = re.sub(r"\(\*.*?\*\)", " ", st_code, flags=re.DOTALL)
     cleaned = re.sub(r"//.*", " ", cleaned)
     cleaned = _ST_STRING_RE.sub(" ", cleaned)
+    cleaned = _THIS_SUPER_RE.sub("", cleaned)
     call_hits = set(re.findall(rf"({_TOKEN_SRC})\s*\(", cleaned))
     for stmt in re.split(r";|\n", cleaned):
         lhs, sep, rhs = stmt.partition(":=")

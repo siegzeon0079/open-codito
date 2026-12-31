@@ -10,6 +10,7 @@ import xml.etree.ElementTree as ET
 from typing import Any
 
 from ..ir.models import PouInfo, ProjectSummary, TaskInfo, VarDecl
+from . import plcopen_members
 from .helpers import (
     add_data_map,
     find_children,
@@ -367,4 +368,5 @@ def parse_plcopen_xml(data: bytes, source: str) -> ProjectSummary:
     for lib_d in top_ad.get("http://www.3s-software.com/plcopenxml/libraries", []):
         _collect_libraries(lib_d, summary)
 
+    plcopen_members.enrich_summary(root, summary)
     return summary
