@@ -7,7 +7,7 @@ fallback archives), each parser produces a :class:`ProjectSummary`.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from typing import Any
 
 
@@ -51,6 +51,12 @@ class PouInfo:
     nwl: dict[str, Any] | None = None
     mtime: str = ""
     raw_decl: str = ""
+    parent_pou: str = ""
+    member_kind: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        """Return a JSON-safe dict view of this POU, including child metadata."""
+        return asdict(self)
 
 
 @dataclass

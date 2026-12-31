@@ -10,14 +10,11 @@ from __future__ import annotations
 import io
 from typing import Any
 
-from ..detect import is_v3_zip_project, language_from_embedded, language_from_impl
+from ..detect import is_v3_zip_project, language_from_embedded
 from ..iec_decl import parse_iec_var_decls, pou_type_from_decl
 from ..ir.models import PouInfo, ProjectSummary, TaskInfo
 from ..safe_io import SafeZipFile
-from . import cfc as cfc_dec
-from . import ld2 as ld2_dec
-from . import nwl as nwl_dec
-from . import sfc as sfc_dec
+from . import zip_members
 from .compiled_lib import (
     is_compiled_library,
     language_model_meta,
@@ -28,7 +25,6 @@ from .guids import (
     V3_GVL_TYPE_GUIDS,
     V3_IMPL_LANGUAGE_GUID_ALIASES,
     V3_IMPL_LANGUAGE_GUIDS,
-    V3_OOP_KIND_MAP,
     V3_TYPE_COMPILED_POU,
     V3_TYPE_DUT,
     V3_TYPE_GLOBAL_TEXT_LIST,
@@ -102,20 +98,13 @@ def parse_v3_zip_project(
 
         # Pass 2: decode devices, POUs, compiled POU stubs, GVLs, DUTs, tasks, libraries
         seen_libs: set[str] = set()
+        top_pous: list[tuple[str, PouInfo]] = []
         for guid, mobj in metas.items():
             name = str(mobj.get("Name") or guid)
             tguid = str(mobj.get("TypeGuid") or "")
-            parent_guid = str(mobj.get("ParentGuid") or "")
 
             if tguid == V3_TYPE_VISU:
                 summary.meta["visualizations"].append(name)
-                continue
-
-            if tguid in V3_OOP_KIND_MAP:
-                parent_name = str(metas.get(parent_guid, {}).get("Name") or "")
-                summary.meta["oop_members"].append(
-                    {"name": name, "kind": V3_OOP_KIND_MAP[tguid], "parent": parent_name}
-                )
                 continue
 
             obj_file = guid + ".object"
@@ -156,8 +145,8 @@ def parse_v3_zip_project(
                 )
                 pou_kind = doc["kind"] if doc else "compiled_pou"
                 vlist = list(doc["variables"]) if doc else []
-                summary.pous.append(
-                    PouInfo(name=name, pou_type=pou_kind, language=orig_lang, variables=vlist)
+                top_pous.append(
+                    (guid, PouInfo(name=name, pou_type=pou_kind, language=orig_lang, variables=vlist))
                 )
                 continue
 
@@ -190,37 +179,24 @@ def parse_v3_zip_project(
                 vlist = parse_iec_var_decls(raw_decl, default_scope="VAR")
 
                 impl = oval.get("Implementation")
-                lang = "UNKNOWN"
-                st_code = ""
-                nwl = None
-                sfc = None
-                cfc = None
                 if isinstance(impl, dict):
-                    lang = language_from_impl(
-                        impl, V3_IMPL_LANGUAGE_GUIDS, V3_IMPL_LANGUAGE_GUID_ALIASES
-                    )
-                    if lang == "ST":
-                        st_code = extract_text_document(impl)
-                    elif lang == "NWL":
-                        nwl = nwl_dec.summarize(impl)
-                        lang = nwl["mode"].upper()
-                    elif lang == "LD":
-                        nwl = ld2_dec.summarize(impl)
-                    elif lang == "CFC":
-                        cfc = cfc_dec.decode_cfc(impl)
-                    elif lang == "SFC":
-                        sfc = sfc_dec.decode_sfc(impl)
-                summary.pous.append(
-                    PouInfo(
-                        name=name,
-                        pou_type=pou_type,
-                        language=lang,
-                        variables=vlist,
-                        st_code=st_code,
-                        sfc=sfc,
-                        cfc=cfc,
-                        nwl=nwl,
-                        raw_decl=raw_decl,
+                    lang, st_code, sfc, cfc, nwl = zip_members.decode_implementation(impl)
+                else:
+                    lang, st_code, sfc, cfc, nwl = "UNKNOWN", "", None, None, None
+                top_pous.append(
+                    (
+                        guid,
+                        PouInfo(
+                            name=name,
+                            pou_type=pou_type,
+                            language=lang,
+                            variables=vlist,
+                            st_code=st_code,
+                            sfc=sfc,
+                            cfc=cfc,
+                            nwl=nwl,
+                            raw_decl=raw_decl,
+                        ),
                     )
                 )
             elif tguid in V3_GVL_TYPE_GUIDS:
@@ -274,6 +250,12 @@ def parse_v3_zip_project(
                 tl = oval.get("TextList")
                 if isinstance(tl, list):
                     summary.meta["global_text_list_count"] = len(tl)
+
+        oop = zip_members.decode_oop_members(
+            metas, names, proj.read, deserialize, schemas, st
+        )
+        summary.meta["oop_members"] = oop["oop_members"]
+        summary.pous = zip_members.assemble_pous(top_pous, oop)
 
     if recover_strings:
         attach_recovery(summary, st)
