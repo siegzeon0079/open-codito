@@ -31,6 +31,7 @@ from .svg_common import (
     svg_document,
     text,
 )
+from .svg_fbd_layout import render_fbd_tree_network
 from .svg_nwl_helpers import (
     _box_pins,
     _box_width,
@@ -147,6 +148,8 @@ def render_fbd_network(
 ) -> dict[str, Any]:
     """Render one NWL network as a standalone IEC 61131-3 FBD SVG card dict."""
     commented = bool(net.get("out_commented"))
+    if not commented and net.get("fbd_tree"):
+        return render_fbd_tree_network(net, wires, title)
     net_ids = {"contacts": [], "coils": [], "boxes": []} if commented else _net_ids(net, ids)
     contacts = net_ids["contacts"]
     boxes = net_ids["boxes"]

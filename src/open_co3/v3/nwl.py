@@ -19,6 +19,7 @@ from .guids import (
     NWL_TYPE_PARALLEL_BRANCH,
     NWL_TYPE_RAIL_PASS,
 )
+from .nwl_tree import build_fbd_tree
 from .wire import extract_text_document
 
 
@@ -217,19 +218,8 @@ def decode_network(net: dict[str, Any], index: int) -> dict[str, Any]:
                     if pe and pe != "RAIL":
                         parts.append(pe)
                 if ctype == "Or" and len(parts) > 1:
-                    parallel_branches.append(
-                        {
-                            "mode": "OR",
-                            "input": "RAIL",
-                            "branches": parts,
-                            "id": node.get("Id"),
-                        }
-                    )
-                if not parts:
-                    return "RAIL"
-                if len(parts) == 1:
-                    return parts[0]
-                return "(" + op_sep.join(parts) + ")"
+                    parallel_branches.append({"mode": "OR", "input": "RAIL", "branches": parts, "id": node.get("Id")})
+                return "RAIL" if not parts else (parts[0] if len(parts) == 1 else "(" + op_sep.join(parts) + ")")
 
             # Map formal / positional inputs
             inputs: dict[str, str] = {}
@@ -352,6 +342,7 @@ def decode_network(net: dict[str, Any], index: int) -> dict[str, Any]:
         "parallel_branches": parallel_branches,
         "rungs": rungs,
         "box_count": box_count,
+        "fbd_tree": build_fbd_tree(net),
     }
 
 
