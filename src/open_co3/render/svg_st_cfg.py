@@ -266,7 +266,7 @@ def _sm_block(sm: dict[str, Any], y0: float) -> tuple[list[str], float, float]:
     card_w = max(170.0, min(300.0, max(max_lbl * 7.0 + 28.0, max_act * 6.1 + 24.0)))
     max_actions = max((len(v) for v in actions.values()), default=1)
     card_h = max(44.0, 42.0 + max(1, max_actions) * 14.0)
-    gap_x, gap_y = 56.0, 62.0
+    gap_x, gap_y = 148.0, 68.0
     pos: dict[str, tuple[float, float, int, int, int]] = {}
     y_top = y0 + 34.0
     for idx, state in enumerate(states):
@@ -278,6 +278,7 @@ def _sm_block(sm: dict[str, Any], y0: float) -> tuple[list[str], float, float]:
     rail_x = grid_right + 34.0
     edge_frags, label_frags = [], []
     max_x = grid_right
+    max_y = y_top
     back_lanes = 0
     for tr in sm.get("transitions") or []:
         src, dst = str(tr.get("src") or ""), str(tr.get("dst") or "")
@@ -291,30 +292,49 @@ def _sm_block(sm: dict[str, Any], y0: float) -> tuple[list[str], float, float]:
         if not back and srow == drow and dcol == scol + 1:
             edge_frags.append(_arrow([(s_right, s_mid), (dx, d_mid)]))
             if guard:
-                label_frags.append(_text(s_right + 8, s_mid - 6, guard, size=9, fill=TEAL, limit=22))
-                max_x = max(max_x, s_right + 8 + min(len(guard), 22) * 5.6)
+                clipped = str(clip(guard, 22))
+                gx = (s_right + dx) / 2.0
+                bw = len(clipped) * 5.6 + 6
+                label_frags.append(_rect(gx - bw / 2.0, s_mid - 17, bw, 13, fill=CANVAS, stroke=CANVAS, sw=0.5, rx=3))
+                label_frags.append(_text(gx, s_mid - 7, clipped, size=9, fill=TEAL, anchor="middle", limit=22))
         elif not back and drow > srow:
             s_cx, d_cx = sx + card_w / 2.0, dx + card_w / 2.0
             mid_y = sy + card_h + gap_y / 2.0
             edge_frags.append(_arrow([(s_cx, sy + card_h), (s_cx, mid_y), (d_cx, mid_y), (d_cx, dy)]))
             if guard:
-                label_frags.append(_text(s_cx + 6, mid_y - 4, guard, size=9, fill=TEAL, limit=24))
-                max_x = max(max_x, s_cx + 6 + min(len(guard), 24) * 5.6)
+                clipped = str(clip(guard, 24))
+                bw = len(clipped) * 5.6 + 6
+                label_frags.append(_rect(s_cx + 5, mid_y - 15, bw, 13, fill=CANVAS, stroke=CANVAS, sw=0.5, rx=3))
+                label_frags.append(_text(s_cx + 8, mid_y - 5, clipped, size=9, fill=TEAL, limit=24))
+                max_x = max(max_x, s_cx + 8 + len(clipped) * 5.6)
         else:
             rx = rail_x + back_lanes * 14.0
             back_lanes += 1
             if src == dst:
-                pts = [(s_right, s_mid - 6), (rx, s_mid - 6), (rx, s_mid + 6), (s_right + 2, s_mid + 6)]
+                lx_end = s_right + 20.0
+                pts = [(s_right, s_mid + 10), (lx_end, s_mid + 10), (lx_end, s_mid + 26), (s_right, s_mid + 26)]
+            elif scol < cols - 1 and drow != srow:
+                lane_y = sy + card_h + 14.0 + back_lanes * 6.0
+                target_y = dy + card_h + 14.0 + back_lanes * 6.0
+                max_y = max(max_y, lane_y, target_y)
+                pts = [(sx + card_w * 0.72, sy + card_h), (sx + card_w * 0.72, lane_y),
+                       (rx, lane_y), (rx, target_y), (dx + card_w * 0.72, target_y), (dx + card_w * 0.72, dy + card_h)]
             else:
-                pts = [(s_right, s_mid), (rx, s_mid), (rx, d_mid), (dx + card_w, d_mid)]
+                lane_y = dy + card_h + 14.0 + back_lanes * 6.0
+                max_y = max(max_y, lane_y)
+                if dcol < cols - 1:
+                    pts = [(s_right, s_mid), (rx, s_mid), (rx, lane_y),
+                           (dx + card_w * 0.72, lane_y), (dx + card_w * 0.72, dy + card_h)]
+                else:
+                    pts = [(s_right, s_mid), (rx, s_mid), (rx, d_mid), (dx + card_w, d_mid)]
             edge_frags.append(_arrow(pts))
             max_x = max(max_x, rx)
             if guard:
-                lx, ly = rx + 5, (s_mid + d_mid) / 2.0 + 3
+                lx, ly = rx + 6, (s_mid + d_mid) / 2.0 + 3
                 label_frags.append(_text(lx, ly, guard, size=9, fill=TEAL, limit=26))
                 max_x = max(max_x, lx + min(len(guard), 26) * 5.6)
     card_frags: list[str] = []
-    bottom = y_top
+    bottom = max_y
     for state in states:
         key = str(state.get("id") or "")
         x, y, _, _, _ = pos[key]

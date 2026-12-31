@@ -6,6 +6,8 @@
  * rasterizer, and self-contained offline HTML dossier generator.
  */
 
+import { getActiveStSvgText } from "./ui_st_views.js";
+
 const _VAR_RE = /var\(\s*(--[a-zA-Z0-9-]+)\s*(?:,\s*([^)]+))?\)/g;
 const _ENC = new TextEncoder();
 
@@ -181,6 +183,11 @@ export async function svgToPngBytes(svgText, scale = 2) {
 
 async function getActiveSvgText(activeCanvas, rungsView, state, bridge) {
     const pou = state.activePou;
+    const resolve = (raw) => ensureSvgXmlns(resolveCssVars(raw));
+    if (state.activeTab === "pous" && pou) {
+        const stSvg = await getActiveStSvgText({ pou, projectIndex: state.activeProjectIndex, pouOverrides: state.pouOverrides, bridge, activeCanvas, resolve });
+        if (stSvg) return stSvg;
+    }
     if (state.activeTab === "pous" && pou && pou.nwl && (pou.nwl.network_details || []).length) {
         const key = `${state.activeProjectIndex}:${pou.name}`;
         const mode = state.pouOverrides[key]

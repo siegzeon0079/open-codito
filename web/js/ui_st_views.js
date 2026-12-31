@@ -1,0 +1,55 @@
+/** Helpers for the ST POU 3-way visual view toggle (ST | CFG / State | 2D Flow). */
+
+const ST_MODES = new Set(["st", "cfg", "flow"]);
+
+const isNwlPou = (pou) => Boolean(pou && pou.nwl && pou.nwl.network_details && pou.nwl.network_details.length);
+const isCfcPou = (pou) => Boolean(pou && !isNwlPou(pou) && pou.cfc && ((pou.cfc.blocks || []).length || (pou.cfc.wires || []).length));
+
+export function isStPou(pou) {
+    if (!pou || isNwlPou(pou) || pou.sfc || isCfcPou(pou)) return false;
+    return Boolean(pou.st_code && pou.st_code.trim());
+}
+
+export function effectiveStView(projectIndex, pou, pouOverrides) {
+    const ov = pouOverrides && pouOverrides[`${projectIndex}:${pou.name}`];
+    return ST_MODES.has(ov) ? ov : "st";
+}
+
+export function syncStViewButtons(pouViewSeg, mode) {
+    pouViewSeg.classList.add("is-st-mode");
+    pouViewSeg.querySelectorAll("[data-pou-view]").forEach((btn) => {
+        const v = btn.dataset.pouView;
+        btn.hidden = !ST_MODES.has(v);
+        btn.classList.toggle("active", v === mode);
+    });
+}
+
+export async function renderStView({ projectIndex, pou, mode, bridge, canvas, setPouView, renderStPanel, stView, setStatus }) {
+    if (mode === "st") {
+        setPouView("st");
+        renderStPanel(stView, pou);
+        return;
+    }
+    const label = mode === "cfg" ? "CFG / State" : "2D flow";
+    try {
+        const svg = await bridge.pouSvg(projectIndex, pou.name, mode);
+        setPouView("canvas");
+        if (svg) canvas.setSvg(svg);
+        else { canvas.clear(); canvas.message(`No ${label} diagram available.`); }
+    } catch (err) {
+        setStatus(`Rendering failed: ${err.message || err}`, "fail");
+        setPouView("canvas");
+        canvas.clear();
+        canvas.message(`${label} rendering failed.`);
+    }
+}
+
+export async function getActiveStSvgText({ pou, projectIndex, pouOverrides, bridge, activeCanvas, resolve }) {
+    if (!isStPou(pou)) return null;
+    const mode = effectiveStView(projectIndex, pou, pouOverrides);
+    if (mode !== "cfg" && mode !== "flow") return null;
+    const raw = await bridge.pouSvg(projectIndex, pou.name, mode);
+    if (raw) return resolve(raw);
+    const svgEl = activeCanvas && activeCanvas().svgEl();
+    return svgEl ? resolve(new XMLSerializer().serializeToString(svgEl)) : null;
+}

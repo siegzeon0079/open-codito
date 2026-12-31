@@ -173,13 +173,21 @@ def _as_pou_info(pou: dict[str, Any] | PouInfo) -> PouInfo:
 
 def render_fbd_flow_svg(pou: dict[str, Any], *, max_wire_fanout: int = 4) -> str:
     """Render an FBD POU dict as a strict-XML 2D signal-flow canvas SVG."""
-    if (
-        isinstance(pou, dict)
-        and str(pou.get("language") or "").upper() == "ST"
-        and str(pou.get("st_code") or "").strip()
-        and not pou.get("nwl")
-    ):
-        pou = importlib.import_module("open_co3.st.to_fbd_tree").st_pou_to_flow_pou(pou)
+    if isinstance(pou, dict):
+        lang, st_code, nwl_val = str(pou.get("language") or ""), str(pou.get("st_code") or ""), pou.get("nwl")
+        st_input: dict[str, Any] = pou
+    else:
+        lang = str(getattr(pou, "language", "") or "")
+        st_code = str(getattr(pou, "st_code", "") or "")
+        nwl_val = getattr(pou, "nwl", None)
+        st_input = {
+            "name": getattr(pou, "name", "ST"),
+            "pou_type": getattr(pou, "pou_type", "PROGRAM"),
+            "language": lang,
+            "st_code": st_code,
+        }
+    if lang.upper() == "ST" and st_code.strip() and not nwl_val:
+        pou = importlib.import_module("open_co3.st.to_fbd_tree").st_pou_to_flow_pou(st_input)
     graph = build_fbd_flow_graph(pou, max_wire_fanout=max_wire_fanout) if isinstance(pou, dict) else \
         build_fbd_flow_graph({"name": pou.name, "nwl": pou.nwl or {}}, max_wire_fanout=max_wire_fanout)
     if not graph["wired_components"] and not graph["standalone_networks"] and not graph["execute_blocks"]:

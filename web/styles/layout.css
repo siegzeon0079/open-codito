@@ -39,6 +39,9 @@ body {
 }
 .seg button + button { border-left: 1px solid var(--border); }
 .seg button.active { background: var(--accent-active); color: #FFFFFF; }
+#pou-view-seg.is-st-mode [data-pou-view="st"] { order: 1; border-left: none; }
+#pou-view-seg.is-st-mode [data-pou-view="cfg"] { order: 2; border-left: 1px solid var(--border); }
+#pou-view-seg.is-st-mode [data-pou-view="flow"] { order: 3; border-left: 1px solid var(--border); }
 
 .btn-outline {
   font-family: inherit; font-size: 12px; font-weight: 600; padding: 4px 10px;

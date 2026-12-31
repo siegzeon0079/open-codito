@@ -6,6 +6,21 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added — ST 3-way visual views (`CD3.25`)
+
+- Added pure-stdlib ST lexer/parser (`src/open_co3/st/parser.py`), ST
+  AST-to-FBD-tree lowering (`src/open_co3/st/to_fbd_tree.py`), control-
+  flow / `CASE` state-machine builder (`src/open_co3/st/cfg.py`), and
+  `.st-cfg-svg` renderer (`src/open_co3/render/svg_st_cfg.py`).
+- Wired the ST POU 3-way view toggle (`ST` | `CFG / State` | `2D Flow`;
+  ES: `CFG / Estados` | `Flujo 2D`) via `web/js/ui_st_views.js`,
+  Pyodide bridge `"cfg"`/`"flow"` modes, active-view `current.svg` /
+  `current.png` export parity, and built-in demo prebaking in
+  `scripts/build_pages.py`.
+- Fixed `build_st_cfg()` and `render_fbd_flow_svg()` to accept
+  `PouInfo` instances in addition to dicts, and improved state-machine
+  guard spacing and back-edge lane routing in `svg_st_cfg.py`.
+
 ### Added — LOGO!Soft-style `2D Flow` view (`CD3.24`)
 
 - Added pure-data FBD signal-flow graph builder

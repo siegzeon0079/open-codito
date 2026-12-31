@@ -277,10 +277,15 @@ class _FlowBuilder:
             for src, label in exits:
                 self._edge(src, end, label)
         return self.nodes, self.edges
-def build_st_cfg(pou: dict[str, Any]) -> dict[str, Any]:
+def build_st_cfg(pou: Any) -> dict[str, Any]:
     """Build a JSON-serializable state-machine / structured CFG for an ST POU."""
-    name = str(pou.get("name") or pou.get("pou_name") or "ST")
-    stmts = parse_st(str(pou.get("st_code") or ""))
+    if isinstance(pou, dict):
+        name = str(pou.get("name") or pou.get("pou_name") or "ST")
+        st_code = str(pou.get("st_code") or "")
+    else:
+        name = str(getattr(pou, "name", None) or getattr(pou, "pou_name", None) or "ST")
+        st_code = str(getattr(pou, "st_code", None) or "")
+    stmts = parse_st(st_code)
     if not stmts:
         return {"pou_name": name, "mode": "empty", "state_machines": [], "nodes": [], "edges": []}
     state_machines: list[dict[str, Any]] = []

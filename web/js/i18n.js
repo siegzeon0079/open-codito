@@ -32,6 +32,7 @@ export const I18N = {
         viewAllLad: "All LAD",
         viewAllFbd: "All FBD",
         viewAllSt: "All ST",
+        viewCfg: "CFG / State",
         viewFlow: "2D Flow",
         footer:
             "open-co3 is a clean-room, pure-stdlib, read-only inspector: " +
@@ -71,6 +72,7 @@ export const I18N = {
         viewAllLad: "Todo LAD",
         viewAllFbd: "Todo FBD",
         viewAllSt: "Todo ST",
+        viewCfg: "CFG / Estados",
         viewFlow: "Flujo 2D",
         footer:
             "open-co3 es un inspector clean-room de solo lectura, pura stdlib: " +

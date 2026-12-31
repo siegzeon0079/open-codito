@@ -193,3 +193,27 @@ and [`svg_fbd_canvas.py`](../src/open_co3/render/svg_fbd_canvas.py):
 - **3-band layout:** Connected components render in `Signal Flow`,
   isolated networks in `Standalone Networks` (2-column grid), and
   `EXECUTE` ST snippets in `EXECUTE (ST)`.
+
+## ST POU 3-Way Visual Views (`CD3.25`)
+
+For Structured Text (`ST`) POUs with non-empty `st_code`, the web viewer
+exposes a 3-way view toggle in the viewer header bar (`ST` | `CFG / State`
+| `2D Flow`; ES: `ST` | `CFG / Estados` | `Flujo 2D`):
+
+- **`ST` (default):** Unchanged syntax-highlighted Structured Text view.
+- **`CFG / State`:** Built by [`cfg.py`](../src/open_co3/st/cfg.py) and
+  rendered by [`svg_st_cfg.py`](../src/open_co3/render/svg_st_cfg.py) as
+  a `.st-cfg-svg` diagram inside the interactive pan/zoom canvas.
+  `CASE` state machines draw rounded state cards, centered guard labels
+  across wide horizontal gutters, and routed back-edge lanes; general ST
+  bodies render as structured control-flow graphs (`IF`/`ELSIF`/`ELSE`,
+  loops, `RETURN`/`EXIT`).
+- **`2D Flow`:** Lowers ST AST statements to FBD expression trees via
+  [`to_fbd_tree.py`](../src/open_co3/st/to_fbd_tree.py) and renders via
+  [`svg_fbd_canvas.py`](../src/open_co3/render/svg_fbd_canvas.py) with
+  `data-net` hover net-highlighting (falling back to `.fbd-svg` when a
+  POU contains only simple direct assignments).
+- **Export parity & prebaking:** Exporting `current.svg` or
+  `current.png` exports the active rendered view (`CFG / State` or
+  `2D Flow`). `scripts/build_pages.py` prebakes `:cfg` and `:flow` SVGs
+  for built-in demo ST POUs.

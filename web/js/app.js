@@ -15,6 +15,7 @@ import {
 import { renderRungCards, renderSfcCard } from "./ui_rungs.js";
 import { applyI18n } from "./i18n.js";
 import { handleExportSelection } from "./export_bundle.js";
+import { effectiveStView, isStPou, renderStView, syncStViewButtons } from "./ui_st_views.js";
 
 const PREFS = "open-codito-";
 const DEMOS = { packaging: "packaging_line.export", starter: "motor_starter_ld.export", conveyor: "conveyor_demo.xml", pump: "pump_station.exp" };
@@ -124,20 +125,26 @@ function syncPaneHeader() {
     const p = state.activePou;
     const nwl = isNwlPou(p);
     const cfc = isCfcPou(p);
+    const st = isStPou(p);
     els.paneTitle.textContent = p.name;
     els.paneType.textContent = p.pou_type || "POU";
     els.paneType.hidden = false;
     els.paneLang.textContent = p.language || "";
     els.paneLang.hidden = !p.language;
-    els.pouViewSeg.hidden = !(nwl || cfc);
-    if (nwl || cfc) {
+    els.pouViewSeg.hidden = !(nwl || cfc || st);
+    if (st) {
+        syncStViewButtons(els.pouViewSeg, effectiveStView(state.activeProjectIndex, p, state.pouOverrides));
+    } else if (nwl || cfc) {
+        els.pouViewSeg.classList.remove("is-st-mode");
         const mode = effectiveView(state.activeProjectIndex, p);
         const supportsFlow = nwl && hasFbdTree(p);
         els.pouViewSeg.querySelectorAll("[data-pou-view]").forEach((b) => {
             const v = b.dataset.pouView;
-            b.hidden = cfc ? (v === "lad" || v === "fbd" || v === "flow") : (v === "cfc" || (v === "flow" && !supportsFlow));
+            b.hidden = cfc ? (v !== "cfc" && v !== "st") : (v === "cfc" || v === "cfg" || (v === "flow" && !supportsFlow));
             b.classList.toggle("active", v === mode);
         });
+    } else {
+        els.pouViewSeg.classList.remove("is-st-mode");
     }
     els.canvasTools.hidden = state.pouMode !== "canvas";
     els.paneHeader.hidden = false;
@@ -350,7 +357,11 @@ async function selectPou(projectIndex, pou) {
         catch (err) { setStatus(`Rendering failed: ${err.message || err}`, "fail"); }
         return;
     }
-    if (isSt) { setPouView("st"); renderStPanel(els.stView, pou); return; }
+    if (isSt) {
+        const mode = effectiveStView(projectIndex, pou, state.pouOverrides);
+        await renderStView({ projectIndex, pou, mode, bridge, canvas, setPouView, renderStPanel, stView: els.stView, setStatus });
+        return;
+    }
     setPouView("canvas");
     try {
         const svg = await bridge.pouSvg(projectIndex, pou.name);
