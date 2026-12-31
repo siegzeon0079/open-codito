@@ -20,6 +20,7 @@ from .svg_fbd import nwl_to_st, render_fbd_networks, render_fbd_svg
 from .svg_fbd_canvas import render_fbd_flow_svg
 from .svg_nwl import render_nwl_networks, render_nwl_svg
 from .svg_sfc import render_sfc_svg
+from .svg_st_cfg import render_st_cfg_svg
 
 __all__ = [
     "cfc_to_st",
@@ -34,6 +35,7 @@ __all__ = [
     "render_nwl_svg",
     "render_pou_svg",
     "render_sfc_svg",
+    "render_st_cfg_svg",
 ]
 
 
