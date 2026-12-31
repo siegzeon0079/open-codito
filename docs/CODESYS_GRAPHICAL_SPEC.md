@@ -159,3 +159,32 @@ reviewing a lowering. Use the actual graph as the source of truth.
   check CFC box overlap and reverse-detour wires.
 - Confirm generated SVGs parse as XML, all node/wire/tag IDs remain
   deterministic, and no new overlaps or missing pin labels appear.
+
+## NWL 3-Way View & 2D Signal-Flow Canvas (`CD3.24`)
+
+For NWL POUs (`LD` / `FBD`), the web viewer exposes a 3-way view toggle
+(`LAD` / `FBD` / `2D Flow`, alongside `ST`). The `2D Flow` view is built
+by [`fbd_flow.py`](../src/open_co3/ir/fbd_flow.py) and rendered by
+[`svg_fbd_canvas_layout.py`](../src/open_co3/render/svg_fbd_canvas_layout.py)
+and [`svg_fbd_canvas.py`](../src/open_co3/render/svg_fbd_canvas.py):
+
+- **Signal-flow graph rules:**
+  - Single-producer forward wires (`writer_net < reader_net`) with
+    `fanout <= max_wire_fanout` (`4` by default) become physical wires.
+  - Multi-write, cross-network feedback (`reader_net < writer_net`), or
+    `fanout > max_wire_fanout` signals promote to named flag pills with
+    writer provenance (e.g. `Actual_PR [multi-write: N8, N11]`).
+  - FB instance dot-member reads (`<instance>.<Pin>`) wire from the
+    defining FB network for output pins (`Q`, `ET`, `CV`, `Done`, etc.),
+    excluding input/preset pins (`IN`, `PT`, `CLK`, `PV`, `EN`).
+  - Bit-slice reads (`<base>.<digits>`) link to known non-FB logic
+    producers of `<base>`.
+  - Strict plain pass-through alias networks (`varA -> varB`) collapse
+    iteratively to their root signal and emit only the final output
+    pill on the right rail.
+  - Same-network boolean gate self-latches (`&`/`>=1`/`=1` + assign)
+    are annotated on the card (`↺ var`); `EXECUTE` ST blocks render in
+    a separate `EXECUTE (ST)` band with `<-`/`->` boundary badges.
+- **Interactive highlighting:** Wires, pills, ports, and junction dots
+  carry `data-net="<signal>"` (or `data-port-net`), allowing the web
+  viewer to highlight all connected segments of a signal on hover.
