@@ -102,6 +102,7 @@ export function createBridge(onStatus) {
     let prebuiltSvgs = null;
     let prebuiltRungs = null;
     let prebuiltSt = null;
+    let workSequence = 0;
     const say = (message, kind) => {
         if (onStatus) {
             onStatus(message, kind);
@@ -157,38 +158,50 @@ export function createBridge(onStatus) {
         return bootPromise;
     }
 
-    async function writeFiles(py, files) {
+    async function writeFiles(py, files, workDir) {
         const paths = [];
         try {
             py.FS.mkdir("/work");
         } catch (err) {
             /* directory already exists */
         }
-        /* Drop previously staged files so repeated uploads do not leak MEMFS memory. */
-        for (const entry of py.FS.readdir("/work")) {
-            if (entry !== "." && entry !== "..") {
-                try { py.FS.unlink(`/work/${entry}`); } catch (err) { /* stale dirs are harmless */ }
-            }
-        }
+        py.FS.mkdir(workDir);
         for (const file of files) {
             const name = String(file.name || "file").replace(/[/\\]/g, "_");
             const bytes = new Uint8Array(await file.arrayBuffer());
-            py.FS.writeFile(`/work/${name}`, bytes);
-            paths.push(`/work/${name}`);
+            py.FS.writeFile(`${workDir}/${name}`, bytes);
+            paths.push(`${workDir}/${name}`);
         }
         return paths;
+    }
+
+    function clearWork(py, workDir) {
+        let entries;
+        try { entries = py.FS.readdir(workDir); } catch (err) { return; }
+        for (const entry of entries) {
+            if (entry !== "." && entry !== "..") {
+                try { py.FS.unlink(`${workDir}/${entry}`); } catch (err) { /* stale entries are harmless */ }
+            }
+        }
+        try { py.FS.rmdir(workDir); } catch (err) { /* an incomplete staging directory may be absent */ }
     }
 
     async function inspect(files, recoverStrings) {
         prebuiltSvgs = null;
         prebuiltRungs = null;
         prebuiltSt = null;
-        const py = await boot();
-        const paths = await writeFiles(py, files);
-        const fn = py.globals.get("oc3_inspect");
-        const raw = fn(JSON.stringify(paths), Boolean(recoverStrings));
-        fn.destroy();
-        return JSON.parse(raw);
+        let py;
+        const workDir = `/work/${++workSequence}`;
+        try {
+            py = await boot();
+            const paths = await writeFiles(py, files, workDir);
+            const fn = py.globals.get("oc3_inspect");
+            let raw;
+            try { raw = fn(JSON.stringify(paths), Boolean(recoverStrings)); } finally { fn.destroy(); }
+            return JSON.parse(raw);
+        } finally {
+            if (py) clearWork(py, workDir);
+        }
     }
 
     async function pouSvg(projectIndex, pouName) {

@@ -302,11 +302,15 @@ async function loadDemo(name) {
     setStatus(`Loading demo ${name}...`, "busy");
     try {
         const prebuilt = await bridge.loadPrebuiltDemo(name);
-        if (prebuilt) { if (seq === state.loadSeq) await applyResult(prebuilt); return; }
-        const res = await fetch(`demos/${name}`);
+        if (seq !== state.loadSeq) return;
+        if (prebuilt) { await applyResult(prebuilt); return; }
+        const res = await fetch(`demos/${name}`); if (seq !== state.loadSeq) return;
         if (!res.ok) throw new Error(`demo file not found (${res.status})`);
-        await inspectFiles([new File([await res.blob()], name)]);
-    } catch (err) { setStatus(`Demo failed: ${err.message || err}`, "fail"); }
+        const blob = await res.blob();
+        if (seq !== state.loadSeq) return;
+        const result = await bridge.inspect([new File([blob], name)], true);
+        if (seq === state.loadSeq) await applyResult(result);
+    } catch (err) { if (seq === state.loadSeq) setStatus(`Demo failed: ${err.message || err}`, "fail"); }
 }
 
 async function inspectFiles(files) {
@@ -314,7 +318,7 @@ async function inspectFiles(files) {
     if (!files || !files.length) return setStatus("No files received.", "fail");
     setStatus(`Inspecting ${files.length} file(s) in the browser sandbox...`, "busy");
     try { const result = await bridge.inspect(files, true); if (seq === state.loadSeq) await applyResult(result); }
-    catch (err) { setStatus(`Inspection failed: ${err.message || err}`, "fail"); }
+    catch (err) { if (seq === state.loadSeq) setStatus(`Inspection failed: ${err.message || err}`, "fail"); }
 }
 
 function setPouView(mode) {
