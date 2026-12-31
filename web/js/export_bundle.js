@@ -180,15 +180,23 @@ export async function svgToPngBytes(svgText, scale = 2) {
 }
 
 async function getActiveSvgText(activeCanvas, rungsView, state, bridge) {
-    if (state.activeTab === "pous" && state.pouMode === "rungs" && rungsView) {
-        const pou = state.activePou;
-        if (pou && pou.nwl && (pou.nwl.network_details || []).length) {
-            const key = `${state.activeProjectIndex}:${pou.name}`;
-            const mode = state.pouOverrides[key]
-                || (state.bulkView !== "auto" ? state.bulkView : ((pou.language || "").toUpperCase() === "FBD" ? "fbd" : "lad"));
+    const pou = state.activePou;
+    if (state.activeTab === "pous" && pou && pou.nwl && (pou.nwl.network_details || []).length) {
+        const key = `${state.activeProjectIndex}:${pou.name}`;
+        const mode = state.pouOverrides[key]
+            || (state.bulkView !== "auto" ? state.bulkView : ((pou.language || "").toUpperCase() === "FBD" ? "fbd" : "lad"));
+        if (mode === "flow") {
+            const raw = await bridge.pouSvg(state.activeProjectIndex, pou.name, "flow");
+            if (raw) return ensureSvgXmlns(resolveCssVars(raw));
+            const svgEl = activeCanvas && activeCanvas().svgEl();
+            return svgEl ? ensureSvgXmlns(resolveCssVars(new XMLSerializer().serializeToString(svgEl))) : null;
+        }
+        if (state.pouMode === "rungs" && rungsView) {
             const raw = await bridge.pouSvg(state.activeProjectIndex, pou.name, mode);
             return raw ? ensureSvgXmlns(resolveCssVars(raw)) : null;
         }
+    }
+    if (state.activeTab === "pous" && state.pouMode === "rungs" && rungsView) {
         const rungSvg = rungsView.querySelector("svg");
         return rungSvg ? ensureSvgXmlns(resolveCssVars(new XMLSerializer().serializeToString(rungSvg))) : null;
     }

@@ -10,6 +10,37 @@
 
 import { copySvgAsPng, downloadSvgFile, saveSvgAsPng } from "./ui_rungs.js";
 
+function attachFlowNetHover(svgEl) {
+    const groups = new Map();
+    for (const node of svgEl.querySelectorAll("[data-net]")) {
+        const net = node.getAttribute("data-net");
+        if (!groups.has(net)) groups.set(net, []);
+        groups.get(net).push(node);
+    }
+    if (!groups.size) return;
+    let active = null;
+    const setActive = (net) => {
+        if (net === active) return;
+        active = net;
+        for (const [key, nodes] of groups) {
+            for (const node of nodes) {
+                node.classList.toggle("net-active", key === net);
+                node.classList.toggle("net-dim", Boolean(net) && key !== net);
+            }
+        }
+    };
+    const netOf = (target) => {
+        let node = target && target.nodeType === 1 ? target : target && target.parentElement;
+        while (node && node !== svgEl) {
+            if (node.hasAttribute && node.hasAttribute("data-net")) return node.getAttribute("data-net");
+            node = node.parentElement || node.parentNode;
+        }
+        return null;
+    };
+    svgEl.addEventListener("mouseover", (ev) => setActive(netOf(ev.target)));
+    svgEl.addEventListener("mouseleave", () => setActive(null));
+}
+
 export function createCanvas(container) {
     const viewport = document.createElement("div");
     viewport.className = "svg-viewport";
@@ -91,6 +122,7 @@ export function createCanvas(container) {
         }
         view.svgEl = doc.documentElement;
         viewport.appendChild(view.svgEl);
+        if (view.svgEl.classList.contains("fbd-flow-svg")) attachFlowNetHover(view.svgEl);
         fit();
         return view.svgEl;
     }

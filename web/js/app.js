@@ -92,11 +92,12 @@ function updateTabCounts(c) {
 }
 
 const isNwlPou = (pou) => Boolean(pou && pou.nwl && pou.nwl.network_details && pou.nwl.network_details.length);
+const hasFbdTree = (pou) => ((pou && pou.nwl && pou.nwl.network_details) || []).some((n) => Boolean(n && n.fbd_tree && (Array.isArray(n.fbd_tree) ? n.fbd_tree.length : true)));
 const isCfcPou = (pou) => Boolean(pou && !isNwlPou(pou) && pou.cfc && ((pou.cfc.blocks || []).length || (pou.cfc.wires || []).length));
 
 function effectiveView(projectIndex, pou) {
     const ov = state.pouOverrides[`${projectIndex}:${pou.name}`];
-    if (ov) return ov;
+    if (ov && (ov !== "flow" || hasFbdTree(pou))) return ov;
     if (isCfcPou(pou)) return state.bulkView === "st" ? "st" : "cfc";
     if (state.bulkView !== "auto") return state.bulkView;
     return (pou.language || "").toUpperCase() === "FBD" ? "fbd" : "lad";
@@ -131,9 +132,10 @@ function syncPaneHeader() {
     els.pouViewSeg.hidden = !(nwl || cfc);
     if (nwl || cfc) {
         const mode = effectiveView(state.activeProjectIndex, p);
+        const supportsFlow = nwl && hasFbdTree(p);
         els.pouViewSeg.querySelectorAll("[data-pou-view]").forEach((b) => {
             const v = b.dataset.pouView;
-            b.hidden = cfc ? (v === "lad" || v === "fbd") : v === "cfc";
+            b.hidden = cfc ? (v === "lad" || v === "fbd" || v === "flow") : (v === "cfc" || (v === "flow" && !supportsFlow));
             b.classList.toggle("active", v === mode);
         });
     }
@@ -320,6 +322,11 @@ async function selectPou(projectIndex, pou) {
                 const stCode = await bridge.pouSt(projectIndex, pou.name);
                 setPouView("st");
                 renderStPanel(els.stView, pou, stCode);
+            } else if (mode === "flow") {
+                const svg = await bridge.pouSvg(projectIndex, pou.name, "flow");
+                setPouView("canvas");
+                if (svg) canvas.setSvg(svg);
+                else { canvas.clear(); canvas.message("No 2D flow diagram available."); }
             } else {
                 const rungs = await bridge.pouRungs(projectIndex, pou.name, mode);
                 setPouView("rungs");
@@ -327,8 +334,8 @@ async function selectPou(projectIndex, pou) {
             }
         } catch (err) {
             setStatus(`Rendering failed: ${err.message || err}`, "fail");
-            setPouView("rungs");
-            renderRungCards(els.rungsView, [], pou);
+            if (mode === "flow") { setPouView("canvas"); canvas.clear(); canvas.message("2D flow rendering failed."); }
+            else { setPouView("rungs"); renderRungCards(els.rungsView, [], pou); }
         }
         return;
     }

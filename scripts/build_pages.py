@@ -96,6 +96,7 @@ def prebake_demos(out: pathlib.Path, asset_hash: str) -> dict[str, str]:
         cfc_to_st,
         nwl_to_st,
         render_device_tree_svg,
+        render_fbd_flow_svg,
         render_fbd_svg,
         render_nwl_networks,
         render_nwl_svg,
@@ -121,6 +122,7 @@ def prebake_demos(out: pathlib.Path, asset_hash: str) -> dict[str, str]:
                 if isinstance(pou.nwl, dict) and pou.nwl.get("network_details"):
                     svgs[f"{pou_key}:lad"] = render_nwl_svg(pou)
                     svgs[f"{pou_key}:fbd"] = render_fbd_svg(pou)
+                    svgs[f"{pou_key}:flow"] = render_fbd_flow_svg(pou)
                     rungs[f"{pi}:{pou.name}:lad"] = render_nwl_networks(pou, view_mode="lad")
                     rungs[f"{pi}:{pou.name}:fbd"] = render_nwl_networks(pou, view_mode="fbd")
                     rungs[f"{pi}:{pou.name}"] = render_nwl_networks(pou, view_mode="auto")

@@ -155,6 +155,9 @@ Status legend: [x] done · [~] in progress · [ ] not started
       (`render/svg_fbd_canvas_layout.py`, `render/svg_fbd_canvas.py`):
       three-band flow layout, orthogonal gutter wires, junction dots and
       `render_fbd_flow_svg` export.
+- [x] CD3.24c Web UI 3-way FBD / 2D Flow / LAD toggle, pan/zoom canvas
+      hosting for `.fbd-flow-svg`, hover net highlighting and active-view
+      `current.svg` / `current.png` export parity.
 
 ## CD4 — Phase 4: 3-layer modular simulator (HELD)
 

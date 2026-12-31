@@ -81,3 +81,30 @@
 [data-sim-tag] {
     transition: stroke 120ms ease, fill 120ms ease;
 }
+
+/* ---------- 2D flow canvas net hover highlight ---------- */
+
+.fbd-flow-svg [data-net] {
+    transition: opacity 120ms ease, stroke 120ms ease, fill 120ms ease;
+}
+
+.fbd-flow-svg [data-net].net-dim {
+    opacity: 0.25;
+}
+
+.fbd-flow-svg [data-net].net-active {
+    opacity: 1;
+}
+
+.fbd-flow-svg path.net-active {
+    stroke: var(--accent-info);
+    stroke-width: 2;
+}
+
+.fbd-flow-svg g.fbd-pill.net-active rect {
+    stroke: var(--accent-info);
+}
+
+.fbd-flow-svg circle.net-active {
+    fill: var(--accent-info);
+}

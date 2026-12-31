@@ -32,6 +32,7 @@ export const I18N = {
         viewAllLad: "All LAD",
         viewAllFbd: "All FBD",
         viewAllSt: "All ST",
+        viewFlow: "2D Flow",
         footer:
             "open-co3 is a clean-room, pure-stdlib, read-only inspector: " +
             'project code is parsed, never executed. "CODESYS" is a trademark of ' +
@@ -70,6 +71,7 @@ export const I18N = {
         viewAllLad: "Todo LAD",
         viewAllFbd: "Todo FBD",
         viewAllSt: "Todo ST",
+        viewFlow: "Flujo 2D",
         footer:
             "open-co3 es un inspector clean-room de solo lectura, pura stdlib: " +
             'el código del proyecto se analiza, nunca se ejecuta. "CODESYS" es una marca de ' +
