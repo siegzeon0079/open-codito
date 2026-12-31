@@ -26,6 +26,7 @@ LAYERS: dict[str, int] = {
     "v23": 2,
     "xml": 2,
     "fbs": 2,
+    "st": 2,
     "render": 2,
     "xref": 3,
     "inspect": 3,
