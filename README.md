@@ -77,19 +77,21 @@ python3 scripts/test_samples.py Samples/ | tail -n 20
 ## Web viewer (zero-bundler)
 
 `web/` is a pure ES-module viewer — no bundler, no build step for the
-UI itself. Built-in demos (`conveyor_demo.xml` PLCopen XML and
-`pump_station.exp` V2.3 EXP) are pre-baked at build time for instant
-load (`<100 ms`, zero Pyodide boot), and Pyodide loads lazily via
-stdlib `zipimport` only when you drop local files (`.project`,
-`.export`, `.xml`, `.pro`, `.lib`, `.exp`, `.zip`, `.compiled-library`)
-entirely in your browser. The ISA-101.01 4-bar shell mirrors
-`open-smc2` with 7 project tabs (`POUs`, `Globals`, `Data Types`,
+UI itself. Four demos are pre-baked for instant load (`<100 ms`, zero
+Pyodide boot): `packaging_line.export` (the default, with LD/FBD/CFC/SFC/ST),
+`motor_starter_ld.export` (LD/FBD/IL), `conveyor_demo.xml` (PLCopen XML),
+and `pump_station.exp` (V2.3 EXP, including multi-object `.exp` support).
+Pyodide loads lazily via stdlib `zipimport` only when you drop local files
+(`.project`, `.export`, `.xml`, `.pro`, `.lib`, `.exp`, `.zip`,
+`.compiled-library`) entirely in your browser. The ISA-101.01 4-bar shell
+mirrors `open-smc2` with 7 project tabs (`POUs`, `Globals`, `Data Types`,
 `Cross-Reference`, `Hardware`, `Tasks`, `Warnings`), a flush Block
-Explorer with auto-dispatch body rendering, bulk and per-POU
-`LAD | FBD | ST` view toggles for NWL POUs, full-width IEC 61131-3
-LD/FBD Rung Cards (`Copy PNG`), an SFC Card with `Steps & Transitions`
-tables, an ST syntax-highlighted source card (`Copy` / `Download .st`),
-Light/Dark CSS-variable SVGs, and the Day-1 simulator seam stub
+Explorer with auto-dispatch body rendering, and `LAD | FBD | CFC | ST`
+view toggles. The canvas toolbar provides `Fit | 100%`, `Copy PNG`,
+`Save PNG`, and `Download SVG`; LD/FBD cards include `P`/`N` edge
+contacts. It also includes an SFC Card with `Steps & Transitions` tables,
+an ST syntax-highlighted source card (`Copy` / `Download .st`), Light/Dark
+CSS-variable SVGs, and the Day-1 simulator seam stub
 `applySimOverlay(svgEl, stateMap)` for the planned CD4 simulator.
 
 `scripts/build_pages.py` builds the wheel + `manifest.json` +

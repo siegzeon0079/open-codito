@@ -7,6 +7,8 @@ import json
 import pathlib
 import re
 
+import pytest
+
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "build_pages.py"
 
@@ -24,7 +26,7 @@ def test_build_pages_stamps_assets_and_manifest(tmp_path, monkeypatch) -> None:
     out = tmp_path / "dist_pages"
     monkeypatch.setattr(module, "OUT", out)
 
-    version = "0.3.1"
+    version = "0.3.5"
     wheel_name = f"open_co3-{version}-py3-none-any.whl"
 
     def fake_wheel() -> pathlib.Path:
@@ -76,6 +78,28 @@ def test_build_pages_stamps_assets_and_manifest(tmp_path, monkeypatch) -> None:
     assert (ROOT / "web" / "index.html").read_text(encoding="utf-8") == source_index
     assert (ROOT / "web" / "js" / "app.js").read_text(encoding="utf-8") == source_app
     assert "?v=" not in source_index
+
+
+def test_prebake_demos_propagates_device_tree_render_errors(tmp_path, monkeypatch) -> None:
+    module = _load_build_pages()
+    web = tmp_path / "web"
+    demos = web / "demos"
+    demos.mkdir(parents=True)
+    (demos / "minimal.exp").write_text(
+        "PROGRAM Demo\n(* @END_DECLARATION := '0' *)\nEND_PROGRAM",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(module, "WEB", web)
+
+    import open_co3.render as render
+
+    def fail_render(summary):
+        raise RuntimeError("device renderer failed")
+
+    monkeypatch.setattr(render, "render_device_tree_svg", fail_render)
+
+    with pytest.raises(RuntimeError, match="device renderer failed"):
+        module.prebake_demos(tmp_path / "out", "deadbeef")
 
 
 def test_compute_asset_hash_is_deterministic_and_content_sensitive(tmp_path) -> None:

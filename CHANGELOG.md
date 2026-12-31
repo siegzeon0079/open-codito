@@ -4,6 +4,21 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.3.5] — 2026-12-30
+
+### Fixed — CD3.18–CD3.20: rendering parity, input hardening & release docs
+
+- **FBD/LAD clearance (`CD3.18`):** Fixed FBD wire-through-text,
+  false box chaining and LAD label clearance.
+- **ISA-101.01 / IEC 61131-3 parity (`CD3.19`):** Kept LAD boxes sharp
+  (`rx=0`), added `P`/`N` edge contacts, and supplied default `Q`/`QU`/`Q1`
+  pins where output pins are absent.
+- **Security and documentation sync (`CD3.20`):** Blocked FBS symlink
+  escapes and oversized files, closed UTF-16 XML DTD/entity guard and
+  `SafeZipFile.open()` policy bypasses, made Pages device-tree rendering
+  failures visible, synchronized project docs and bilingual demo details,
+  and prepared the `0.3.5` release.
+
 ## [0.3.4] — 2026-12-30
 
 ### Changed — CD3.16–CD3.17c: CFC diagram card, loading hardening & multi-language demos

@@ -122,10 +122,7 @@ def prebake_demos(out: pathlib.Path, asset_hash: str) -> dict[str, str]:
                     st[f"{pi}:{pou.name}"] = nwl_to_st(pou)
                 elif isinstance(pou.cfc, dict) and (pou.cfc.get("blocks") or pou.cfc.get("wires")):
                     st[f"{pi}:{pou.name}"] = cfc_to_st(pou)
-            try:
-                svgs[f"{pi}:__device__"] = render_device_tree_svg(summary) or ""
-            except Exception:
-                svgs[f"{pi}:__device__"] = ""
+            svgs[f"{pi}:__device__"] = render_device_tree_svg(summary) or ""
         out_name = f"{path.name}.prebuilt.json"
         (demos_out / out_name).write_text(
             json.dumps(

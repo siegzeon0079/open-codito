@@ -9,6 +9,7 @@ checked *before* expensive decompression, so hostile inputs fail fast.
 
 from __future__ import annotations
 
+import io
 import re
 import zipfile
 from dataclasses import dataclass
@@ -85,9 +86,23 @@ class SafeZipFile(zipfile.ZipFile):
         for info in infos:
             check_member_name(info.filename)
 
-    def read(self, name: str, pwd: bytes | None = None) -> bytes:  # type: ignore[override]
+    def open(
+        self,
+        name: str | zipfile.ZipInfo,
+        mode: str = "r",
+        pwd: bytes | None = None,
+        *,
+        force_zip64: bool = False,
+    ) -> io.BytesIO:
+        """Return a bounded in-memory stream for read-only access."""
+        if mode != "r":
+            raise ValueError("SafeZipFile only supports read mode")
+        return io.BytesIO(self.read(name, pwd=pwd))
+
+    def read(self, name: str | zipfile.ZipInfo, pwd: bytes | None = None) -> bytes:  # type: ignore[override]
         """Read one member with size/ratio/total bounds (fails fast, no bombs)."""
-        info = self.getinfo(name)
+        info = name if isinstance(name, zipfile.ZipInfo) else self.getinfo(name)
+        check_member_name(info.filename)
         if info.file_size > self.policy.max_member_bytes:
             raise UnsafeArchive(
                 f"{self.source}:{info.filename} declares {info.file_size:,} bytes "
@@ -99,7 +114,7 @@ class SafeZipFile(zipfile.ZipFile):
                 f"{self.source}:{info.filename} compression ratio "
                 f"{info.file_size // comp:,} exceeds {self.policy.max_ratio} (zip bomb?)"
             )
-        with self.open(info, pwd=pwd) as fh:
+        with super().open(info, pwd=pwd) as fh:
             data = fh.read(self.policy.max_member_bytes + 1)
         if len(data) > self.policy.max_member_bytes:
             raise UnsafeArchive(f"{self.source}:{info.filename} decompressed beyond the member cap")

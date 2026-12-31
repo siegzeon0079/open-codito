@@ -22,9 +22,8 @@ dependencies**.
 
 ## Hard rules
 
-1. **Branch-only rule**: all code work happens on feature branches
-   (currently `feat/cd1-core-scaffold`). Never commit code to, merge into,
-   or tag `main`.
+1. **Branch-only rule**: all code work happens on feature branches.
+   Never commit code to, merge into, or tag `main`.
 2. **400 LOC ceiling**: every file under `src/open_co3/**/*.py` must stay at
    or below **400 lines of code**. `tests/test_architecture.py` enforces
    this — run it before committing.
@@ -63,6 +62,11 @@ reported as skips).
 - New format support: new module in `src/open_co3/v3/` or `v23/`, plus a
   test with a synthetic fixture.
 - Keep `docs/TODO.md` (CD1.*–CD4.*) updated with roadmap progress.
+
+## Reference document integrity
+
+- `docs/design_guidelines.md` SHA-256:
+  `075a9d40e53c84ef3db8ccea3377dd5795fdef2cea57978b3ea157804281c186`
 
 ## Style
 

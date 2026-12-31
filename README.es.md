@@ -83,19 +83,22 @@ python3 scripts/test_samples.py Samples/ | tail -n 20
 ## Visor web (sin bundler)
 
 `web/` es un visor de módulos ES puro — sin bundler ni paso de build
-para la propia interfaz. Las demos integradas (`conveyor_demo.xml`
-PLCopen XML y `pump_station.exp` EXP V2.3) se pregeneran en el build
-para carga instantánea (`<100 ms`, sin arrancar Pyodide), y Pyodide se
-carga de forma diferida mediante `zipimport` de la stdlib solo al
-soltar archivos locales (`.project`, `.export`, `.xml`, `.pro`, `.lib`,
-`.exp`, `.zip`, `.compiled-library`) íntegramente en su navegador. La
-interfaz ISA-101.01 de 4 barras sigue a `open-smc2` con 7 pestañas
-(`POUs`, `Globales`, `Tipos de Datos`, `Referencias`, `Hardware`,
-`Tareas`, `Avisos`), un Explorador de Bloques que despacha cada POU
-automáticamente, selectores globales y por POU (`LAD | FBD | ST`) para
-POUs NWL, tarjetas de peldaños LD/FBD IEC 61131-3 a ancho completo
-(`Copy PNG`), tarjeta SFC con tablas `Steps & Transitions`, tarjeta ST
-con resaltado de sintaxis (`Copy` / `Download .st`), SVGs claro/oscuro con variables CSS y la costura inicial de simulador
+para la propia interfaz. Cuatro demos se pregeneran para carga instantánea
+(`<100 ms`, sin arrancar Pyodide): `packaging_line.export` (la predeterminada,
+con LD/FBD/CFC/SFC/ST), `motor_starter_ld.export` (LD/FBD/IL),
+`conveyor_demo.xml` (PLCopen XML) y `pump_station.exp` (EXP V2.3, con
+soporte `.exp` multiobjeto). Pyodide se carga de forma diferida mediante
+`zipimport` de la stdlib solo al soltar archivos locales (`.project`,
+`.export`, `.xml`, `.pro`, `.lib`, `.exp`, `.zip`, `.compiled-library`)
+íntegramente en su navegador. La interfaz ISA-101.01 de 4 barras sigue a
+`open-smc2` con 7 pestañas (`POUs`, `Globales`, `Tipos de Datos`,
+`Referencias`, `Hardware`, `Tareas`, `Avisos`), un Explorador de Bloques
+que despacha cada POU automáticamente y selectores `LAD | FBD | CFC | ST`.
+La barra del lienzo ofrece `Fit | 100%`, `Copy PNG`, `Save PNG` y
+`Download SVG`; las tarjetas LD/FBD incluyen contactos de flanco `P`/`N`.
+También hay tarjeta SFC con tablas `Steps & Transitions`, tarjeta ST con
+resaltado de sintaxis (`Copy` / `Download .st`), SVGs claro/oscuro con
+variables CSS y la costura inicial de simulador
 `applySimOverlay(svgEl, stateMap)` prevista para CD4.
 
 `scripts/build_pages.py` construye el wheel + `manifest.json` +
