@@ -89,7 +89,7 @@ def _net_height(net: dict[str, Any]) -> int:
     height = 72 + below_ry
     if net.get("rungs") and not has_graphics:
         height += 20
-    height += 18 * len(net.get("parallel_branches") or [])
+    height += 16 * max(0, len(net.get("parallel_branches") or []) - 1)
     return height
 
 
@@ -193,12 +193,15 @@ def _render_network_body(
     body: list[str] = []
     prev_x, prev_nid = RAIL_L, "rail"
     prev_right_clear = RAIL_L + 12.0
+    prev_label_right = RAIL_L + 8.0
     for nid, tg, rec in net_ids["contacts"]:
-        cx = prev_x + 56
+        half_w = max(34.0, len(clip(str(rec.get("operand") or ""), TAG_CLIP)) * 3.5 + 8.0)
+        cx = max(prev_x + 56.0, prev_label_right + half_w)
         body.append(_segment(prev_x, ry, cx - 12, ry, wires.next_wire_id(prev_nid, nid)))
         body.extend(_contact(cx, ry, rec, nid, tg))
         prev_x, prev_nid = cx + 12, nid
-        prev_right_clear = max(prev_right_clear, prev_x + 36.0)
+        prev_label_right = cx + half_w
+        prev_right_clear = max(prev_right_clear, prev_label_right + 6.0)
     for nid, tg, rec in net_ids["boxes"]:
         inputs, outputs = _box_pins(rec)
         box_w = _box_width(rec, inputs, outputs)
@@ -231,10 +234,13 @@ def _render_network_body(
     ]
     body = rails + body
     has_graphics = bool(net_ids["contacts"] or net_ids["boxes"] or net_ids["coils"])
-    for br in net.get("parallel_branches") or []:
+    branches = net.get("parallel_branches") or []
+    for bi, br in enumerate(branches):
         joined = ", ".join(str(b) for b in (br.get("branches") or []))
         label = f"parallel: {br.get('input', '')} -> {joined}"
-        body.append(text(MARGIN + 16, top_y + height - 28, label, size=10, fill=TEXT_MUTED))
+        body.append(
+            text(MARGIN + 16, top_y + height - 14 - (len(branches) - 1 - bi) * 16, label, size=10, fill=TEXT_MUTED)
+        )
     if net.get("rungs") and not has_graphics:
         body.append(text(MARGIN + 16, top_y + height - 10, str(net["rungs"][0]), size=11, fill=TEXT_MUTED))
     return body, width, height

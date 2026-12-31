@@ -124,6 +124,17 @@ Status legend: [x] done · [~] in progress · [ ] not started
       all four are wired into Instant Demos (default: Packaging Line) and
       pinned by `tests/test_demos.py` (0 warnings, full language
       coverage, non-empty SVG/rung/ST rendering).
+- [x] CD3.18 FBD/LAD clearance fixes (`render/svg_fbd.py`,
+      `render/svg_nwl.py`, `web/demos/packaging_line.export`): FBD boxes
+      know when input 0 is wired (suppressing the duplicated contact
+      operand, sizing the incoming wire on `inputs[1:]`), output taps on
+      wired outputs render above the bus wire instead of through it, and
+      a box whose input 0 carries an independent operand is never falsely
+      chained to the previous box (generous gap instead); LAD stacks
+      multiple `parallel:` annotations vertically and widens the contact
+      pitch for 10+-char operands; `TankLevelCtrl` split into true
+      signal-flow networks (GT -> xHigh, TON -> xHighOk, LT -> xRefillCmd);
+      regressions pinned in `tests/test_fbd_layout.py`.
 
 ## CD4 — Phase 4: 3-layer modular simulator (HELD)
 
