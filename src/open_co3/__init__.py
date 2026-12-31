@@ -8,6 +8,6 @@ files and archive fallbacks — with zero runtime dependencies on Python 3.11+.
 
 from __future__ import annotations
 
-__version__ = "0.3.7"
+__version__ = "0.3.8"
 
 __all__ = ["__version__"]

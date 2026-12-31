@@ -4,6 +4,29 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.3.8] - 2026-12-31
+
+### Added & Fixed — FBD expression-tree rendering, export bundle parity & strict SVG XML
+
+- **Export dropdown parity (`web/js/export_bundle.js`):** Added
+  `dossier.html`, `current.png`, `all_svgs.zip`, `all_pngs.zip`, and
+  `export.zip` with a pure-JS store-mode ZIP writer and CSP-safe 2x PNG
+  rasterizer (`16000px` / `160M` px safety clamp).
+- **FBD expression-tree IR & layout (`src/open_co3/v3/nwl_tree.py`,
+  `src/open_co3/render/svg_fbd_layout.py`):** Added recursive FBD
+  expression-tree decoding and SVG rendering with nested
+  `&`/`>=1`/`=1` gates, tangent negation bubbles, end-to-end wired
+  `EN`/`ENO` box chains, vertical fan-out buses, wire-to-label
+  assignments, `[ S ]`/`[ R ]` boxes, full multi-line `EXECUTE` ST
+  snippets, and view-aware full-POU SVG/PNG export.
+- **Strict SVG XML validation:** Removed duplicate `font-family`
+  attribute on `EXECUTE` snippet `<text>` elements and added
+  `ET.fromstring()` strict-XML assertions across FBD/SVG tests.
+- **Documentation:** Updated CODESYS V3.5 SP22 programming guides
+  (`docs/CODESYS_ST_AGENT_GUIDE.md`, `docs/CODESYS_GRAPHICAL_SPEC.md`,
+  `CODESYS_LADDER_FBD_SPEC.md`) and bumped the package and CLI version
+  to `0.3.8`.
+
 ## [0.3.7] - 2026-12-31
 
 ### Added & Fixed — SP22 parser support, CFC pages, POU actions & export helper
