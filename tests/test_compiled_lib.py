@@ -6,8 +6,11 @@ import io
 import json
 import struct
 import zipfile
+from typing import Any
 
-from open_co3.v3 import guids
+import pytest
+
+from open_co3.v3 import guids, zip_project
 from open_co3.v3.zip_project import parse_v3_zip_project
 
 
@@ -231,3 +234,59 @@ def test_ld2_implementation_is_decoded_in_project_container() -> None:
     assert summary.pous[0].nwl is not None
     assert summary.pous[0].nwl["network_details"][0]["contacts"][0]["operand"] == "xStart"
     assert summary.pous[0].nwl["network_details"][0]["coils"][0]["operand"] == "xRun"
+
+
+def test_cfc_page_implementation_decodes_in_project_container(monkeypatch: pytest.MonkeyPatch) -> None:
+    pool = StringPool()
+    object_id = "30000000-0000-0000-0000-000000000001"
+    metadata = {"Name": "Main", "TypeGuid": guids.V3_TYPE_POU, "ParentGuid": ""}
+    implementation = {
+        "_type": guids.V3_IMPL_CFC_PAGE,
+        "Items": {
+            "InnerList": [
+                {
+                    "_type": guids.CFC_TYPE_INPUT_ELEMENT,
+                    "Text": {"Text": "xEnable"},
+                    "Output": {"Id": 41},
+                    "Bounds": "10,20",
+                    "Id": 1,
+                }
+            ]
+        },
+        "CanvasWidth": 400,
+    }
+    object_data = {
+        "Interface": {"TextDocument": {"TextBlobForSerialisation": "PROGRAM Main"}},
+        "Implementation": implementation,
+    }
+
+    def fake_deserialize(raw: bytes, schemas: Any, strings: Any) -> dict[str, Any]:
+        return metadata if raw == b"meta" else object_data
+
+    monkeypatch.setattr(zip_project, "deserialize", fake_deserialize)
+    blobs = {
+        object_id + ".meta": b"meta",
+        object_id + ".object": b"object",
+    }
+
+    summary = parse_v3_zip_project(build_v3_zip(pool, blobs, None), "CFC_Page.project")
+    assert len(summary.pous) == 1, summary.warnings
+    pou = summary.pous[0]
+    assert pou.language == "CFC"
+    assert pou.cfc is not None
+    assert pou.cfc["inVariables"][0]["expression"] == "xEnable"
+
+
+def test_pou_action_is_recorded_as_oop_member_in_project() -> None:
+    pool = StringPool()
+    action_id = "40000000-0000-0000-0000-000000000001"
+    blobs = {
+        action_id + ".meta": wrap_payload(
+            map_value_of_strs(
+                pool,
+                {"Name": "Reset", "TypeGuid": guids.V3_TYPE_ACTION, "ParentGuid": ""},
+            )
+        )
+    }
+    summary = parse_v3_zip_project(build_v3_zip(pool, blobs, None), "Action.project")
+    assert summary.meta["oop_members"] == [{"name": "Reset", "kind": "action", "parent": ""}]

@@ -26,6 +26,7 @@ from .compiled_lib import (
 )
 from .guids import (
     V3_GVL_TYPE_GUIDS,
+    V3_IMPL_LANGUAGE_GUID_ALIASES,
     V3_IMPL_LANGUAGE_GUIDS,
     V3_OOP_KIND_MAP,
     V3_TYPE_COMPILED_POU,
@@ -150,7 +151,9 @@ def parse_v3_zip_project(
                     summary.duts.append((name, decl_txt))
                     continue
 
-                orig_lang = language_from_embedded(embed_guids, V3_IMPL_LANGUAGE_GUIDS)
+                orig_lang = language_from_embedded(
+                    embed_guids, V3_IMPL_LANGUAGE_GUIDS, V3_IMPL_LANGUAGE_GUID_ALIASES
+                )
                 pou_kind = doc["kind"] if doc else "compiled_pou"
                 vlist = list(doc["variables"]) if doc else []
                 summary.pous.append(
@@ -193,7 +196,9 @@ def parse_v3_zip_project(
                 sfc = None
                 cfc = None
                 if isinstance(impl, dict):
-                    lang = language_from_impl(impl, V3_IMPL_LANGUAGE_GUIDS)
+                    lang = language_from_impl(
+                        impl, V3_IMPL_LANGUAGE_GUIDS, V3_IMPL_LANGUAGE_GUID_ALIASES
+                    )
                     if lang == "ST":
                         st_code = extract_text_document(impl)
                     elif lang == "NWL":

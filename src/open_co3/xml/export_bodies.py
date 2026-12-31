@@ -106,6 +106,8 @@ def decode_graph_body(impl_el: ET.Element | None, lang: str) -> dict[str, Any] |
     (``nwl.summarize`` / ``ld2.summarize`` / ``cfc.decode_cfc`` /
     ``sfc.decode_sfc``), or ``None`` when the element cannot be converted.
     """
+    if lang == "CFC_PAGE":
+        lang = "CFC"
     if impl_el is None or lang not in ("NWL", "CFC", "SFC", "LD"):
         return None
     node = element_to_node(impl_el)

@@ -10,6 +10,7 @@ from open_co3.xml.native_export import parse_codesys_v3_export
 
 NWL_IMPL_TYPE = "25e509de-33d4-4447-93f8-c9e4ea381c8b"
 CFC_IMPL_TYPE = "32d3375e-c010-41e2-9e43-b2fbf4f2b374"
+CFC_PAGE_IMPL_TYPE = "30124a67-851d-45eb-873a-0374fa1cfa68"
 SFC_IMPL_TYPE = "74f81948-1328-492c-b6c1-a9ea72048b28"
 POU_TYPE = "6f9dac99-8de1-4efc-8465-68ac443b7d08"
 
@@ -190,6 +191,7 @@ EXPORT_XML = (
     f"""{_pou_entry("PUMP_ST", "3b83b776-fb25-43b8-99f2-3c507c9143fc", ST_BODY, ST_DECL)}"""
     f"""{_pou_entry("PUMP_LD", NWL_IMPL_TYPE, NWL_BODY, LD_DECL)}"""
     f"""{_pou_entry("PUMP_CFC", CFC_IMPL_TYPE, CFC_BODY, CFC_DECL)}"""
+    f"""{_pou_entry("PUMP_CFC_PAGE", CFC_PAGE_IMPL_TYPE, CFC_BODY, CFC_DECL)}"""
     f"""{_pou_entry("PUMP_SFC", SFC_IMPL_TYPE, SFC_BODY, SFC_DECL)}
   </List2>
   </StructuredView>
@@ -263,6 +265,15 @@ class TestGraphBodies:
         assert pou.cfc["outVariables"][0]["expression"] == "xPump"
         assert pou.cfc["wires"][0]["from_id"] == "1"
         assert pou.cfc["wires"][0]["to_id"] == "2"
+        assert pou.cfc["wires"][0]["wire_id"] == "w:cfc:1->2"
+
+    def test_cfc_page_body_decodes_as_cfc(self) -> None:
+        summary = parse_codesys_v3_export(EXPORT_XML, "Synthetic.export")
+        pou = next(p for p in summary.pous if p.name == "PUMP_CFC_PAGE")
+        assert pou.language == "CFC"
+        assert pou.cfc is not None
+        assert pou.cfc["inVariables"][0]["expression"] == "xStart"
+        assert pou.cfc["outVariables"][0]["expression"] == "xPump"
         assert pou.cfc["wires"][0]["wire_id"] == "w:cfc:1->2"
 
     def test_sfc_body_decodes_steps_and_jumps(self) -> None:

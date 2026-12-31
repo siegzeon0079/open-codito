@@ -22,6 +22,14 @@ class TestLanguageDetection:
         assert language_from_impl({"_type": g["ST"]}, g) == "ST"
         assert language_from_impl({"NetworkList": []}, g) == "NWL"
         assert language_from_impl({"Items": {}, "CanvasWidth": 10}, g) == "CFC"
+        assert (
+            language_from_impl(
+                {"_type": guids.V3_IMPL_CFC_PAGE},
+                g,
+                guids.V3_IMPL_LANGUAGE_GUID_ALIASES,
+            )
+            == "CFC"
+        )
         assert language_from_impl({"Root": {}, "EnumTemplates": []}, g) == "SFC"
         assert language_from_impl({"_type": g["SFC"]}, g) == "SFC"
         assert language_from_impl({}, g) == "UNKNOWN"
@@ -30,6 +38,14 @@ class TestLanguageDetection:
     def test_embedded_guids(self) -> None:
         g = guids.V3_IMPL_LANGUAGE_GUIDS
         assert language_from_embedded([g["CFC"]], g) == "CFC"
+        assert (
+            language_from_embedded(
+                [guids.V3_IMPL_CFC_PAGE],
+                g,
+                guids.V3_IMPL_LANGUAGE_GUID_ALIASES,
+            )
+            == "CFC"
+        )
         assert language_from_embedded([], g) == "LIB"
 
 

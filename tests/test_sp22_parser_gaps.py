@@ -136,3 +136,16 @@ def test_native_export_recognizes_new_gvl_types() -> None:
         "Persistent": "g1",
         "TaskLocal": "g2",
     }
+
+
+def test_native_export_records_pou_action_as_oop_member() -> None:
+    xml = f"""<ExportFile><List Name="EntryList"><Single>
+      <Single Name="MetaObject">
+        <Single Name="Guid">cccccccc-0000-0000-0000-000000000001</Single>
+        <Single Name="ParentGuid" />
+        <Single Name="Name">Reset</Single>
+        <Single Name="TypeGuid">{guids.V3_TYPE_ACTION}</Single>
+      </Single>
+    </Single></List></ExportFile>""".encode()
+    summary = parse_codesys_v3_export(xml, "action.export")
+    assert summary.meta["oop_members"] == [{"kind": "action", "name": "Reset"}]

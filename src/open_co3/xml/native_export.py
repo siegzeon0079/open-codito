@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import xml.etree.ElementTree as ET
 
-from ..detect import language_from_embedded
+from ..detect import language_from_embedded, language_from_guid
 from ..iec_decl import parse_iec_var_decls, pou_type_from_decl
 from ..ir.models import PouInfo, ProjectSummary, TaskInfo
 from ..safe_io import MAX_NATIVE_EXPORT_XML_BYTES
 from ..v3.guids import (
     V3_GVL_TYPE_GUIDS,
+    V3_IMPL_LANGUAGE_GUID_ALIASES,
     V3_IMPL_LANGUAGE_GUIDS,
     V3_OOP_KIND_MAP,
     V3_TYPE_DEVICE,
@@ -114,10 +115,13 @@ def parse_codesys_v3_export(data: bytes, source: str) -> ProjectSummary:
             decl = export_extract_textdoc(obj.find("Single[@Name='Interface']"))
             impl = obj.find("Single[@Name='Implementation']")
             impl_tguid = (impl.get("Type") or "").strip("{}").lower() if impl is not None else ""
-            impl_lang = next(
-                (lang_name for lang_name, g in V3_IMPL_LANGUAGE_GUIDS.items() if g == impl_tguid),
-                None,
-            ) or language_from_embedded(emb, V3_IMPL_LANGUAGE_GUIDS)
+            impl_lang = language_from_guid(
+                impl_tguid, V3_IMPL_LANGUAGE_GUIDS, V3_IMPL_LANGUAGE_GUID_ALIASES
+            )
+            if impl_lang == "UNKNOWN":
+                impl_lang = language_from_embedded(
+                    emb, V3_IMPL_LANGUAGE_GUIDS, V3_IMPL_LANGUAGE_GUID_ALIASES
+                )
             lang = "ST"
             st_code = ""
             nwl = None

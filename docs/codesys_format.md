@@ -58,7 +58,8 @@ archives. `open_co3.v3` decodes them from the stored object graph:
 - object payloads via the `0x28092002` wire deserializer
   (`open_co3.v3.wire`): ST POUs (SP14 `TextLines` and SP19+
   `TextBlobForSerialisation`), NWL (LD/FBD/IL) networks, SP22 LD2
-  `LadderDataModel` JSON, CFC sheets, SFC charts, and GVL variants
+  `LadderDataModel` JSON, CFC sheets (including Page-oriented `CFC_Page`),
+  SFC charts, and GVL variants
   (`PersistentVars` and `TaskLocalGVL`);
 - compiled libraries: stub POUs with `__lmd__.auxiliary` public
   signatures.
@@ -79,8 +80,9 @@ CODESYS V3 "export" files are XML: an `<ExportFile>` with
 `Single Name="Object"` pair holding the declaration and implementation
 text. `open_co3.xml.export_bodies` additionally decodes the graphical
 implementation GUIDs (`25e509de-…` NWL LD/FBD, `32d3375e-…` CFC,
-`74f81948-…` SFC, `f0fda5b8-…` LD2) into the **same deterministic graph
-dicts** as the binary decoders, giving node-for-node `.project` ↔ `.export` parity
+`30124a67-…` Page-oriented CFC, `74f81948-…` SFC, `f0fda5b8-…` LD2)
+into the **same deterministic graph dicts** as the binary decoders, giving
+node-for-node `.project` ↔ `.export` parity
 (`scripts/verify_graph_parity.py`).
 
 ## Symbol configuration XML

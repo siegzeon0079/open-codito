@@ -113,7 +113,19 @@ def detect_format(raw: bytes, source: str) -> FormatKind:
     return FormatKind.UNKNOWN
 
 
-def language_from_impl(impl: Any, impl_guids: dict[str, str]) -> str:
+def language_from_guid(
+    impl_guid: str, impl_guids: dict[str, str], aliases: dict[str, str] | None = None
+) -> str:
+    """Map an implementation GUID or known alias to its canonical language."""
+    for language, guid in impl_guids.items():
+        if impl_guid == guid:
+            return language
+    return (aliases or {}).get(impl_guid, "UNKNOWN")
+
+
+def language_from_impl(
+    impl: Any, impl_guids: dict[str, str], aliases: dict[str, str] | None = None
+) -> str:
     """Detect the V3 implementation language of a deserialized implementation.
 
     ``impl_guids`` maps "ST"/"NWL"/"CFC"/"SFC" to the canonical CODESYS
@@ -122,6 +134,9 @@ def language_from_impl(impl: Any, impl_guids: dict[str, str]) -> str:
     if not isinstance(impl, dict):
         return "UNKNOWN"
     itype = str(impl.get("_type") or "")
+    alias_language = (aliases or {}).get(itype)
+    if alias_language:
+        return alias_language
     if itype == impl_guids.get("LD") or "ModelJson" in impl:
         return "LD"
     if itype == impl_guids["ST"] or "TextDocument" in impl:
@@ -135,9 +150,14 @@ def language_from_impl(impl: Any, impl_guids: dict[str, str]) -> str:
     return "UNKNOWN"
 
 
-def language_from_embedded(embedded_guids: list[str], impl_guids: dict[str, str]) -> str:
+def language_from_embedded(
+    embedded_guids: list[str], impl_guids: dict[str, str], aliases: dict[str, str] | None = None
+) -> str:
     """Detect the original language from a compiled POU's embedded type GUIDs."""
     for lang in ("ST", "NWL", "CFC", "SFC", "LD"):
         if impl_guids[lang] in embedded_guids:
+            return lang
+    for guid, lang in (aliases or {}).items():
+        if guid in embedded_guids:
             return lang
     return "LIB"
