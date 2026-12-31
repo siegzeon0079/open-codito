@@ -122,14 +122,33 @@ function parseSvgDims(svgText) {
     return { w: Math.max(1, w), h: Math.max(1, h) };
 }
 
+function ensureSvgRootAttrs(svgText, w, h) {
+    return ensureSvgXmlns(svgText).replace(/<svg\b([^>]*)>/, (_match, attrs) => {
+        let out = attrs;
+        const wm = out.match(/(?:^|\s)(width\s*=\s*["']([^"']*)["'])/i);
+        const hm = out.match(/(?:^|\s)(height\s*=\s*["']([^"']*)["'])/i);
+        if (!wm || !(Number(wm[2]) > 0)) {
+            out = wm ? out.replace(wm[1], `width="${w}"`) : `${out} width="${w}"`;
+        }
+        if (!hm || !(Number(hm[2]) > 0)) {
+            out = hm ? out.replace(hm[1], `height="${h}"`) : `${out} height="${h}"`;
+        }
+        return `<svg${out}>`;
+    });
+}
+
 /** Rasterize an SVG string to PNG bytes via Blob URL -> Image -> canvas.toBlob. */
 export async function svgToPngBytes(svgText, scale = 2) {
-    const prepared = ensureSvgXmlns(resolveCssVars(svgText));
-    const { w, h } = parseSvgDims(prepared);
-    const maxDim = 8192;
-    const effScale = Math.min(scale, maxDim / Math.max(w, h, 1));
-    const cw = Math.max(1, Math.round(w * effScale));
-    const ch = Math.max(1, Math.round(h * effScale));
+    const normalized = ensureSvgXmlns(resolveCssVars(svgText));
+    const { w, h } = parseSvgDims(normalized);
+    const prepared = ensureSvgRootAttrs(normalized, w, h);
+    const maxDim = 16000;
+    const maxArea = 160_000_000;
+    const dimScale = maxDim / Math.max(w, h, 1);
+    const areaScale = Math.sqrt(maxArea / Math.max(w * h, 1));
+    const effScale = Math.min(scale, dimScale, areaScale);
+    const cw = Math.max(1, Math.min(maxDim, Math.floor(w * effScale)));
+    const ch = Math.max(1, Math.min(maxDim, Math.floor(h * effScale)));
     const url = URL.createObjectURL(new Blob([prepared], { type: "image/svg+xml;charset=utf-8" }));
     try {
         const blob = await new Promise((resolve, reject) => {

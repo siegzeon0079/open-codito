@@ -31,7 +31,6 @@ BRANCH_GAP_X = 24.0
 CHILD_GAP_Y = 14.0
 ROOT_GAP_Y = 22.0
 CHAR_W = 6.5
-_MONO = ' font-family="ui-monospace,SFMono-Regular,Consolas,monospace"'
 _BOLD = ' font-weight="700"'
 _MED = ' font-weight="500"'
 
@@ -250,7 +249,7 @@ def _draw_box(node: dict[str, Any], x: float, y: float, ctx: _Ctx) -> tuple[floa
     if snip:
         sy = by + BOX_HDR_H + max(len(in_pins), len(out_pins), 1) * PIN_H + 16.0
         for si, sl in enumerate(snip):
-            ctx.elems.append(text(bx + 8.0, sy + si * 14.0, sl, size=10.0, extra=_MONO))
+            ctx.elems.append(text(bx + 8.0, sy + si * 14.0, sl, size=10.0))
     ctx.elems.append("</g>")
     ctx.expand(bx + box_w + STUB_W, by + box_h)
     prev_bottom = y - CHILD_GAP_Y

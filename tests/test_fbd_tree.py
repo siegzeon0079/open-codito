@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import xml.etree.ElementTree as ET
 
 from open_co3.ir.graphs import IdSequencer
 from open_co3.ir.models import PouInfo
@@ -103,6 +104,7 @@ def test_nested_gates_with_negation_bubbles():
 
     card = render_fbd_network(net, iter([]), IdSequencer("T"), "N1")
     svg = card["svg"]
+    ET.fromstring(svg)
     assert "&gt;=1" in svg
     assert "&amp;" in svg
     assert svg.count('r="3.5"') == 2
@@ -139,6 +141,7 @@ def test_chained_en_eno_boxes_wired_end_to_end():
     net = decode_network({"Id": 2, "Title": "Chain", "NetworkItems": [move2]}, 1)
     card = render_fbd_network(net, iter([]), IdSequencer("T"), "N2")
     svg = card["svg"]
+    ET.fromstring(svg)
     assert ">LT<" in svg
     assert svg.count(">MOVE<") == 2
     assert "Commands_PR_INT" in svg and "Actual_PR" in svg
@@ -162,6 +165,7 @@ def test_vertical_fanout_branch_and_sr_assign():
 
     card = render_fbd_network(net, iter([]), IdSequencer("T"), "N3")
     svg = card["svg"]
+    ET.fromstring(svg)
     # Vertical bus junction dots
     assert svg.count('r="2.8"') >= 4
     # S box rendered for flag 0x02
@@ -188,6 +192,7 @@ def test_execute_renders_full_st_snippet():
     net = decode_network({"Id": 4, "Title": "Exec", "NetworkItems": [exec_box]}, 1)
     card = render_fbd_network(net, iter([]), IdSequencer("T"), "N4")
     svg = card["svg"]
+    ET.fromstring(svg)
     assert "Tag0 := In0;" in svg
     assert "Tag11 := In11;" in svg
     assert "..." not in svg
@@ -215,4 +220,5 @@ def test_flat_fallback_without_fbd_tree():
         },
     )
     svg = render_fbd_svg(pou)
+    ET.fromstring(svg)
     assert "Start" in svg and "Motor" in svg and ">=1" not in svg

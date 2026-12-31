@@ -128,7 +128,7 @@ def test_nwl_svg_xss_escaped() -> None:
 
 
 def test_svg_rendering_is_deterministic() -> None:
-    assert render_nwl_svg(_nwl_pou()) == render_nwl_svg(_nwl_pou())
+    assert (s := render_nwl_svg(_nwl_pou())) == render_nwl_svg(_nwl_pou()) and ET.fromstring(s) is not None
 
 
 def test_cfc_svg_uses_ir_wire_ids() -> None:
@@ -248,6 +248,7 @@ def test_export_svgs_names_are_traversal_safe(tmp_path: pathlib.Path) -> None:
         parts = pathlib.PurePosixPath(name).parts
         assert parts == (name,)  # single component, no traversal
         assert (tmp_path / name).exists()
+        ET.fromstring((tmp_path / name).read_text(encoding="utf-8"))
     assert not (tmp_path.parent / "evil.svg").exists()
     assert not (tmp_path.parent / "proj.svg").exists()
 
