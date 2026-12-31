@@ -21,8 +21,33 @@ def reject_unsafe_xml(data: bytes, source: str) -> str:
             f"{source} ({len(data):,} B) exceeds the {MAX_XML_BYTES // (1024 * 1024)} MiB "
             "XML size cap; rejected without parsing"
         )
-    upper = data.upper()
-    if b"<!DOCTYPE" in upper or b"<!ENTITY" in upper:
+    encoding = ""
+    for bom, candidate in (
+        (b"\x00\x00\xfe\xff", "utf-32"),
+        (b"\xff\xfe\x00\x00", "utf-32"),
+        (b"\xfe\xff", "utf-16"),
+        (b"\xff\xfe", "utf-16"),
+    ):
+        if data.startswith(bom):
+            encoding = candidate
+            break
+    if not encoding:
+        sample = data[:256]
+        even_nuls = sample[::2].count(0)
+        odd_nuls = sample[1::2].count(0)
+        if odd_nuls > len(sample) // 4:
+            encoding = "utf-16-le"
+        elif even_nuls > len(sample) // 4:
+            encoding = "utf-16-be"
+    try:
+        text = data.decode(encoding or "utf-8", errors="ignore")
+    except (LookupError, UnicodeError):
+        try:
+            text = data.decode("utf-8", errors="ignore")
+        except UnicodeError:
+            text = data.decode("latin-1", errors="ignore")
+    upper = text.upper()
+    if "<!DOCTYPE" in upper or "<!ENTITY" in upper:
         return f"{source}: rejected XML with DTD/ENTITY declarations (XXE/billion-laughs guard)"
     return ""
 

@@ -27,6 +27,7 @@ from ..ir.models import PouInfo, ProjectSummary, TaskInfo
 from ..safe_io import SafeZipFile
 from ..xml.helpers import reject_unsafe_xml
 
+MAX_FBS_FILE_BYTES = 16 * 1024 * 1024
 FBS_ROOT_SUFFIXES = (".fbsproj", ".fbslib")
 FBS_ARCHIVE_SUFFIXES = (".fbsproj", ".fbslib", ".fbslibpack")
 
@@ -172,12 +173,44 @@ def parse_fbs_files(files: list[tuple[str, bytes]], source: str, format_kind: st
 def parse_fbs_folder(root: pathlib.Path, source: str) -> ProjectSummary:
     """Parse an on-disk FBS project/library folder tree."""
     kind = "fbs_library" if root.name.lower().endswith(".fbslib") else "fbs_project"
-    files = [
-        (fp.relative_to(root).as_posix(), fp.read_bytes())
-        for fp in sorted(root.rglob("*"))
-        if fp.is_file()
-    ]
-    return parse_fbs_files(files, source, kind)
+    root_resolved = root.resolve()
+    files: list[tuple[str, bytes]] = []
+    warnings: list[str] = []
+    for fp in sorted(root.rglob("*")):
+        rel = fp.relative_to(root).as_posix()
+        if fp.is_symlink():
+            warnings.append(f"{rel}: skipped symlink in FBS project")
+            continue
+        try:
+            fp.resolve().relative_to(root_resolved)
+        except ValueError:
+            warnings.append(f"{rel}: skipped path outside FBS project root")
+            continue
+        except (OSError, RuntimeError) as exc:
+            warnings.append(f"{rel}: could not safely resolve FBS path ({exc})")
+            continue
+        if not fp.is_file():
+            continue
+        try:
+            if fp.stat().st_size > MAX_FBS_FILE_BYTES:
+                warnings.append(
+                    f"{rel}: skipped file larger than the {MAX_FBS_FILE_BYTES:,}-byte FBS file cap"
+                )
+                continue
+            with fp.open("rb") as stream:
+                data = stream.read(MAX_FBS_FILE_BYTES + 1)
+        except OSError as exc:
+            warnings.append(f"{rel}: could not read FBS file ({exc})")
+            continue
+        if len(data) > MAX_FBS_FILE_BYTES:
+            warnings.append(
+                f"{rel}: skipped file larger than the {MAX_FBS_FILE_BYTES:,}-byte FBS file cap"
+            )
+            continue
+        files.append((rel, data))
+    summary = parse_fbs_files(files, source, kind)
+    summary.warnings.extend(warnings)
+    return summary
 
 
 def parse_fbs_zip(data: bytes, source: str, depth: int = 0) -> ProjectSummary:

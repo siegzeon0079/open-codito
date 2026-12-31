@@ -92,7 +92,13 @@ a GVL per `<Node>`: type names resolve through the `<TypeList>`
   signature scan.
 - `.exp`: latin-1 plaintext export. The declaration/body split is the
   `(* @END_DECLARATION := '0' *)` marker; body language is detected
-  from FBD/LD/SFC/CFC/IL section markers, defaulting to ST.
+  from FBD/LD/SFC/CFC/IL section markers, defaulting to ST. Multi-object
+  files split at `VAR_GLOBAL`, `TYPE` and POU declarations; a preceding
+  `(* @OBJECT := '...' *)` pragma names the associated object, including
+  embedded GVLs.
+
+NWL and CFC graph views also have deterministic ST-style lowering through
+`nwl_to_st(pou)` and `cfc_to_st(pou)`, respectively.
 
 ## File-Based Storage (FBS)
 

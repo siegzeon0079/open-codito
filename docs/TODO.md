@@ -46,22 +46,6 @@ Status legend: [x] done · [~] in progress · [ ] not started
       verified against the real Wago `DMX` bodies; targeted unit tests
       for CD2.1–CD2.5 on synthetic English-only fixtures.
 
-- [x] CD3.1 Modular ISA-101.01 SVG renderers (`open_co3.render` +
-      `--svg <dir>`): `svg_common` style/layout/simulator-seam helpers
-      plus ladder/FBD networks (`svg_nwl`), CFC sheets (`svg_cfc`), SFC
-      charts (`svg_sfc`) and device/fieldbus trees (`svg_device_tree`);
-      design language in `docs/design_guidelines.md`; every node, wire
-      and tag element carries deterministic `data-sim-node-id` /
-      `data-sim-wire-id` / `data-sim-tag` seams from `ir.graphs` so
-      CD4.* can animate energization without re-rendering the SVG.
-- [x] CD3.2-sec Archive & XML security hardening: shared `open_co3.safe_io`
-      guards (bounded member/total decompressed sizes, compression-ratio
-      zip-bomb cap, archive nesting-depth cap, path-traversal member-name
-      rejection) across `v3.zip_project`, `v3.compiled_lib`, `v3.fallback`,
-      `fbs` and `inspect`; `xml/helpers.reject_unsafe_xml` rejects
-      `<!DOCTYPE>`/`<!ENTITY>` (XXE / billion-laughs guard) and oversized
-      documents with structured warnings instead of crashes.
-
 ## CD3 — Phase 3: SVG rendering, hardening, Web UI & agent docs (this milestone)
 
 - [x] CD3.1 Modular ISA-101.01 SVG renderers (`open_co3.render` +
@@ -104,6 +88,15 @@ Status legend: [x] done · [~] in progress · [ ] not started
       and `web/js/` assets, stamps `?v=<asset_hash>` on local CSS/JS
       links and relative ES-module imports in `dist_pages/`, and writes
       `"asset_hash"` into `manifest.json` without mutating `web/`.
+- [x] CD3.7–CD3.13b Web viewer and multi-language demos: ISA-101.01
+      project tabs, native POU rendering, LD/FBD/SFC/ST cards, instant
+      pre-baked demos, lazy Pyodide loading, and parity across the four
+      PLCopen, V3 export and V2.3 EXP demo formats.
+- [x] CD3.14–CD3.15b CFC/FBD/LAD parity: grid-normalized CFC layout,
+      true IEC 61131-3 FBD rendering, deterministic NWL-to-ST lowering,
+      and bulk/per-POU LAD/FBD/ST view toggles.
+- [x] CD3.16 CFC card toolbar and exports: `Fit | 100%`, `Copy PNG`,
+      `Save PNG`, `Download SVG`, CFC-to-ST lowering, and CFC/ST views.
 - [x] CD3.17a Loading-pipeline hardening (`web/`): file-picker `accept`
       covers every supported container/XML extension; `pyodide_bridge`
       clears previously staged `/work` files before each write (no MEMFS
@@ -124,6 +117,10 @@ Status legend: [x] done · [~] in progress · [ ] not started
       all four are wired into Instant Demos (default: Packaging Line) and
       pinned by `tests/test_demos.py` (0 warnings, full language
       coverage, non-empty SVG/rung/ST rendering).
+- [x] CD3.17c CFC demo coordinate normalization: `FlowSignalChain` in
+      `packaging_line.export` uses grid units and `CFC_Sorter` in
+      `conveyor_demo.xml` uses pixel units, with overlap and reverse-detour
+      wire regressions in `tests/test_demos.py`.
 - [x] CD3.18 FBD/LAD clearance fixes (`render/svg_fbd.py`,
       `render/svg_nwl.py`, `web/demos/packaging_line.export`): FBD boxes
       know when input 0 is wired (suppressing the duplicated contact
@@ -135,6 +132,14 @@ Status legend: [x] done · [~] in progress · [ ] not started
       pitch for 10+-char operands; `TankLevelCtrl` split into true
       signal-flow networks (GT -> xHigh, TON -> xHighOk, LT -> xRefillCmd);
       regressions pinned in `tests/test_fbd_layout.py`.
+- [x] CD3.19 ISA-101.01 and IEC 61131-3 parity: sharp `rx=0` LAD boxes,
+      `P`/`N` edge contacts, default `Q`/`QU`/`Q1` output pins, and
+      renderer parity checks across LAD, FBD and CFC.
+- [x] CD3.20 Release hardening and docs sync: FBS folder symlink/path
+      containment and file-size caps, UTF-16 XML DTD/entity detection,
+      `SafeZipFile.open()` policy enforcement, fail-loud Pages device-tree
+      rendering, regression tests, bilingual README/docs updates, and
+      v0.3.5 release preparation.
 
 ## CD4 — Phase 4: 3-layer modular simulator (HELD)
 
