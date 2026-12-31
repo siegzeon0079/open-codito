@@ -6,20 +6,7 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-### Added — ST 3-way visual views (`CD3.25`)
-
-- Added pure-stdlib ST lexer/parser (`src/open_co3/st/parser.py`), ST
-  AST-to-FBD-tree lowering (`src/open_co3/st/to_fbd_tree.py`), control-
-  flow / `CASE` state-machine builder (`src/open_co3/st/cfg.py`), and
-  `.st-cfg-svg` renderer (`src/open_co3/render/svg_st_cfg.py`).
-- Wired the ST POU 3-way view toggle (`ST` | `Control Flow` | `2D Flow`;
-  ES: `ST` | `Flujo de Control` | `Flujo 2D`) via `web/js/ui_st_views.js`,
-  Pyodide bridge `"cfg"`/`"flow"` modes, active-view `current.svg` /
-  `current.png` export parity, and built-in demo prebaking in
-  `scripts/build_pages.py`.
-- Fixed `build_st_cfg()` and `render_fbd_flow_svg()` to accept
-  `PouInfo` instances in addition to dicts, and improved state-machine
-  guard spacing and back-edge lane routing in `svg_st_cfg.py`.
+## [0.4.0] - 2026-12-31
 
 ### Added — LOGO!Soft-style `2D Flow` view (`CD3.24`)
 
@@ -30,9 +17,40 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   ports, direct gutter routing, FB output dot-member wiring, bit-slice
   linking, boolean self-latch annotations, iterative pass-through alias
   collapse, `EXECUTE (ST)` boundary badges, and flag pill provenance.
-- Wired the NWL 3-way view toggle (`LAD` / `FBD` / `2D Flow`), `data-net`
-  signal hover highlighting, and active-view SVG/PNG export parity in
-  the web viewer.
+- Wired the NWL 3-way view toggle (`FBD | 2D Flow | LAD`), `data-net`
+  signal hover highlighting, pan/zoom canvas, and active-view SVG/PNG
+  export parity in the web viewer.
+
+### Added — ST parser, `Control Flow` & `2D Flow` views (`CD3.25`)
+
+- Added pure-stdlib ST lexer/parser (`src/open_co3/st/parser.py`), ST
+  AST-to-FBD-tree lowering (`src/open_co3/st/to_fbd_tree.py`), control-
+  flow / `CASE` state-machine builder (`src/open_co3/st/cfg.py`), and
+  `.st-cfg-svg` renderer (`src/open_co3/render/svg_st_cfg.py`).
+- Wired the ST POU 3-way view toggle (`ST | Control Flow | 2D Flow`;
+  ES: `ST | Flujo de Control | Flujo 2D`) via `web/js/ui_st_views.js`,
+  Pyodide bridge `"cfg"`/`"flow"` modes, active-view `current.svg` /
+  `current.png` export parity, and built-in demo prebaking in
+  `scripts/build_pages.py`.
+- Updated `build_st_cfg()` and `render_fbd_flow_svg()` to accept
+  `PouInfo` instances in addition to dicts, and improved state-machine
+  guard spacing and back-edge lane routing in `svg_st_cfg.py`.
+
+### Fixed — `xref`, Dark/Light SVG theme & CFG/FBD polish (`CD3.26`)
+
+- **Cross-reference completeness (`src/open_co3/xref.py`):** Scanned NWL
+  `EXECUTE` ST snippets via `_scan_st()` and tokenized CFC/SFC compound
+  expressions while ignoring IEC literals.
+- **Dark/Light ISA-101 SVG theme parity:** Updated `svg_st_cfg.py`,
+  `svg_fbd_canvas.py`, and `web/styles/tokens.css` so dark mode renders
+  `#2D3540` SVG surfaces with WCAG AA accent contrast while preserving
+  light mode and `resolveCssVars()` PNG/SVG export.
+- **Viewer & diagram polish:** Clamped `Fit` auto-zoom `<= 1.0`, guarded
+  `IL` POUs from empty views, applied IEC 61131-3 operator precedence in
+  `_fmt_expr` (dropping redundant parentheses), widened `WIRE_GAP` to
+  42px in `svg_fbd_layout.py` for inter-box literal clearance, and
+  wrapped `.pane-header` / `.pane-actions` toolbars cleanly on narrower
+  viewports.
 
 ## [0.3.8] - 2026-12-31
 

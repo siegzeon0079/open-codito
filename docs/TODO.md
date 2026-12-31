@@ -182,13 +182,15 @@ Status legend: [x] done · [~] in progress · [ ] not started
 > `src/open_co3/render/svg_st_cfg.py`: 370,
 > `src/open_co3/ir/fbd_flow.py`: 370).
 
-- [ ] CD3.26 Cross-reference (`xref`) expression & inline-ST completeness
+- [x] CD3.26 Cross-reference (`xref`) expression & inline-ST completeness
       (P1): in `src/open_co3/xref.py`, pass NWL `EXECUTE` `op["st_snippet"]`
       into `_scan_st()`; tokenize CFC `inVariables`/`outVariables`
       expressions (ignoring IEC literals) instead of raw `_record()`;
       tokenize SFC transition `condition` expressions and scan step action
-      qualifiers/targets. Gate: unit tests + zero `scripts/test_samples.py`
-      regressions.
+      qualifiers/targets. *(Completed — merged at `7a4a36a` + `0dc69e5`,
+      including Dark/Light ISA-101 SVG theme parity, `Fit` auto-zoom clamp,
+      `IL` UI guard, `_fmt_expr` precedence, `WIRE_GAP` 42px literal
+      clearance, and responsive viewer toolbar wrapping.)*
 - [ ] CD3.27 Child POU bodies — OOP (`Method`/`Property`) & SFC
       (`Action`/`Transition`) (P1):
       - `CD3.27a` IR: add `parent_pou` and `member_kind` fields to `PouInfo`

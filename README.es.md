@@ -6,7 +6,7 @@ Inspector limpio (clean-room), 100 % biblioteca estándar y visualizador ISA-101
 
 [English](README.md) | Español
 
-[![Versión](https://img.shields.io/badge/version-v0.3.8-2563EB)](https://github.com/siegzeon0079/open-codito/releases/tag/v0.3.8)
+[![Versión](https://img.shields.io/badge/version-v0.4.0-2563EB)](https://github.com/siegzeon0079/open-codito/releases/tag/v0.4.0)
 [![Python](https://img.shields.io/badge/python-%3E%3D3.11-3776AB)](https://www.python.org/)
 [![Dependencias](https://img.shields.io/badge/dependencies-zero%20(stdlib)-16A34A)](#formatos-soportados-y-características)
 [![Licencia: MIT](https://img.shields.io/badge/license-MIT-0F172A)](LICENSE)
@@ -36,7 +36,7 @@ Inspector limpio (clean-room), 100 % biblioteca estándar y visualizador ISA-101
 ```bash
 pip install -e . --no-build-isolation
 
-open-co3 --version                       # 0.3.8
+open-co3 --version                       # 0.4.0
 open-co3 <archivo_o_dir> [...]           # informe legible
 open-co3 --json -o salida.json <ruta>    # carga JSON (esquema v0.1)
 open-co3 --nwl [NOMBRE_POU] <ruta>       # topología LD/NWL
