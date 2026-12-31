@@ -1,4 +1,4 @@
-/** Helpers for the ST POU 3-way visual view toggle (ST | CFG / State | 2D Flow). */
+/** Helpers for the ST POU 3-way visual view toggle (ST | Control Flow | 2D Flow). */
 
 const ST_MODES = new Set(["st", "cfg", "flow"]);
 
@@ -30,7 +30,7 @@ export async function renderStView({ projectIndex, pou, mode, bridge, canvas, se
         renderStPanel(stView, pou);
         return;
     }
-    const label = mode === "cfg" ? "CFG / State" : "2D flow";
+    const label = mode === "cfg" ? "Control Flow" : "2D flow";
     try {
         const svg = await bridge.pouSvg(projectIndex, pou.name, mode);
         setPouView("canvas");
