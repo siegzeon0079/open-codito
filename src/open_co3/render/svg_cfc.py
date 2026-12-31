@@ -172,7 +172,7 @@ def render_cfc_svg(pou: PouInfo) -> str:
             jx = x1 + STUB
             body.append(
                 f'<circle cx="{jx:.1f}" cy="{y1:.1f}" r="2.5" '
-                f'fill="var(--svg-wire, #475569)" class="wire-junction"/>'
+                f'fill="{STRUCTURE}" class="wire-junction"/>'
             )
 
     vseq = IdSequencer(pou.name)

@@ -43,6 +43,11 @@ _COIL_MODS = {
 }
 
 
+_CONTACT_MODS = {"P": "P", "R_TRIG": "P", "N": "N", "F_TRIG": "N"}
+_Q_OUT_FBS = {"TON", "TOF", "TP", "CTU", "CTD", "R_TRIG", "F_TRIG"}
+_Q1_OUT_FBS = {"SR", "RS"}
+
+
 def _box_pins(rec: dict[str, Any]) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
     """Deduplicate EN/ENO so boxes never emit duplicate EN/ENO pin rows."""
     raw_in = list((rec.get("inputs") or {}).items())
@@ -55,6 +60,14 @@ def _box_pins(rec: dict[str, Any]) -> tuple[list[tuple[str, str]], list[tuple[st
         inputs.insert(0, ("EN", en_op))
     if rec.get("eno") or any(str(k).upper() == "ENO" for k, _ in raw_out):
         outputs.insert(0, ("ENO", eno_op))
+    if not outputs:
+        bt = str(rec.get("box_type") or "").upper()
+        if bt in _Q_OUT_FBS:
+            outputs.append(("Q", ""))
+        elif bt == "CTUD":
+            outputs.append(("QU", ""))
+        elif bt in _Q1_OUT_FBS:
+            outputs.append(("Q1", ""))
     return inputs, outputs
 
 
@@ -99,7 +112,7 @@ def _segment(x0: float, y0: float, x1: float, y1: float, wid: str) -> str:
 
 
 def _contact(cx: float, ry: float, rec: dict[str, Any], nid: str, tg: str) -> list[str]:
-    """IEC 61131-3 contact: flush 24px vertical bars, diagonal slash for NC."""
+    """IEC 61131-3 contact: flush 24px vertical bars, slash for NC, P/N for edges."""
     kind = str(rec.get("kind") or "NO").upper()
     operand = str(rec.get("operand") or "")
     out = [f"<g{sim_attrs(node_id=nid, tag=tg)}>"]
@@ -107,6 +120,8 @@ def _contact(cx: float, ry: float, rec: dict[str, Any], nid: str, tg: str) -> li
     out.append(line(cx + 12, ry - 12, cx + 12, ry + 12, sw=2))
     if kind in ("NC", "NOT"):
         out.append(line(cx - 11, ry + 11, cx + 11, ry - 11, sw=1.5))
+    elif kind in _CONTACT_MODS:
+        out.append(text(cx, ry + 4, _CONTACT_MODS[kind], size=11, fill=COIL_MOD, anchor="middle"))
     out.append(text(cx, ry - 20, clip(operand, TAG_CLIP), size=11, anchor="middle", extra=sim_attrs(tag=operand)))
     out.append("</g>")
     return out
@@ -128,7 +143,10 @@ def _coil(cx: float, ry: float, rec: dict[str, Any], nid: str, tg: str) -> list[
     return out
 
 
-def _box(bx: float, ry: float, box_w: float, rec: dict[str, Any], nid: str, tg: str) -> list[str]:
+def _box(
+    bx: float, ry: float, box_w: float, rec: dict[str, Any], nid: str, tg: str,
+    in0_wired: bool = True, out0_wired: bool = True, prev_nid: str = "rail",
+) -> list[str]:
     """IEC 61131-3 FB/operator box with shaded header and external operand tags."""
     inputs, outputs = _box_pins(rec)
     rows = max(1, max(len(inputs), len(outputs)))
@@ -139,26 +157,30 @@ def _box(bx: float, ry: float, box_w: float, rec: dict[str, Any], nid: str, tg: 
     out = [f"<g{sim_attrs(node_id=nid, tag=tg)}>"]
     if rec.get("instance"):
         out.append(text(bx + box_w / 2, by - 6, str(rec["instance"]), size=10, fill=TEXT_MUTED, anchor="middle"))
-    out.append(rect(bx, by, box_w, bh, fill=BOX_BG, rx=3))
-    out.append(rect(bx, by, box_w, BOX_HDR_H, fill=BOX_HDR, rx=0))
+    out.append(rect(bx, by, box_w, bh, fill=BOX_BG, rx=0, sw=1.5))
+    out.append(rect(bx, by, box_w, BOX_HDR_H, fill=BOX_HDR, rx=0, sw=1.0))
     out.append(line(bx, by + BOX_HDR_H, bx + box_w, by + BOX_HDR_H, sw=1))
-    out.append(text(bx + box_w / 2, by + 16, clip(box_type, hdr_limit), size=12, anchor="middle"))
+    hdr_lbl = clip(box_type, hdr_limit)
+    out.append(text(bx + box_w / 2, by + 16, hdr_lbl, size=12, anchor="middle", extra=' font-weight="700"'))
     for i, (pin, operand) in enumerate(inputs):
         py = by + BOX_HDR_H + 12 + i * PIN_H
         out.append(line(bx, py, bx - 10, py, sw=1.5))
         out.append(text(bx + 7, py + 4, pin, size=10))
-        if operand and not _skip_pin_operand(pin, operand):
-            out.append(
-                text(bx - 14, py + 4, clip(operand, TAG_CLIP), size=10, anchor="end", extra=sim_attrs(tag=operand))
-            )
+        if not operand or _skip_pin_operand(pin, operand):
+            continue
+        if i == 0 and in0_wired and (prev_nid != "rail" or operand.upper() == "RAIL" or pin.upper() == "EN"):
+            continue
+        iy = py - 6 if (i == 0 and in0_wired) else py + 4
+        out.append(text(bx - 14, iy, clip(operand, TAG_CLIP), size=10, anchor="end", extra=sim_attrs(tag=operand)))
     for i, (pin, operand) in enumerate(outputs):
         py = by + BOX_HDR_H + 12 + i * PIN_H
         out.append(line(bx + box_w, py, bx + box_w + 10, py, sw=1.5))
         out.append(text(bx + box_w - 7, py + 4, pin, size=10, anchor="end"))
         if operand and not _skip_pin_operand(pin, operand):
+            oy = py - 6 if (i == 0 and out0_wired) else py + 4
             out.append(
                 text(
-                    bx + box_w + 14, py + 4, clip(operand, TAG_CLIP),
+                    bx + box_w + 14, oy, clip(operand, TAG_CLIP),
                     size=10, anchor="start", extra=sim_attrs(tag=operand),
                 )
             )
@@ -205,11 +227,12 @@ def _render_network_body(
     for nid, tg, rec in net_ids["boxes"]:
         inputs, outputs = _box_pins(rec)
         box_w = _box_width(rec, inputs, outputs)
-        left_w = _operand_width(inputs)
+        in_for_width = inputs[1:] if (prev_nid != "rail" and inputs) else inputs
+        left_w = _operand_width(in_for_width)
         right_w = _operand_width(outputs)
         bx = max(prev_x + 56.0, prev_right_clear + left_w)
         body.append(_segment(prev_x, ry, bx, ry, wires.next_wire_id(prev_nid, nid)))
-        body.extend(_box(bx, ry, box_w, rec, nid, tg))
+        body.extend(_box(bx, ry, box_w, rec, nid, tg, in0_wired=True, out0_wired=True, prev_nid=prev_nid))
         prev_x, prev_nid = bx + box_w, nid
         prev_right_clear = bx + box_w + right_w
     n_coils = len(net_ids["coils"])
