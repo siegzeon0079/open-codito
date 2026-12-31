@@ -4,6 +4,20 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.3.6] - 2026-12-30
+
+### Changed — CD3.21–CD3.22 and release preparation
+
+- **CODESYS agent guides (`CD3.21`):** Added the Layer 3 ST/IL and
+  graphical authoring guides, updated the related documentation links,
+  and recorded roadmap progress.
+- **Web viewer input and cleanup (`CD3.22`):** Added `.opt` and `.fbsws`
+  to the file picker, guarded asynchronous demo loading against stale
+  requests, and clean up per-inspection MEMFS directories even on errors.
+- **Release documentation and version:** Documented `.fbsws` workspace
+  JSON classification in both READMEs and synchronized the package
+  metadata and CLI version to `0.3.6`.
+
 ## [0.3.5] — 2026-12-30
 
 ### Fixed — CD3.18–CD3.20: rendering parity, input hardening & release docs

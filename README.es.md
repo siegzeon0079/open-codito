@@ -33,7 +33,9 @@ código de proyecto:
   `VAR_CONFIG`, DUTs y POUs ST/FBD; además del formato de texto `.exp`.
 - **File-Based Storage de CODESYS** (árboles de carpetas `.fbsproj` /
   `.fbslib`, árboles comprimidos, `.fbslibpack`): objetos ST, archivos
-  GVL/DUT, miembros OOP, dispositivos y configuración de tareas.
+  GVL/DUT, miembros OOP, dispositivos y configuración de tareas. Los
+  espacios de trabajo JSON `.fbsws` se clasifican con un aviso; inspeccione
+  directamente sus carpetas miembro `.fbsproj` / `.fbslib`.
 - **XML de configuración de símbolos** (``Symbolconfiguration.xsd``).
 - **Referencias cruzadas** (`--xref`): cada símbolo indexado como lectura
   / escritura / llamada en GVLs, declaraciones, cuerpos ST, operandos

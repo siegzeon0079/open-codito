@@ -31,7 +31,9 @@ runtime dependency, and without ever executing project code:
   ST/FBD POUs; plus the plaintext `.exp` export format.
 - **CODESYS File-Based Storage** (`.fbsproj` / `.fbslib` folder trees,
   zipped trees, `.fbslibpack`): ST objects, GVL/DUT files, OOP members,
-  devices and task configuration.
+  devices and task configuration. `.fbsws` workspace JSON files are
+  classified with a warning; inspect their member `.fbsproj` / `.fbslib`
+  folders directly.
 - **Symbol Configuration XML** (``Symbolconfiguration.xsd``).
 - **Cross-referencing** (`--xref`): every symbol indexed as read /
   write / call across GVLs, declarations, ST bodies, NWL/CFC/SFC
