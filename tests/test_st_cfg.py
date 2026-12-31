@@ -124,3 +124,24 @@ def test_empty_st_body_renders_clean_placeholder() -> None:
     _assert_svg_contract(svg)
     texts = _texts(svg)
     assert any("No ST statements" in t for t in texts)
+
+
+def test_fmt_expr_precedence_no_redundant_parens() -> None:
+    from open_co3.st.parser import parse_st
+    from open_co3.st.to_fbd_tree import _fmt_expr
+
+    def fmt(expr_src: str) -> str:
+        stmt = parse_st(f"x := {expr_src};")[0]
+        return _fmt_expr(stmt["expr"])
+
+    assert fmt("Enable OR Disable OR Alarm_Reset") == "Enable OR Disable OR Alarm_Reset"
+    assert fmt("a AND b AND c") == "a AND b AND c"
+    assert fmt("a + b + c") == "a + b + c"
+    assert fmt("a * b * c") == "a * b * c"
+    assert fmt("(a OR b) AND c") == "(a OR b) AND c"
+    assert fmt("a OR b AND c") == "a OR b AND c"
+    assert fmt("a - (b - c)") == "a - (b - c)"
+    assert fmt("a - b - c") == "a - b - c"
+    assert fmt("a / (b * c)") == "a / (b * c)"
+    assert fmt("NOT a AND b") == "NOT a AND b"
+    assert fmt("NOT (a OR b)") == "NOT (a OR b)"

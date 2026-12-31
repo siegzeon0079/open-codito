@@ -10,6 +10,12 @@ from .parser import parse_st
 _GATES = {"AND": "&", "OR": ">=1", "XOR": "=1"}
 _BOX_OPS = {"=": "EQ", "<>": "NE", "<": "LT", "<=": "LE", ">": "GT", ">=": "GE",
             "+": "ADD", "-": "SUB", "*": "MUL", "/": "DIV", "MOD": "MOD"}
+_OP_PREC = {
+    "OR": 1, "OR_ELSE": 1, "XOR": 2, "AND": 3, "AND_THEN": 3, "&": 3,
+    "=": 4, "<>": 4, "<": 4, "<=": 4, ">": 4, ">=": 4,
+    "+": 5, "-": 5, "*": 6, "/": 6, "MOD": 6,
+}
+_NON_ASSOC = frozenset({"-", "/", "MOD"})
 
 
 def _operand(name: str) -> dict[str, Any]:
@@ -62,13 +68,20 @@ def _fmt_expr(expr: Any) -> str:
             inner = f"({inner})"
         return f"{expr.get('op') or ''} {inner}".strip()
     if kind == "binary":
+        op = str(expr.get("op") or "")
+        op_up = op.upper()
+        prec = _OP_PREC.get(op_up, 0)
         left, right = expr.get("left"), expr.get("right")
         ltxt, rtxt = _fmt_expr(left), _fmt_expr(right)
-        if isinstance(left, dict) and left.get("kind") in ("binary", "unary"):
-            ltxt = f"({ltxt})"
-        if isinstance(right, dict) and right.get("kind") in ("binary", "unary"):
-            rtxt = f"({rtxt})"
-        return f"{ltxt} {expr.get('op') or ''} {rtxt}".strip()
+        if isinstance(left, dict) and left.get("kind") == "binary":
+            lprec = _OP_PREC.get(str(left.get("op") or "").upper(), 0)
+            if lprec < prec:
+                ltxt = f"({ltxt})"
+        if isinstance(right, dict) and right.get("kind") == "binary":
+            rprec = _OP_PREC.get(str(right.get("op") or "").upper(), 0)
+            if rprec < prec or (rprec == prec and op_up in _NON_ASSOC):
+                rtxt = f"({rtxt})"
+        return f"{ltxt} {op} {rtxt}".strip()
     if kind == "call":
         return f"{expr.get('name') or ''}({_fmt_args(expr.get('args') or [])})"
     return str(kind or "")
