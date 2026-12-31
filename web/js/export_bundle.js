@@ -6,7 +6,7 @@
  * rasterizer, and self-contained offline HTML dossier generator.
  */
 
-import { getActiveStSvgText } from "./ui_st_views.js";
+import { formatPouStText, getActiveStSvgText } from "./ui_st_views.js";
 
 const _VAR_RE = /var\(\s*(--[a-zA-Z0-9-]+)\s*(?:,\s*([^)]+))?\)/g;
 const _ENC = new TextEncoder();
@@ -251,7 +251,7 @@ async function collectStSources(state, bridge) {
         const proj = projects[pi];
         const prefix = projects.length > 1 ? `${safeName(proj.source, `project_${pi}`)}/` : "";
         for (const pou of (proj.pous || [])) {
-            let code = (pou.st_code && pou.st_code.trim()) ? pou.st_code : "";
+            let code = (pou.nwl || pou.cfc) ? "" : formatPouStText(pou);
             if (!code && (pou.nwl || pou.cfc)) {
                 try { code = (await bridge.pouSt(pi, pou.name)) || ""; } catch (_) { code = ""; }
             }
@@ -297,7 +297,8 @@ export function buildDossierHtml(state, byPou = new Map(), deviceSvgs = []) {
                 const svg = byPou.get(`${pi}:${pou.name}`);
                 parts.push(`<div class="card"><h3>${escHtml(pou.name)} <span class="meta">(${escHtml(pou.pou_type || "POU")} · ${escHtml(pou.language || "-")})</span></h3>`);
                 if (svg) parts.push(`<div class="svg-box">${svg}</div>`);
-                if (pou.st_code && pou.st_code.trim()) parts.push(`<pre>${escHtml(pou.st_code)}</pre>`);
+                const stText = formatPouStText(pou);
+                if (stText) parts.push(`<pre>${escHtml(stText)}</pre>`);
                 parts.push(`</div>`);
             });
         }

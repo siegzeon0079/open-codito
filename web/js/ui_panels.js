@@ -4,6 +4,8 @@
  * createElement, so untrusted project data can never inject markup.
  */
 
+import { formatPouStText } from "./ui_st_views.js";
+
 function el(tag, cls, text) {
     const node = document.createElement(tag);
     if (cls) {
@@ -40,7 +42,9 @@ const ST_KEYWORDS = [
     "MOD", "VAR", "VAR_INPUT", "VAR_OUTPUT", "VAR_IN_OUT", "VAR_TEMP",
     "VAR_GLOBAL", "CONSTANT", "END_VAR", "PROGRAM", "FUNCTION_BLOCK",
     "FUNCTION", "END_PROGRAM", "END_FUNCTION_BLOCK", "END_FUNCTION",
-    "STRUCT", "END_STRUCT", "TYPE", "END_TYPE",
+    "METHOD", "END_METHOD", "PROPERTY", "END_PROPERTY", "INTERFACE",
+    "END_INTERFACE", "ACTION", "END_ACTION", "TRANSITION", "END_TRANSITION",
+    "IMPLEMENTS", "EXTENDS", "STRUCT", "END_STRUCT", "TYPE", "END_TYPE",
 ];
 
 const ST_TOKEN_RE = new RegExp(
@@ -85,14 +89,17 @@ export function renderStPanel(container, pou, overrideCode) {
         return;
     }
     const isOverride = typeof overrideCode === "string" && overrideCode.trim().length > 0;
-    const code = isOverride ? overrideCode : pou.st_code;
+    const code = isOverride ? overrideCode : formatPouStText(pou);
+    const isDeclOnly = !isOverride && !(pou.st_code && pou.st_code.trim()) && Boolean(pou.raw_decl && pou.raw_decl.trim());
     if (code && code.trim()) {
         const lineCount = code.split(/\r?\n/).length;
         const card = el("article", "rung-card");
         const head = el("div", "rung-head");
         const title = isOverride
             ? `Structured Text (lowered from ${pou.language || "NWL"}, ${lineCount} lines)`
-            : `Structured Text Source (${lineCount} lines)`;
+            : isDeclOnly
+                ? `Declaration (${lineCount} lines)`
+                : `Structured Text Source (${lineCount} lines)`;
         head.appendChild(el("strong", "", title));
         const actions = el("div", "st-actions");
         const copyBtn = el("button", "btn", "Copy");

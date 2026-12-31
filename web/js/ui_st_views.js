@@ -5,6 +5,16 @@ const ST_MODES = new Set(["st", "cfg", "flow"]);
 const isNwlPou = (pou) => Boolean(pou && pou.nwl && pou.nwl.network_details && pou.nwl.network_details.length);
 const isCfcPou = (pou) => Boolean(pou && !isNwlPou(pou) && pou.cfc && ((pou.cfc.blocks || []).length || (pou.cfc.wires || []).length));
 
+export function formatPouStText(pou) {
+    if (!pou) return "";
+    const decl = (pou.raw_decl || "").trimEnd();
+    const body = (pou.st_code || "").trimEnd();
+    if (decl && body) {
+        return body.trimStart().startsWith(decl.trim()) ? body : `${decl}\n\n${body}`;
+    }
+    return body || decl || "";
+}
+
 export function isStPou(pou) {
     if (!pou || isNwlPou(pou) || pou.sfc || isCfcPou(pou)) return false;
     if ((pou.language || "").toUpperCase() !== "ST") return false;

@@ -14,6 +14,53 @@ function el(tag, cls, text) {
     return node;
 }
 
+const KIND_BADGES = {
+    Interface: "ITF",
+    Method: "METH",
+    InterfaceMethod: "METH",
+    Action: "ACT",
+    Transition: "TRN",
+    Property: "PROP",
+    InterfaceProperty: "PROP",
+    PropertyGet: "GET",
+    PropertySet: "SET",
+};
+
+function isDeclOnly(pou) {
+    const hasNwl = Boolean(pou.nwl && pou.nwl.network_details && pou.nwl.network_details.length);
+    const hasCfc = Boolean(pou.cfc && ((pou.cfc.blocks || []).length || (pou.cfc.wires || []).length));
+    const hasSt = Boolean(pou.st_code && pou.st_code.trim());
+    const hasDecl = Boolean(pou.raw_decl && pou.raw_decl.trim());
+    return !hasNwl && !hasCfc && !pou.sfc && !hasSt && hasDecl;
+}
+
+function shortPouName(pou) {
+    if (!pou.parent_pou) return pou.name;
+    const prefix = `${pou.parent_pou}.`;
+    return pou.name.startsWith(prefix) ? pou.name.slice(prefix.length) : pou.name;
+}
+
+function orderPous(pous) {
+    const byName = new Set(pous.map((p) => p.name));
+    const childrenByParent = new Map();
+    const roots = [];
+    pous.forEach((pou) => {
+        if (pou.parent_pou && byName.has(pou.parent_pou)) {
+            const list = childrenByParent.get(pou.parent_pou) || [];
+            list.push(pou);
+            childrenByParent.set(pou.parent_pou, list);
+        } else {
+            roots.push(pou);
+        }
+    });
+    const ordered = [];
+    roots.forEach((rootPou) => {
+        ordered.push(rootPou);
+        (childrenByParent.get(rootPou.name) || []).forEach((child) => ordered.push(child));
+    });
+    return ordered;
+}
+
 function sectionTitle(root, title) {
     const head = el("li", "tree-section", title);
     const list = el("ul", "tree-list");
@@ -72,15 +119,22 @@ export function renderTree(container, payload, handlers) {
 
         if (project.pous && project.pous.length) {
             const list = multiProject ? sectionTitle(root, "POUs") : root.appendChild(el("ul", "tree-list"));
-            project.pous.forEach((pou) => {
-                const item = el("button", "tree-item");
-                const nameSpan = el("span", "", pou.name);
+            orderPous(project.pous).forEach((pou) => {
+                const isChild = Boolean(pou.parent_pou);
+                const displayName = shortPouName(pou);
+                const item = el("button", isChild ? "tree-item tree-child" : "tree-item");
+                const nameSpan = el("span", "", displayName);
                 nameSpan.title = pou.name;
                 item.appendChild(nameSpan);
-                item.appendChild(el("span", "badge", pou.language || "?"));
+                const badges = el("span", "badge-group");
+                const kindLabel = KIND_BADGES[pou.member_kind] || (pou.pou_type === "interface" ? "ITF" : "");
+                if (kindLabel) badges.appendChild(el("span", "badge badge-kind", kindLabel));
+                const langLabel = isDeclOnly(pou) ? "DECL" : (pou.language || "?");
+                badges.appendChild(el("span", "badge", langLabel));
+                item.appendChild(badges);
                 item.dataset.project = String(pi);
                 item.dataset.pou = pou.name;
-                item.dataset.filterText = `${pou.name} ${pou.language || ""} ${pou.pou_type || ""}`.toLowerCase();
+                item.dataset.filterText = `${pou.name} ${displayName} ${langLabel} ${pou.pou_type || ""} ${kindLabel}`.toLowerCase();
                 item.addEventListener("click", () => {
                     mark(item);
                     handlers.onPou(pi, pou);

@@ -191,7 +191,7 @@ Status legend: [x] done · [~] in progress · [ ] not started
       including Dark/Light ISA-101 SVG theme parity, `Fit` auto-zoom clamp,
       `IL` UI guard, `_fmt_expr` precedence, `WIRE_GAP` 42px literal
       clearance, and responsive viewer toolbar wrapping.)*
-- [ ] CD3.27 Child POU bodies — OOP (`Method`/`Property`) & SFC
+- [x] CD3.27 Child POU bodies — OOP (`Method`/`Property`) & SFC
       (`Action`/`Transition`) (P1):
       - `CD3.27a` IR: add `parent_pou` and `member_kind` fields to `PouInfo`
         in `src/open_co3/ir/models.py` (qualified `Parent.Member` name).
@@ -205,7 +205,8 @@ Status legend: [x] done · [~] in progress · [ ] not started
       Gate: all 18 OOP members in
       `Samples/archives/cds-text-sync-reference-project.zip` and SFC actions
       in `packaging_line.export` / `conveyor_demo.xml` appear in
-      `summary.pous`, render, and index in `xref`.
+      `summary.pous`, render, and index in `xref`. *(Completed on
+      `feat/cd327-oop-child-pous`.)*
 - [ ] CD3.28 PLCopen TC6 `<LD>` & `<FBD>` graphical body parser (P1): add
       `src/open_co3/xml/plcopen_ld_fbd.py` (`<= 300` LOC) dispatched from
       `xml/plcopen.py` to resolve `localId` / `refLocalId` /
