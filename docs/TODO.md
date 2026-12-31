@@ -79,8 +79,9 @@ Status legend: [x] done · [~] in progress · [ ] not started
 - [x] CD3.4 3-layer agent documentation suite + bilingual README sync:
       `docs/codesys_format.md` (Layer 1 — file formats & detection),
       `CODESYS_LADDER_FBD_SPEC.md` (Layer 2 — graph IR & simulator
-      seams) and `CODESYS_ST_AGENT_GUIDE.md` (Layer 3 — ST guidance for
-      AI agents); `README.md` / `README.es.md` gained the Early
+      seams) and [`docs/CODESYS_ST_AGENT_GUIDE.md`](CODESYS_ST_AGENT_GUIDE.md)
+      (Layer 3 — ST guidance for AI agents); `README.md` / `README.es.md`
+      gained the Early
       Development callout, the live Pages link, the new CLI flags and
       full bilingual parity.
 - [x] CD3.5 Deterministic Pages cache busting: `scripts/build_pages.py`
@@ -140,6 +141,13 @@ Status legend: [x] done · [~] in progress · [ ] not started
       `SafeZipFile.open()` policy enforcement, fail-loud Pages device-tree
       rendering, regression tests, bilingual README/docs updates, and
       v0.3.5 release preparation.
+- [x] CD3.21 Layer 3 CODESYS agent guides:
+      [`docs/CODESYS_ST_AGENT_GUIDE.md`](CODESYS_ST_AGENT_GUIDE.md) covers
+      ST/IL scopes, verified Standard.library pins, V2.3/V3 differences
+      and verification; [`docs/CODESYS_GRAPHICAL_SPEC.md`](CODESYS_GRAPHICAL_SPEC.md)
+      covers LD/FBD/CFC/SFC authoring, renderer conventions, coordinate
+      spacing and deterministic lowering. Linked from `AGENTS.md`,
+      Copilot instructions, and both READMEs.
 
 ## CD4 — Phase 4: 3-layer modular simulator (HELD)
 

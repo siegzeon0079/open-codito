@@ -138,7 +138,8 @@ Tres capas orientadas a agentes, basadas en este código:
 | --- | --- | --- |
 | 1 | [`docs/codesys_format.md`](docs/codesys_format.md) | Formatos de archivo: ZIP V3 `0x28092002`, `.export`, PLCopen XML, `.pro`/`.lib`/`.exp` V2.3, FBS, peculiaridad de degradación SP13, límites clean-room |
 | 2 | [`CODESYS_LADDER_FBD_SPEC.md`](CODESYS_LADDER_FBD_SPEC.md) | Grafos IR NWL/CFC/SFC, costuras deterministas `node_id`/`wire_id`/`tag`, contrato SVG `data-sim-*` |
-| 3 | [`CODESYS_ST_AGENT_GUIDE.md`](CODESYS_ST_AGENT_GUIDE.md) | ST IEC 61131-3, OOP, superficies SoftMotion, reglas de clasificación de `--xref`, guía de `--recover-strings` para agentes de IA |
+| 3 | [`docs/CODESYS_ST_AGENT_GUIDE.md`](docs/CODESYS_ST_AGENT_GUIDE.md) | Ámbitos ST/IL, pines de FB estándar, diferencias V2.3/V3, errores comunes y verificación para agentes |
+| 3 | [`docs/CODESYS_GRAPHICAL_SPEC.md`](docs/CODESYS_GRAPHICAL_SPEC.md) | Autoría LD/FBD/CFC/SFC, reglas de renderizado, coordenadas y conversión determinista |
 
 También: el lenguaje visual en
 [`docs/design_guidelines.md`](docs/design_guidelines.md) y la hoja de

@@ -1,0 +1,146 @@
+# Layer 3 - CODESYS graphical language agent guide
+
+Authoring, rendering, and lowering reference for CODESYS Ladder Diagram
+(LD), Function Block Diagram (FBD), Continuous Function Chart (CFC), and
+Sequential Function Chart (SFC). Layer 2's graph contract is in
+[`CODESYS_LADDER_FBD_SPEC.md`](../CODESYS_LADDER_FBD_SPEC.md); ST/IL
+guidance is in [`CODESYS_ST_AGENT_GUIDE.md`](CODESYS_ST_AGENT_GUIDE.md).
+
+This guide describes what the `open-co3` decoders and renderers preserve.
+The SVG is a deterministic inspection view, not a compiler, electrical
+schematic, or proof of PLC execution semantics. Verify every authored
+program in the target CODESYS IDE and the site's approved test process.
+Use English ASCII for synthetic identifiers, tags, comments, and demo
+text.
+
+## LD - Ladder Diagram
+
+The renderer in [`svg_nwl.py`](../src/open_co3/render/svg_nwl.py) lays
+out each network as a rung between a left and right power rail:
+
+- Contacts are read left-to-right. `NO` is a normally-open contact;
+  `NC` is a normally-closed contact with a diagonal slash. Table 49 edge
+  contacts `P` and `N` denote rising- and falling-edge detection.
+- Output coils use `()` for a normal assignment, `(S)` for set, `(R)`
+  for reset, `(/)` for negated output, `(P)` for a rising-edge pulse,
+  and `(N)` for a falling-edge pulse.
+- Function-block/operator boxes have a sharp `rx=0` outline and a shaded
+  header. Declared `EN` / `ENO` pins are drawn when present. If output
+  pins are absent from decoded data, the renderer supplies a primary
+  display pin: `Q` for common timers/counters/edge FBs, `QU` for `CTUD`,
+  and `Q1` for `SR` / `RS`.
+- `parallel:` branch annotations are stacked vertically to avoid label
+  overlap. Preserve each branch's source and join operands when
+  authoring; a label alone does not encode branch connectivity.
+
+Keep contact operands short enough to remain legible, and leave room
+between a contact label and the next contact, FB box, or coil. For
+longer names, use a deliberate rung layout rather than relying on
+automatic label clipping.
+
+## FBD - Function Block Diagram
+
+[`svg_fbd.py`](../src/open_co3/render/svg_fbd.py) renders a rail-free,
+left-to-right signal flow:
+
+- A single contact connects directly to its target; do not insert a
+  one-input `&` box.
+- Two or more Boolean contacts feed a sharp `&` gate. A negated input
+  uses a tangent `<circle>` inversion bubble at the target pin.
+- Assignment outputs are rectangular boxes for `=`, `S`, `R`, `/=`,
+  `P`, and `N`; FBD has no LD power rails or curved coil symbols.
+- A later block is chained to the previous block only when its first
+  input is a wire-through value (empty, `RAIL`, or the preceding output).
+  An independent `IN1` operand such as `rLevel` must stay visibly
+  independent; it must not be hidden or falsely drawn as a bus wire.
+- Keep named inputs and outputs on their actual pins. Do not duplicate
+  an operand as both an external label and the wired contact feeding
+  input zero.
+
+## CFC - Continuous Function Chart
+
+CFC is a positioned graph. Keep object identities and wire endpoints
+stable; do not use visual proximity as a substitute for a connection.
+
+| Source encoding | Coordinates | Renderer behavior | Authoring spacing guidance |
+| --- | --- | --- | --- |
+| CODESYS V3 `.export` / project `Bounds` | Grid-unit `(x, y)` values | When the maximum x/y coordinate is at most 250, the renderer scales each grid unit by `22 x 22` pixels. | Use at least `dx = 9`, `dy = 3` between neighboring blocks as a practical minimum; increase for pin count and long labels. |
+| PLCopen XML `<position x="..." y="...">` | Pixel-like coordinates | Larger ranges use a bounded, normalized pixel scale rather than the V3 grid scale. | Use at least `dx = 170`, `dy = 70` between neighboring elements; increase for wide blocks or many pins. |
+
+These are authoring recommendations, not schema limits. Check final
+rendered bounds because block width and height depend on type and pin
+count. In PLCopen XML, keep each `localId` unique and every connection's
+source/destination local ID and pin name valid. Supply increasing
+`executionOrderId` values for an intentional execution sequence; the
+decoder orders CFC blocks and output variables by this field.
+
+Fanout from one output is one source with multiple connections. The SVG
+draws a T-junction dot when two or more wires share the source pin.
+Feedback or backward wires route below the blocks when a forward
+horizontal route is not available. Leave a clear bottom corridor for
+feedback loops and do not route through block rectangles.
+
+## SFC - Sequential Function Chart
+
+[`svg_sfc.py`](../src/open_co3/render/svg_sfc.py) follows IEC 61131-3
+Tables 40 and 42 in a deterministic card layout:
+
+- Steps are sharp `rx=0` rectangles. The initial step has a second
+  border in `#2563EB`.
+- Transitions use `32 x 4` crossbars and carry their condition beside
+  the bar. Keep each transition between the intended source and
+  destination steps.
+- Action blocks split the qualifier and action into
+  `[Qualifier | Action]` columns. Common qualifiers represented by the
+  renderer are `N`, `R`, `S`, `L`, `D`, `P`, `SD`, `DS`, and `SL`.
+- A jump names its target step. Loop-back jumps render as upward return
+  links; ensure the target name exactly matches a declared step.
+- Model branches and joins as SFC divergence/convergence structure,
+  not as unrelated vertical step lists.
+
+## Deterministic lowering
+
+`nwl_to_st(pou)` lowers LD/FBD-style NWL networks to readable ST;
+`cfc_to_st(pou)` emits block calls and output assignments from CFC graph
+data. Their outputs are deterministic for the same graph and ordering,
+but are explanatory lowerings, not proof of semantic equivalence or
+compiler output. In particular, preserve execution order, instance
+names, pin assignments, branch structure, and edge behavior when
+reviewing a lowering. Use the actual graph as the source of truth.
+
+## Clean-room `.export` and PLCopen XML authoring checklist
+
+- Build only synthetic English-ASCII fixtures from public format
+  descriptions and local test patterns. Never decompile vendor tooling
+  or paste vendor project contents.
+- For native `.export` fixtures, keep `MetaObject.TypeGuid`,
+  `EmbeddedTypeGuids`, and the implementation object's type GUID
+  consistent. The synthetic implementation GUIDs pinned in
+  [`tests/test_xml_export_bodies.py`](../tests/test_xml_export_bodies.py)
+  are:
+
+  | Fixture type | GUID |
+  | --- | --- |
+  | POU `TypeGuid` | `6f9dac99-8de1-4efc-8465-68ac443b7d08` |
+  | NWL implementation | `25e509de-33d4-4447-93f8-c9e4ea381c8b` |
+  | CFC implementation | `32d3375e-c010-41e2-9e43-b2fbf4f2b374` |
+  | SFC implementation | `74f81948-1328-492c-b6c1-a9ea72048b28` |
+
+  Keep the matching GUIDs in `EmbeddedTypeGuids` and the implementation
+  node. Use the fixture's complete object shape rather than inventing
+  unrelated GUID references.
+- For PLCopen XML, use the expected TC6 namespace, valid POU/body
+  nesting, unique local IDs, valid connections, and positions that match
+  the intended CFC coordinate system. Keep `executionOrderId` and
+  coordinates explicit where the body uses them.
+- Review the synthetic examples in
+  [`web/demos/`](../web/demos/), especially
+  [`packaging_line.export`](../web/demos/packaging_line.export) and
+  [`conveyor_demo.xml`](../web/demos/conveyor_demo.xml), for language
+  coverage and coordinate conventions.
+- Run `pytest tests/test_xml_export_bodies.py` while changing native
+  export body structure. For rendered spacing and demo overlap, run
+  `pytest tests/test_demos.py tests/test_fbd_layout.py`; the demo tests
+  check CFC box overlap and reverse-detour wires.
+- Confirm generated SVGs parse as XML, all node/wire/tag IDs remain
+  deterministic, and no new overlaps or missing pin labels appear.

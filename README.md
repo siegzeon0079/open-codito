@@ -131,7 +131,8 @@ Three agent-facing layers, grounded in this codebase:
 | --- | --- | --- |
 | 1 | [`docs/codesys_format.md`](docs/codesys_format.md) | File formats: V3 ZIP `0x28092002`, `.export`, PLCopen XML, V2.3 `.pro`/`.lib`/`.exp`, FBS, SP13 downgrade quirk, clean-room boundaries |
 | 2 | [`CODESYS_LADDER_FBD_SPEC.md`](CODESYS_LADDER_FBD_SPEC.md) | NWL/CFC/SFC graph IR, deterministic `node_id`/`wire_id`/`tag` seams, SVG `data-sim-*` contract |
-| 3 | [`CODESYS_ST_AGENT_GUIDE.md`](CODESYS_ST_AGENT_GUIDE.md) | IEC 61131-3 ST, OOP, SoftMotion surfaces, `--xref` classification rules, `--recover-strings` guidance for AI agents |
+| 3 | [`docs/CODESYS_ST_AGENT_GUIDE.md`](docs/CODESYS_ST_AGENT_GUIDE.md) | ST/IL scopes, standard FB pins, V2.3/V3 differences, pitfalls and agent verification |
+| 3 | [`docs/CODESYS_GRAPHICAL_SPEC.md`](docs/CODESYS_GRAPHICAL_SPEC.md) | LD/FBD/CFC/SFC authoring, renderer rules, coordinate guidance and deterministic lowering |
 
 Also: visual language in
 [`docs/design_guidelines.md`](docs/design_guidelines.md) and the

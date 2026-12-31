@@ -63,6 +63,16 @@ reported as skips).
   test with a synthetic fixture.
 - Keep `docs/TODO.md` (CD1.*–CD4.*) updated with roadmap progress.
 
+## Documentation / Reference Guides
+
+- Layer 1 formats: [`docs/codesys_format.md`](docs/codesys_format.md).
+- Layer 2 graph IR and simulator seams:
+  [`CODESYS_LADDER_FBD_SPEC.md`](CODESYS_LADDER_FBD_SPEC.md).
+- Layer 3 ST and IL authoring:
+  [`docs/CODESYS_ST_AGENT_GUIDE.md`](docs/CODESYS_ST_AGENT_GUIDE.md).
+- Layer 3 LD/FBD/CFC/SFC authoring and rendering:
+  [`docs/CODESYS_GRAPHICAL_SPEC.md`](docs/CODESYS_GRAPHICAL_SPEC.md).
+
 ## Reference document integrity
 
 - `docs/design_guidelines.md` SHA-256:

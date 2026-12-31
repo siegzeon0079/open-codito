@@ -6,9 +6,8 @@ library and PLCopen XML files.
 
 ## Ground rules
 
-- **Branch-only rule**: do all work and commits on `feat/cd1-core-scaffold`
-  (or later feature branches). Never commit code to, merge into, or tag
-  `main`.
+- **Branch-only rule**: do all work and commits on feature branches. Never
+  commit code to, merge into, or tag `main`.
 - **400 LOC ceiling** per file under `src/open_co3/`, enforced by
   `tests/test_architecture.py`.
 - **One-way import DAG**: `cli` → `xml`/`v3`/`v23` → `detect`/`iec_decl` →
@@ -30,3 +29,14 @@ Expect ruff clean, all pytest suites green, and 107/107 samples PASS.
 
 See `AGENTS.md`, `docs/TODO.md` (CD1.*–CD4.* roadmap) and `CHANGELOG.md` for
 details.
+
+## CODESYS reference guides
+
+- File formats and detection:
+  [`docs/codesys_format.md`](../docs/codesys_format.md).
+- Structured Text and IL:
+  [`docs/CODESYS_ST_AGENT_GUIDE.md`](../docs/CODESYS_ST_AGENT_GUIDE.md).
+- LD, FBD, CFC and SFC authoring/rendering:
+  [`docs/CODESYS_GRAPHICAL_SPEC.md`](../docs/CODESYS_GRAPHICAL_SPEC.md).
+- Graph IR and simulator seams:
+  [`CODESYS_LADDER_FBD_SPEC.md`](../CODESYS_LADDER_FBD_SPEC.md).
