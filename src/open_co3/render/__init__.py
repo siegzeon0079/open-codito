@@ -16,7 +16,7 @@ from ..ir.graphs import sanitize
 from ..ir.models import PouInfo, ProjectSummary
 from .svg_cfc import cfc_to_st, render_cfc_svg
 from .svg_device_tree import render_device_tree_svg
-from .svg_fbd import nwl_to_st, render_fbd_networks
+from .svg_fbd import nwl_to_st, render_fbd_networks, render_fbd_svg
 from .svg_nwl import render_nwl_networks, render_nwl_svg
 from .svg_sfc import render_sfc_svg
 
@@ -27,6 +27,7 @@ __all__ = [
     "render_cfc_svg",
     "render_device_tree_svg",
     "render_fbd_networks",
+    "render_fbd_svg",
     "render_nwl_networks",
     "render_nwl_svg",
     "render_pou_svg",
@@ -37,6 +38,9 @@ __all__ = [
 def render_pou_svg(pou: PouInfo) -> str | None:
     """Render a graphical POU body (NWL/CFC/SFC) to SVG; ``None`` for text POUs."""
     if isinstance(pou.nwl, dict) and pou.nwl.get("network_details"):
+        is_fbd = (pou.language or "").upper() == "FBD" or str(pou.nwl.get("mode") or "").upper() == "FBD"
+        if is_fbd:
+            return render_fbd_svg(pou)
         return render_nwl_svg(pou)
     if isinstance(pou.cfc, dict) and (pou.cfc.get("blocks") or pou.cfc.get("wires")):
         return render_cfc_svg(pou)

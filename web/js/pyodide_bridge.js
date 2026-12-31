@@ -18,7 +18,7 @@ const HELPERS = [
     "from open_co3.inspect import inspect_path",
     "from open_co3.ir.serialize import json_payload",
     "from open_co3.xref import build_xref",
-    "from open_co3.render import cfc_to_st, nwl_to_st, render_device_tree_svg, render_nwl_networks, render_pou_svg",
+    "from open_co3.render import cfc_to_st, nwl_to_st, render_device_tree_svg, render_fbd_svg, render_nwl_networks, render_nwl_svg, render_pou_svg",
     "",
     "_SUMMARIES = []",
     "",
@@ -40,8 +40,13 @@ const HELPERS = [
     "    payload = json_payload(summaries, xref=build_xref(summaries))",
     "    return _json.dumps({'payload': payload, 'errors': errors})",
     "",
-    "def oc3_pou_svg(index, pou_name):",
-    "    return render_pou_svg(_pou_by_name(index, pou_name)) or ''",
+    "def oc3_pou_svg(index, pou_name, view_mode='auto'):",
+    "    pou = _pou_by_name(index, pou_name)",
+    "    if view_mode == 'fbd':",
+    "        return render_fbd_svg(pou)",
+    "    if view_mode == 'lad':",
+    "        return render_nwl_svg(pou)",
+    "    return render_pou_svg(pou) or ''",
     "",
     "def oc3_pou_rungs(index, pou_name, view_mode='auto'):",
     "    return _json.dumps(render_nwl_networks(_pou_by_name(index, pou_name), view_mode=view_mode))",
@@ -204,11 +209,14 @@ export function createBridge(onStatus) {
         }
     }
 
-    async function pouSvg(projectIndex, pouName) {
-        if (prebuiltSvgs) return prebuiltSvgs[`${projectIndex}:${pouName}`] || "";
+    async function pouSvg(projectIndex, pouName, viewMode = "auto") {
+        if (prebuiltSvgs) {
+            return prebuiltSvgs[`${projectIndex}:${pouName}:${viewMode}`]
+                || prebuiltSvgs[`${projectIndex}:${pouName}`] || "";
+        }
         const py = await boot();
         const fn = py.globals.get("oc3_pou_svg");
-        const svg = fn(projectIndex, pouName);
+        const svg = fn(projectIndex, pouName, viewMode);
         fn.destroy();
         return svg;
     }

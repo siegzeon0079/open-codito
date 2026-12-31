@@ -19,15 +19,29 @@ from .svg_common import (
     BOX_BG,
     BOX_HDR,
     COIL_MOD,
+    MARGIN,
     STRUCTURE,
     TEXT_DARK,
     TEXT_MUTED,
     clip,
     line,
     rect,
+    section_label,
     sim_attrs,
     svg_document,
     text,
+)
+from .svg_nwl_helpers import (
+    _box_pins,
+    _box_width,
+    _branch_inputs,
+    _condition_operand,
+    _is_negated,
+    _operand_width,
+    _skip_pin_operand,
+    _st_snippet_elements,
+    _st_snippet_height,
+    _svg_parts,
 )
 
 BOX_HDR_H = 24
@@ -62,52 +76,6 @@ def _net_ids(net: dict[str, Any], ids: Iterator[tuple[str, str]]) -> dict[str, l
     return out
 
 
-_Q_OUT_FBS = {"TON", "TOF", "TP", "CTU", "CTD", "R_TRIG", "F_TRIG"}
-_Q1_OUT_FBS = {"SR", "RS"}
-
-
-def _box_pins(rec: dict[str, Any]) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
-    raw_in = list((rec.get("inputs") or {}).items())
-    raw_out = list((rec.get("outputs") or {}).items())
-    inputs = [(str(k), str(v or "")) for k, v in raw_in if str(k).upper() != "EN"]
-    outputs = [(str(k), str(v or "")) for k, v in raw_out if str(k).upper() != "ENO"]
-    en_op = next((str(v or "") for k, v in raw_in if str(k).upper() == "EN"), "")
-    eno_op = next((str(v or "") for k, v in raw_out if str(k).upper() == "ENO"), "")
-    if rec.get("en") or any(str(k).upper() == "EN" for k, _ in raw_in):
-        inputs.insert(0, ("EN", en_op))
-    if rec.get("eno") or any(str(k).upper() == "ENO" for k, _ in raw_out):
-        outputs.insert(0, ("ENO", eno_op))
-    if not outputs:
-        bt = str(rec.get("box_type") or "").upper()
-        if bt in _Q_OUT_FBS:
-            outputs.append(("Q", ""))
-        elif bt == "CTUD":
-            outputs.append(("QU", ""))
-        elif bt in _Q1_OUT_FBS:
-            outputs.append(("Q1", ""))
-    return inputs, outputs
-
-
-def _skip_pin_operand(pin: str, operand: str) -> bool:
-    return pin.upper() in ("EN", "ENO") and (operand.upper() in ("", "RAIL") or "(" in operand)
-
-
-def _operand_width(pins: list[tuple[str, str]]) -> float:
-    max_chars = max((len(clip(op, TAG_CLIP)) for pin, op in pins if op and not _skip_pin_operand(pin, op)), default=0)
-    return max_chars * 6.4 + 26.0 if max_chars else 0.0
-
-
-def _box_width(rec: dict[str, Any], inputs: list[tuple[str, str]], outputs: list[tuple[str, str]]) -> float:
-    box_type = str(rec.get("box_type") or "FB")
-    max_in = max((len(p) for p, _ in inputs), default=0)
-    max_out = max((len(p) for p, _ in outputs), default=0)
-    return min(340.0, max(140.0, len(box_type) * 7.8 + 24.0, (max_in + max_out) * 6.5 + 32.0))
-
-
-def _is_negated(rec: dict[str, Any]) -> bool:
-    return str(rec.get("kind") or "NO").upper() in ("NC", "NOT")
-
-
 def _in0_chained(first: bool, has_contacts: bool, in0_op: str, prev_out_op: str) -> bool:
     """True when the rung legitimately feeds this box's input 0 with a wire.
 
@@ -127,7 +95,8 @@ def _fbd_box(
     inputs, outputs = _box_pins(rec)
     rows = max(len(inputs), len(outputs), 1)
     by = ry - BOX_HDR_H - PIN_H / 2 - 2
-    box_h = BOX_HDR_H + 6 + rows * PIN_H
+    snippet_height = _st_snippet_height(rec)
+    box_h = BOX_HDR_H + 6 + rows * PIN_H + snippet_height
     box_type = str(rec.get("box_type") or "FB")
     inst = str(rec.get("instance") or "")
     out = [f"<g{sim_attrs(node_id=nid, tag=tg)}>"]
@@ -151,6 +120,7 @@ def _fbd_box(
         if op and not _skip_pin_operand(pin, op):
             oy = py - 6 if out0_wired and i == 0 else py + 4
             out.append(text(bx + box_w + 14, oy, clip(op, TAG_CLIP), size=10.5, extra=sim_attrs(tag=op)))
+    out.extend(_st_snippet_elements(rec, bx + 8, by + BOX_HDR_H + rows * PIN_H + 2))
     out.append("</g>")
     return out
 
@@ -182,15 +152,20 @@ def render_fbd_network(
     boxes = net_ids["boxes"]
     coils = net_ids["coils"]
     elems: list[str] = []
+    branch_inputs = _branch_inputs(net) if not contacts and not boxes else []
 
     max_c_chars = max((len(clip(str(r.get("operand") or ""), TAG_CLIP)) for _, _, r in contacts), default=0)
     in_w = max(84.0, max_c_chars * 6.5 + 24.0) if contacts else 24.0
+    branch_rows = len(branch_inputs)
     max_rows = max(
         len(contacts) if len(contacts) >= 2 else 1,
+        branch_rows if branch_rows >= 2 else 1,
         max((max(len(_box_pins(r)[0]), len(_box_pins(r)[1])) for _, _, r in boxes), default=1),
     )
-    ry = 60.0 if len(contacts) < 2 else max(60.0, 38.0 + (len(contacts) - 1) * PIN_H / 2 + 12.0)
-    height = max(132.0, ry + max(48.0, max_rows * PIN_H + 18.0))
+    row_count = max(len(contacts), branch_rows)
+    ry = 60.0 if row_count < 2 else max(60.0, 38.0 + (row_count - 1) * PIN_H / 2 + 12.0)
+    extra_body = max((_st_snippet_height(rec) for _, _, rec in boxes), default=0)
+    height = max(132.0, ry + max(48.0, max_rows * PIN_H + 18.0) + extra_body)
     cur_x = 24.0
     prev_nid = "in"
     pending_neg = False
@@ -228,6 +203,30 @@ def render_fbd_network(
         cur_x = in_w + 8.0
         prev_nid = nid
 
+    if branch_inputs:
+        input_width = max(len(clip(_condition_operand(value)[0], TAG_CLIP)) for _, value in branch_inputs)
+        gate_x = max(132.0, input_width * 6.5 + 52.0)
+        gate_w = 48.0
+        gate_h = len(branch_inputs) * PIN_H + 16.0
+        gate_top = ry - gate_h / 2
+        gate_mode = next((mode for mode, _ in branch_inputs if mode), "OR")
+        elems.append(rect(gate_x, gate_top, gate_w, gate_h, fill=BOX_BG, stroke=STRUCTURE, rx=0, sw=1.5))
+        elems.append(text(gate_x + gate_w / 2, gate_top + 16, ">=1" if gate_mode == "OR" else "&", size=13,
+                          anchor="middle", extra=' font-weight="700"'))
+        for i, (_, value) in enumerate(branch_inputs):
+            py = gate_top + 14 + i * PIN_H
+            operand, negated = _condition_operand(value)
+            end_x = gate_x - 4.0 if negated else gate_x
+            src = f"branch{i + 1}"
+            elems.append(line(gate_x - 24.0, py, end_x, py, stroke=STRUCTURE, sw=1.5,
+                              extra=sim_attrs(wire_id=wires.next_wire_id(src, "gate"))))
+            if negated:
+                elems.append(_bubble(gate_x - 3.5, py))
+            elems.append(text(gate_x - 28.0, py + 4, clip(operand, TAG_CLIP), size=10.5, anchor="end",
+                              extra=sim_attrs(tag=operand)))
+        cur_x = gate_x + gate_w
+        prev_nid = "gate"
+
     clear_x = cur_x
     prev_out_op = ""
     for bi, (nid, tg, rec) in enumerate(boxes):
@@ -259,6 +258,15 @@ def render_fbd_network(
         prev_out_op = out_op
 
     for nid, tg, rec in coils:
+        if prev_nid == "in" and not contacts and not boxes and not branch_inputs:
+            condition = str(rec.get("condition") or "").strip()
+            operand, pending_neg = _condition_operand(condition)
+            if operand:
+                elems.append(text(cur_x, ry + 4, clip(operand, TAG_CLIP), size=11,
+                                  extra=sim_attrs(tag=operand)))
+                cur_x += max(72.0, len(clip(operand, TAG_CLIP)) * 6.5 + 10.0)
+                clear_x = cur_x
+                prev_nid = "condition"
         ax = max(cur_x + 40.0, clear_x + 28.0)
         wire_end = ax - 4.0 if pending_neg else ax
         elems.append(line(cur_x, ry, wire_end, ry, stroke=STRUCTURE, sw=1.5,
@@ -288,6 +296,22 @@ def render_fbd_networks(pou: PouInfo) -> list[dict[str, Any]]:
         label = f"{pou.name} Network {idx}" + (f" - {t}" if t else "")
         out.append(render_fbd_network(net, ids, wires, label))
     return out
+
+
+def render_fbd_svg(pou: PouInfo) -> str:
+    """Render all FBD networks into one full-POU SVG document."""
+    cards = render_fbd_networks(pou)
+    body = section_label(MARGIN, 28, f"{pou.name} (FBD)", f"Mode: FBD - {len(cards)} network(s)")
+    cur_y = 52.0
+    max_w = MIN_FBD_W
+    for card in cards:
+        heading = f"N{card['index']}" + (f" - {card['title']}" if card["title"] else "")
+        body.append(text(MARGIN, cur_y + 16, heading, size=13))
+        width, height, fragment = _svg_parts(card["svg"])
+        body.append(f'<g transform="translate(0 {cur_y + 22:.0f})">{fragment}</g>')
+        max_w = max(max_w, width)
+        cur_y += height + 30
+    return svg_document(f"{pou.name} FBD", int(max_w), int(cur_y + 16), body, css_class="logic-svg fbd-svg")
 
 
 def nwl_to_st(pou: PouInfo) -> str:

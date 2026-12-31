@@ -160,11 +160,20 @@ export async function svgToPngBytes(svgText, scale = 2) {
     }
 }
 
-function getActiveSvgText(activeCanvas, rungsView, state) {
-    let svgEl = activeCanvas && activeCanvas().svgEl();
-    if (!svgEl && state.activeTab === "pous" && state.pouMode === "rungs" && rungsView) {
-        svgEl = rungsView.querySelector("svg");
+async function getActiveSvgText(activeCanvas, rungsView, state, bridge) {
+    if (state.activeTab === "pous" && state.pouMode === "rungs" && rungsView) {
+        const pou = state.activePou;
+        if (pou && pou.nwl && (pou.nwl.network_details || []).length) {
+            const key = `${state.activeProjectIndex}:${pou.name}`;
+            const mode = state.pouOverrides[key]
+                || (state.bulkView !== "auto" ? state.bulkView : ((pou.language || "").toUpperCase() === "FBD" ? "fbd" : "lad"));
+            const raw = await bridge.pouSvg(state.activeProjectIndex, pou.name, mode);
+            return raw ? ensureSvgXmlns(resolveCssVars(raw)) : null;
+        }
+        const rungSvg = rungsView.querySelector("svg");
+        return rungSvg ? ensureSvgXmlns(resolveCssVars(new XMLSerializer().serializeToString(rungSvg))) : null;
     }
+    let svgEl = activeCanvas && activeCanvas().svgEl();
     if (!svgEl) return null;
     return ensureSvgXmlns(resolveCssVars(new XMLSerializer().serializeToString(svgEl)));
 }
@@ -299,11 +308,11 @@ export async function handleExportSelection(kind, { state, bridge, activeCanvas,
             if (!state.payload.xref) throw new Error("no cross-reference in the current load");
             downloadBlob(new Blob([JSON.stringify(state.payload.xref, null, 2)], { type: "application/json" }), kind);
         } else if (kind === "current.svg") {
-            const svg = getActiveSvgText(activeCanvas, rungsView, state);
+            const svg = await getActiveSvgText(activeCanvas, rungsView, state, bridge);
             if (!svg) throw new Error("no SVG currently displayed");
             downloadBlob(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }), kind);
         } else if (kind === "current.png") {
-            const svg = getActiveSvgText(activeCanvas, rungsView, state);
+            const svg = await getActiveSvgText(activeCanvas, rungsView, state, bridge);
             if (!svg) throw new Error("no SVG currently displayed");
             setStatus("Rasterizing current.png...", "busy");
             const png = await svgToPngBytes(svg, 2);
