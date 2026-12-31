@@ -72,6 +72,12 @@ them; target-specific library versions can differ.
 | `RETAIN` | Requests retention across the runtime's applicable restart classes. Exact behavior depends on runtime, target, and memory mapping. |
 | `PERSISTENT` | Requests persistent storage across applicable application/restart operations. Verify download and reset behavior for the target; do not infer it from the declaration alone. |
 
+SP22 GVL objects include `PersistentVars` (`VAR_GLOBAL PERSISTENT RETAIN`,
+`TypeGuid = 261bd6e6-249c-4232-bb6f-84c2fbeef430`) and `TaskLocalGVL`
+(`TypeGuid = c2cda7a9-0ba4-4146-b563-22a42fa0eb72`). Declarations can
+group names (`a, b : BOOL;`), and `VAR_INPUT xEnable : BOOL; END_VAR`
+can appear on one line.
+
 A V3 GVL can use the `qualified_only` attribute:
 
 ```iecst
@@ -121,6 +127,12 @@ Each decoded POU exposes `raw_decl` and parsed `variables`, plus
 body text, and FBS `.st` objects. Project summaries also expose GVLs,
 DUTs, tasks, and libraries. Inspect the raw declaration and body when a
 normalized field is incomplete; never infer code that was not decoded.
+
+SP22 native `.export` bodies also extract `TextBlobForSerialisation`
+(alongside legacy `TextLines`). Native `.export` XML is capped at 96 MiB;
+PLCopen and symbol-configuration XML use a 32 MiB cap. `.project`
+preserves permission-locked FBs even when CODESYS XML or native export
+skips them.
 
 The V3 SP13 downgrade case can leave a POU's `TextLines` blank even when
 fragments remain in a string table. `--recover-strings` reports advisory
@@ -247,11 +259,14 @@ uppercase ST keywords in synthetic fixtures so they are not counted as
 identifier reads.
 
 FBS projects can expose methods, actions, properties, interfaces, and
-transitions as separate views. V3 OOP terms include `EXTENDS` and
-`IMPLEMENTS`; use them only when the project/compiler profile supports
-the relevant feature. SoftMotion and device channel names are reportable
-only where they are present in the decoded IR. Do not invent address
-mappings that the inspector did not extract.
+transitions as separate views. V3 POU Actions use type GUID
+`8ac092e5-3128-4e26-9e7e-11016c6684f2` and are classified as
+`kind="action"`, alongside interfaces, methods, and properties. V3 OOP
+terms include `EXTENDS` and `IMPLEMENTS`; use them only when the
+project/compiler profile supports the relevant feature. SoftMotion and
+device channel names are reportable only where they are present in the
+decoded IR. Do not invent address mappings that the inspector did not
+extract.
 
 ## Agent verification checklist
 

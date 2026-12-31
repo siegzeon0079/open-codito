@@ -38,6 +38,12 @@ between a contact label and the next contact, FB box, or coil. For
 longer names, use a deliberate rung layout rather than relying on
 automatic label clipping.
 
+CODESYS SP19+/SP22's New Ladder Editor uses implementation type `LD2`
+(`V3_IMPL_LD2 = f0fda5b8-8c48-4377-bbd5-c49444e4d26e`). It stores JSON
+in `Implementation["ModelJson"]` with `"$type": "LadderDataModel"` and
+networks under `Networks[*].Sequence.Elements`. The decoder
+[`ld2.py`](../src/open_co3/v3/ld2.py) lowers this into the shared NWL IR.
+
 ## FBD - Function Block Diagram
 
 [`svg_fbd.py`](../src/open_co3/render/svg_fbd.py) renders a rail-free,
@@ -80,6 +86,11 @@ Feedback or backward wires route below the blocks when a forward
 horizontal route is not available. Leave a clear bottom corridor for
 feedback loops and do not route through block rectangles.
 
+Page-Oriented CFC uses `CFC_Page` implementation type
+`V3_IMPL_CFC_PAGE = 30124a67-851d-45eb-873a-0374fa1cfa68`; its items
+are in `Items.InnerList`, like standard CFC
+(`32d3375e-c010-41e2-9e43-b2fbf4f2b374`).
+
 ## SFC - Sequential Function Chart
 
 [`svg_sfc.py`](../src/open_co3/render/svg_sfc.py) follows IEC 61131-3
@@ -113,6 +124,7 @@ reviewing a lowering. Use the actual graph as the source of truth.
 - Build only synthetic English-ASCII fixtures from public format
   descriptions and local test patterns. Never decompile vendor tooling
   or paste vendor project contents.
+- SP22 native `.export` POU text can use `TextBlobForSerialisation`.
 - For native `.export` fixtures, keep `MetaObject.TypeGuid`,
   `EmbeddedTypeGuids`, and the implementation object's type GUID
   consistent. The synthetic implementation GUIDs pinned in
@@ -132,7 +144,10 @@ reviewing a lowering. Use the actual graph as the source of truth.
 - For PLCopen XML, use the expected TC6 namespace, valid POU/body
   nesting, unique local IDs, valid connections, and positions that match
   the intended CFC coordinate system. Keep `executionOrderId` and
-  coordinates explicit where the body uses them.
+  coordinates explicit where the body uses them. Exporting top-level
+  `Device` nodes without installed vendor devdescs can produce empty
+  ~1 KB shells; target `Application` or its children instead, or use
+  `tools/codesys_export/`.
 - Review the synthetic examples in
   [`web/demos/`](../web/demos/), especially
   [`packaging_line.export`](../web/demos/packaging_line.export) and
