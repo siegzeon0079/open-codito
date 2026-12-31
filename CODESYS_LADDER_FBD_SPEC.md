@@ -4,7 +4,8 @@ This is the contract document for anything that *consumes* the decoded
 graphic languages: the SVG renderers (`open_co3.render`), the web
 viewer (`web/`), and the planned CD4 simulator. Layer 1
 (`docs/codesys_format.md`) explains where the data comes from; Layer 3
-(`CODESYS_ST_AGENT_GUIDE.md`) covers text bodies.
+guides cover ST/IL in `docs/CODESYS_ST_AGENT_GUIDE.md` and graphical
+authoring/rendering in `docs/CODESYS_GRAPHICAL_SPEC.md`.
 
 Every graphic decoder — PLCopen XML, native `.export`, binary V3 or
 V2.3 — emits the **same plain dict shapes** on `PouInfo`:

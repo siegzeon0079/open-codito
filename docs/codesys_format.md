@@ -3,7 +3,8 @@
 This is the ground-floor agent document: what each supported input
 *is*, how it is *detected*, and which module *parses* it. Layers 2 and
 3 build on this: `CODESYS_LADDER_FBD_SPEC.md` (graph IR + simulator
-seams) and `CODESYS_ST_AGENT_GUIDE.md` (ST guidance for AI agents).
+seams), `CODESYS_ST_AGENT_GUIDE.md` (ST/IL), and
+`CODESYS_GRAPHICAL_SPEC.md` (LD/FBD/CFC/SFC authoring and rendering).
 
 Everything here is derived from the observable structure of files and
 public documentation — see the clean-room boundaries at the end.
@@ -14,6 +15,10 @@ public documentation — see the clean-room boundaries at the end.
 runs; `open_co3.inspect` then dispatches to the right module and
 produces one `ProjectSummary` per container. Unknown or ambiguous files
 are **classified with warnings, never hard-failed** (see Fallbacks).
+
+Agent-facing Layer 3 guides:
+[`CODESYS_ST_AGENT_GUIDE.md`](CODESYS_ST_AGENT_GUIDE.md) for ST/IL and
+[`CODESYS_GRAPHICAL_SPEC.md`](CODESYS_GRAPHICAL_SPEC.md) for LD/FBD/CFC/SFC.
 
 | Format | Signature | Parser |
 | --- | --- | --- |
