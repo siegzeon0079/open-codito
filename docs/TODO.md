@@ -151,6 +151,10 @@ Status legend: [x] done · [~] in progress · [ ] not started
 - [x] CD3.24a Pure-data FBD signal-flow graph builder (`ir/fbd_flow.py`):
       wired components, physical wires vs signal flags, pass-through alias
       collapse, boolean self-latches and `EXECUTE` boundary badges.
+- [x] CD3.24b 2D signal-flow canvas layout and strict-XML SVG renderer
+      (`render/svg_fbd_canvas_layout.py`, `render/svg_fbd_canvas.py`):
+      three-band flow layout, orthogonal gutter wires, junction dots and
+      `render_fbd_flow_svg` export.
 
 ## CD4 — Phase 4: 3-layer modular simulator (HELD)
 
