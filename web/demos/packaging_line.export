@@ -364,7 +364,7 @@
 <Single Name="DefaultViewMode" Type="string">Fbd</Single>
 <List Name="NetworkList" Type="System.Collections.ArrayList">
 <Single Type="{d9a99d73-b633-47db-b876-a752acb25871}" Method="IArchivable">
-<Single Name="Title" Type="string">High level check with debounce</Single>
+<Single Name="Title" Type="string">High level check</Single>
 <List Name="NetworkItems" Type="System.Collections.ArrayList">
 <Single Type="{9873c309-1f09-4ebf-9078-42d8057ef11b}" Method="IArchivable">
 <Single Name="RValue" Type="{acfc6f68-8e3a-4af5-bf81-3dd512095a46}" Method="IArchivable">
@@ -394,7 +394,12 @@
 </Single></List>
 </Single>
 <Single Name="Id" Type="long">119</Single>
-</Single><Single Type="{acfc6f68-8e3a-4af5-bf81-3dd512095a46}" Method="IArchivable">
+</Single></List>
+<Single Name="Id" Type="long">125</Single>
+</Single><Single Type="{d9a99d73-b633-47db-b876-a752acb25871}" Method="IArchivable">
+<Single Name="Title" Type="string">High level debounce</Single>
+<List Name="NetworkItems" Type="System.Collections.ArrayList">
+<Single Type="{acfc6f68-8e3a-4af5-bf81-3dd512095a46}" Method="IArchivable">
 <Single Name="BoxType" Type="string">TON</Single>
 <Single Name="CallType" Type="string">FunctionBlock</Single>
 <Single Name="EN" Type="bool">False</Single>
@@ -428,7 +433,7 @@
 </Single>
 <Single Name="Id" Type="long">124</Single>
 </Single></List>
-<Single Name="Id" Type="long">125</Single>
+<Single Name="Id" Type="long">190</Single>
 </Single><Single Type="{d9a99d73-b633-47db-b876-a752acb25871}" Method="IArchivable">
 <Single Name="Title" Type="string">Low level refill command</Single>
 <List Name="NetworkItems" Type="System.Collections.ArrayList">

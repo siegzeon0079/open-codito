@@ -96,7 +96,22 @@ def _is_negated(rec: dict[str, Any]) -> bool:
     return str(rec.get("kind") or "NO").upper() in ("NC", "NOT")
 
 
-def _fbd_box(bx: float, ry: float, box_w: float, rec: dict[str, Any], nid: str, tg: str) -> list[str]:
+def _in0_chained(first: bool, has_contacts: bool, in0_op: str, prev_out_op: str) -> bool:
+    """True when the rung legitimately feeds this box's input 0 with a wire.
+
+    The first box chains from the contact rail only when contacts exist; a
+    later box chains only when its input 0 has no independent operand of
+    its own (empty, RAIL, or the previous box's output signal).
+    """
+    if first:
+        return has_contacts
+    return not in0_op or in0_op.upper() == "RAIL" or in0_op == prev_out_op
+
+
+def _fbd_box(
+    bx: float, ry: float, box_w: float, rec: dict[str, Any], nid: str, tg: str,
+    in0_wired: bool = False, out0_wired: bool = False,
+) -> list[str]:
     inputs, outputs = _box_pins(rec)
     rows = max(len(inputs), len(outputs), 1)
     by = ry - BOX_HDR_H - PIN_H / 2 - 2
@@ -115,14 +130,15 @@ def _fbd_box(bx: float, ry: float, box_w: float, rec: dict[str, Any], nid: str, 
         py = by + BOX_HDR_H + 12 + i * PIN_H
         out.append(line(bx - 10, py, bx, py, stroke=STRUCTURE, sw=1.5))
         out.append(text(bx + 6, py + 4, clip(pin, 12), size=10.5, extra=' font-weight="500"'))
-        if op and not _skip_pin_operand(pin, op):
+        if op and not _skip_pin_operand(pin, op) and not (in0_wired and i == 0):
             out.append(text(bx - 14, py + 4, clip(op, TAG_CLIP), size=10.5, anchor="end", extra=sim_attrs(tag=op)))
     for i, (pin, op) in enumerate(outputs):
         py = by + BOX_HDR_H + 12 + i * PIN_H
         out.append(line(bx + box_w, py, bx + box_w + 10, py, stroke=STRUCTURE, sw=1.5))
         out.append(text(bx + box_w - 6, py + 4, clip(pin, 12), size=10.5, anchor="end", extra=' font-weight="500"'))
         if op and not _skip_pin_operand(pin, op):
-            out.append(text(bx + box_w + 14, py + 4, clip(op, TAG_CLIP), size=10.5, extra=sim_attrs(tag=op)))
+            oy = py - 6 if out0_wired and i == 0 else py + 4
+            out.append(text(bx + box_w + 14, oy, clip(op, TAG_CLIP), size=10.5, extra=sim_attrs(tag=op)))
     out.append("</g>")
     return out
 
@@ -201,19 +217,34 @@ def render_fbd_network(
         prev_nid = nid
 
     clear_x = cur_x
-    for nid, tg, rec in boxes:
+    prev_out_op = ""
+    for bi, (nid, tg, rec) in enumerate(boxes):
         inputs, outputs = _box_pins(rec)
         box_w = _box_width(rec, inputs, outputs)
-        bx = max(cur_x + 36.0, clear_x + _operand_width(inputs))
-        wire_end = bx - 4.0 if pending_neg else bx
-        elems.append(line(cur_x, ry, wire_end, ry, stroke=STRUCTURE, sw=1.5,
-                          extra=sim_attrs(wire_id=wires.next_wire_id(prev_nid, nid))))
-        if pending_neg:
-            elems.append(_bubble(bx - 3.5, ry))
-            pending_neg = False
-        elems.extend(_fbd_box(bx, ry, box_w, rec, nid, tg))
+        in0_op = inputs[0][1] if inputs else ""
+        out_op = outputs[0][1] if outputs else ""
+        if _in0_chained(bi == 0, len(contacts) >= 1, in0_op, prev_out_op):
+            in0_wired = True
+            bx = max(cur_x + 36.0, clear_x + _operand_width(inputs[1:]))
+            wire_end = bx - 4.0 if pending_neg else bx
+            elems.append(line(cur_x, ry, wire_end, ry, stroke=STRUCTURE, sw=1.5,
+                              extra=sim_attrs(wire_id=wires.next_wire_id(prev_nid, nid))))
+            if pending_neg:
+                elems.append(_bubble(bx - 3.5, ry))
+                pending_neg = False
+        else:
+            in0_wired = False
+            bx = max(cur_x + 48.0, clear_x + _operand_width(inputs) + 24.0)
+        if bi + 1 < len(boxes):
+            nxt_inputs, _ = _box_pins(boxes[bi + 1][2])
+            nxt_in0 = nxt_inputs[0][1] if nxt_inputs else ""
+            out0_wired = _in0_chained(False, False, nxt_in0, out_op)
+        else:
+            out0_wired = bool(coils)
+        elems.extend(_fbd_box(bx, ry, box_w, rec, nid, tg, in0_wired=in0_wired, out0_wired=out0_wired))
         cur_x, prev_nid = bx + box_w, nid
         clear_x = cur_x + _operand_width(outputs)
+        prev_out_op = out_op
 
     for nid, tg, rec in coils:
         ax = max(cur_x + 40.0, clear_x + 28.0)
