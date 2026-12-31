@@ -14,6 +14,10 @@ Consumers never care which container the graph came from.
 
 ## NWL — ladder / FBD / IL networks
 
+SP22's New Ladder Editor implementation (`LD2`,
+`f0fda5b8-8c48-4377-bbd5-c49444e4d26e`) is decoded by
+`src/open_co3/v3/ld2.py` into this same NWL shape.
+
 ```
 pou.nwl = {
   "mode": "Ld" | "Fbd" | "Il",        # ladder / function block / IL
@@ -47,6 +51,9 @@ pou.cfc = {
 
 Blocks are sorted by `executionOrderId`; connectors are collapsed into
 direct wires before consumers see them.
+
+Page-Oriented CFC uses implementation type `CFC_Page`
+(`30124a67-851d-45eb-873a-0374fa1cfa68`) and shares this CFC IR.
 
 ## SFC — sequential function charts
 
@@ -114,5 +121,5 @@ The Day-1 simulator seam stub is `applySimOverlay(svgEl, stateMap)`:
 | Id/tag generation, enumeration | `src/open_co3/ir/graphs.py` |
 | SVG documents | `src/open_co3/render/` (`svg_common`, `svg_nwl`, `svg_cfc`, `svg_sfc`, `svg_device_tree`) |
 | Web canvas + overlay | `web/js/ui_canvas.js`, `web/styles/svg.css` |
-| Graph decoders (per container) | `open_co3.v3.nwl/cfc/sfc`, `open_co3.xml.export_bodies`, `open_co3.v23.pro_fbd` |
+| Graph decoders (per container) | `open_co3.v3.nwl/cfc/sfc/ld2`, `open_co3.xml.export_bodies`, `open_co3.v23.pro_fbd` |
 | Export CLI | `open-co3 --svg <dir>` (per-POU files) or the web viewer's SVG tab |
