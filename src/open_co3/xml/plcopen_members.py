@@ -19,6 +19,7 @@ from .helpers import (
     parse_var_list,
     xhtml_text,
 )
+from .plcopen_ld_fbd import parse_plcopen_ld_fbd
 
 NS_METHOD = "http://www.3s-software.com/plcopenxml/method"
 NS_PROPERTY = "http://www.3s-software.com/plcopenxml/property"
@@ -97,13 +98,16 @@ def _vars_for(el: ET.Element, decl: str) -> list[VarDecl]:
     return parse_iec_var_decls(decl) if decl else []
 
 
-def _decode_body(body_el: ET.Element | None) -> tuple[str, str, dict[str, Any] | None, dict[str, Any] | None]:
+def _decode_body(
+    body_el: ET.Element | None,
+) -> tuple[str, str, dict[str, Any] | None, dict[str, Any] | None, dict[str, Any] | None]:
     lang = "UNKNOWN"
     st_code = ""
     sfc = None
     cfc = None
+    nwl = None
     if body_el is None:
-        return lang, st_code, sfc, cfc
+        return lang, st_code, sfc, cfc, nwl
     from .plcopen import decode_cfc, decode_sfc
 
     bad = {}
@@ -125,8 +129,10 @@ def _decode_body(body_el: ET.Element | None) -> tuple[str, str, dict[str, Any] |
                     st_code = xhtml_text(sub)
                 elif candidate == "SFC":
                     sfc = decode_sfc(sub)
+                elif candidate in ("LD", "FBD"):
+                    nwl = parse_plcopen_ld_fbd(sub, candidate)
                 break
-    return lang, st_code, sfc, cfc
+    return lang, st_code, sfc, cfc, nwl
 
 
 def _make_pou(
@@ -144,9 +150,10 @@ def _make_pou(
     st_code = ""
     sfc = None
     cfc = None
+    nwl = None
     lang = language
     if decode_body and body_el is not None:
-        lang, st_code, sfc, cfc = _decode_body(body_el)
+        lang, st_code, sfc, cfc, nwl = _decode_body(body_el)
         if lang == "UNKNOWN":
             lang = language
     return PouInfo(
@@ -157,6 +164,7 @@ def _make_pou(
         st_code=st_code,
         sfc=sfc,
         cfc=cfc,
+        nwl=nwl,
         raw_decl=raw_decl,
         parent_pou=parent,
         member_kind=member_kind,

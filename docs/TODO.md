@@ -207,13 +207,14 @@ Status legend: [x] done · [~] in progress · [ ] not started
       in `packaging_line.export` / `conveyor_demo.xml` appear in
       `summary.pous`, render, and index in `xref`. *(Completed on
       `feat/cd327-oop-child-pous`.)*
-- [ ] CD3.28 PLCopen TC6 `<LD>` & `<FBD>` graphical body parser (P1): add
-      `src/open_co3/xml/plcopen_ld_fbd.py` (`<= 300` LOC) dispatched from
+- [x] CD3.28 PLCopen TC6 `<LD>` & `<FBD>` graphical body parser (P1): add
+      `src/open_co3/xml/plcopen_ld_fbd.py` (`<= 380` LOC) dispatched from
       `xml/plcopen.py` to resolve `localId` / `refLocalId` /
       `formalParameter` wiring into `nwl` + `fbd_tree`, unlocking `LAD`,
       `FBD`, `2D Flow`, `nwl_to_st`, `xref`, and SVG/PNG exports. Gate:
       synthetic + round-trip `<LD>`/`<FBD>` tests with strict-XML SVGs and
-      clean `nwl_to_st` lowering.
+      clean `nwl_to_st` lowering. *(Completed on
+      `feat/cd328-plcopen-ld-fbd`; 27-body real-corpus SVG/ST render gate.)*
 - [ ] CD3.29 Instruction List (`IL`) first-class semantics & UI separation
       (P2):
       - `CD3.29a` Parsers: preserve `_IL_BODY` text in `v23/exp_parser.py`,

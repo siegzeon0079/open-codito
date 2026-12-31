@@ -21,6 +21,7 @@ from .helpers import (
     reject_unsafe_xml,
     xhtml_text,
 )
+from .plcopen_ld_fbd import parse_plcopen_ld_fbd
 
 
 def decode_sfc(sfc_el: ET.Element) -> dict[str, Any]:
@@ -246,6 +247,7 @@ def parse_plcopen_pou(pou_el: ET.Element) -> PouInfo:
     st_code = ""
     sfc = None
     cfc = None
+    nwl = None
     body = find_first(pou_el, "body")
     if body is not None:
         # Check CODESYS CFC addData BEFORE <ST> (dummy empty <ST> trap)
@@ -265,6 +267,8 @@ def parse_plcopen_pou(pou_el: ET.Element) -> PouInfo:
                         st_code = xhtml_text(sub)
                     elif candidate == "SFC":
                         sfc = decode_sfc(sub)
+                    elif candidate in ("LD", "FBD"):
+                        nwl = parse_plcopen_ld_fbd(sub, candidate)
                     break
 
     return PouInfo(
@@ -275,6 +279,7 @@ def parse_plcopen_pou(pou_el: ET.Element) -> PouInfo:
         st_code=st_code,
         sfc=sfc,
         cfc=cfc,
+        nwl=nwl,
     )
 
 
