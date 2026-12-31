@@ -14,6 +14,7 @@ import {
 } from "./ui_panels.js";
 import { renderRungCards, renderSfcCard } from "./ui_rungs.js";
 import { applyI18n } from "./i18n.js";
+import { handleExportSelection } from "./export_bundle.js";
 
 const PREFS = "open-codito-";
 const DEMOS = { packaging: "packaging_line.export", starter: "motor_starter_ld.export", conveyor: "conveyor_demo.xml", pump: "pump_station.exp" };
@@ -237,35 +238,11 @@ function wireDropzone() {
 /* ---------- Demo & Export selects ---------- */
 
 const wireDemoSelect = () => els.demoSelect.addEventListener("change", () => { const f = DEMOS[els.demoSelect.value]; if (f) { state.userPicked = true; loadDemo(f); } });
-const wireExportSelect = () => els.exportSelect.addEventListener("change", () => { const n = els.exportSelect.value; els.exportSelect.value = ""; if (n) exportCurrent(n); });
-
-function downloadBlob(blob, filename) {
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 0);
-}
-
-function exportCurrent(name) {
-    try {
-        if (name === "project.json") {
-            if (!state.payload) throw new Error("no project loaded");
-            downloadBlob(new Blob([JSON.stringify(state.payload, null, 2)], { type: "application/json" }), name);
-        } else if (name === "xref.json") {
-            if (!state.payload || !state.payload.xref) throw new Error("no cross-reference in the current load");
-            downloadBlob(new Blob([JSON.stringify(state.payload.xref, null, 2)], { type: "application/json" }), name);
-        } else if (name === "current.svg") {
-            let svg = activeCanvas().svgEl();
-            if (!svg && state.activeTab === "pous" && state.pouMode === "rungs") svg = els.rungsView.querySelector("svg");
-            if (!svg) throw new Error("no SVG currently displayed");
-            downloadBlob(new Blob([new XMLSerializer().serializeToString(svg)], { type: "image/svg+xml" }), name);
-        }
-    } catch (err) { setStatus(`Export failed: ${err.message || err}`, "fail"); }
-}
+const wireExportSelect = () => els.exportSelect.addEventListener("change", () => {
+    const n = els.exportSelect.value;
+    els.exportSelect.value = "";
+    if (n) handleExportSelection(n, { state, bridge, activeCanvas, rungsView: els.rungsView, setStatus });
+});
 
 /* ---------- Canvas zoom/reset ---------- */
 
