@@ -137,6 +137,112 @@ class TestStScanRegressions:
         symbols = self._symbols_for_st("gMsg := 'It''s running PLC_PRG';")
         assert "PLC_PRG" not in symbols
 
+    def test_execute_st_snippet_is_scanned(self) -> None:
+        summary = ProjectSummary(
+            source="exec.project",
+            format_kind="codesys_v3",
+            pous=[
+                PouInfo(
+                    name="POU_Servo",
+                    pou_type="program",
+                    language="FBD",
+                    variables=[
+                        VarDecl("Slot1", "WORD", "VAR"),
+                        VarDecl("iReady", "BOOL", "VAR"),
+                        VarDecl("Servo_Start", "BOOL", "VAR"),
+                        VarDecl("TON_0", "TON", "VAR"),
+                    ],
+                    nwl={
+                        "network_details": [
+                            {
+                                "operations": [
+                                    {
+                                        "box_type": "EXECUTE",
+                                        "st_snippet": (
+                                            "iReady := Slot1.0;\n"
+                                            "TON_0(IN := Servo_Start, PT := T#1S);\n"
+                                            "IF TON_0.Q THEN Servo_Start := false; END_IF"
+                                        ),
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                )
+            ],
+        )
+        symbols = build_xref([summary])["symbols"]
+        for name in ("Slot1", "iReady", "Servo_Start", "TON_0"):
+            assert symbols[name]["unused"] is False, name
+        assert {"kind": "write", "location": "POU_Servo", "count": 1} in symbols["iReady"]["refs"]
+        assert {"kind": "read", "location": "POU_Servo", "count": 1} in symbols["Slot1"]["refs"]
+        assert {"kind": "call", "location": "POU_Servo", "count": 1} in symbols["TON_0"]["refs"]
+        assert "false" not in symbols
+        assert "T" not in symbols
+        assert "S" not in symbols
+
+    def test_sfc_and_cfc_compound_expressions_are_tokenized(self) -> None:
+        summary = ProjectSummary(
+            source="expr.xml",
+            format_kind="plcopen_xml",
+            pous=[
+                PouInfo(
+                    name="SeqPou",
+                    pou_type="program",
+                    language="SFC",
+                    variables=[
+                        VarDecl("TankFull", "BOOL", "VAR"),
+                        VarDecl("Fault", "BOOL", "VAR"),
+                    ],
+                    sfc={
+                        "transitions": [
+                            {"name": "T1", "condition": "TankFull AND NOT Fault"}
+                        ],
+                        "steps": [],
+                    },
+                ),
+                PouInfo(
+                    name="CfcPou",
+                    pou_type="program",
+                    language="CFC",
+                    variables=[
+                        VarDecl("SensorA", "INT", "VAR"),
+                        VarDecl("OutVal", "INT", "VAR"),
+                    ],
+                    cfc={
+                        "inVariables": [
+                            {"expression": "SensorA + 100"},
+                            {"expression": "T#5s"},
+                            {"expression": "16#FF"},
+                        ],
+                        "outVariables": [{"expression": "OutVal"}],
+                        "blocks": [],
+                    },
+                ),
+            ],
+        )
+        symbols = build_xref([summary])["symbols"]
+        assert symbols["TankFull"]["unused"] is False
+        assert symbols["Fault"]["unused"] is False
+        assert "TankFull AND NOT Fault" not in symbols
+        assert symbols["SensorA"]["unused"] is False
+        assert symbols["OutVal"]["unused"] is False
+        assert "SensorA + 100" not in symbols
+        assert "T" not in symbols
+        assert "FF" not in symbols
+
+    def test_v23_exp_preserves_il_body(self) -> None:
+        from open_co3.v23.exp_parser import parse_v23_exp
+
+        raw = (
+            b"PROGRAM IL_Prog\nVAR\n a : BOOL;\nEND_VAR\n"
+            b"(* @END_DECLARATION := '0' *)\n_IL_BODY\nLD a\nST a\n"
+        )
+        summary = parse_v23_exp(raw, "il_prog.exp")
+        pou = summary.pous[0]
+        assert pou.language == "IL"
+        assert "LD a" in pou.st_code
+
 
 class TestXrefCli:
     def test_text_mode(self, tmp_path: pathlib.Path, capsys) -> None:

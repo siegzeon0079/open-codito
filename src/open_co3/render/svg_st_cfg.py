@@ -5,21 +5,33 @@ import importlib
 import math
 from typing import Any
 
-from .svg_common import clip, esc
+from .svg_common import (
+    ACTIVE_BLUE,
+    ACTIVE_TEAL,
+    BOX_BG,
+    BOX_HDR,
+    STRUCTURE,
+    STRUCTURE_LIGHT,
+    TEXT_DARK,
+    TEXT_MUTED,
+    clip,
+    esc,
+)
+from .svg_common import CANVAS as SVG_CANVAS
 
-CANVAS = "#FFFFFF"
-STRUCT = "#525D6B"
-STRUCT_L = "#CFD5DE"
-BOX = "#FFFFFF"
-HDR = "#E2E8F0"
-BLUE = "#2563EB"
-TEAL = "#0F766E"
-DARK = "#1E242B"
-MUTED = "#525D6B"
-INPUT_BG = "#F0F9FF"
-LOOP_BG = "#F0FDFA"
-TERM_BG = "#FEF3C7"
-TERM_STROKE = "#B45309"
+CANVAS = SVG_CANVAS
+STRUCT = STRUCTURE
+STRUCT_L = STRUCTURE_LIGHT
+BOX = BOX_BG
+HDR = BOX_HDR
+BLUE = ACTIVE_BLUE
+TEAL = ACTIVE_TEAL
+DARK = TEXT_DARK
+MUTED = TEXT_MUTED
+INPUT_BG = "var(--svg-input-bg, #F0F9FF)"
+LOOP_BG = "var(--svg-loop-bg, #F0FDFA)"
+TERM_BG = "var(--svg-warn-bg, #FEF3C7)"
+TERM_STROKE = "var(--svg-warn-text, #B45309)"
 FONT = "ui-monospace, 'Cascadia Mono', Consolas, monospace"
 MARGIN = 24.0
 TOP = 26.0

@@ -23,6 +23,8 @@ TOKEN_RE = re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*")
 
 #: ST string literals ('...' with '' escapes, or "..." with "" escapes).
 _ST_STRING_RE = re.compile(r"'(?:[^']|'')*'|\"(?:[^\"]|\"\")*\"")
+#: IEC typed literals (T#5s, TIME#1m, 16#FF, INT#42, etc.).
+_IEC_LIT_RE = re.compile(r"\b(?:[A-Za-z_]\w*|[0-9]+)#[\w.:+-]+")
 
 _KEYWORDS = frozenset(
     [
@@ -48,9 +50,11 @@ _SKIP = _KEYWORDS | _TYPES
 
 
 def _tokens_of(text: str) -> list[str]:
-    """Split ST-ish text into identifier tokens (comments stripped)."""
+    """Split ST-ish text into identifier tokens (comments & literals stripped)."""
     cleaned = re.sub(r"\(\*.*?\*\)", " ", text, flags=re.DOTALL)
     cleaned = re.sub(r"//.*", " ", cleaned)
+    cleaned = _ST_STRING_RE.sub(" ", cleaned)
+    cleaned = _IEC_LIT_RE.sub(" ", cleaned)
     return TOKEN_RE.findall(cleaned)
 
 
@@ -59,7 +63,7 @@ def _record(
 ) -> None:
     """Count one reference; dotted paths also index their base segment."""
     for sym in {symbol, symbol.split(".", 1)[0]}:
-        if sym and sym not in _SKIP:
+        if sym and sym.upper() not in _SKIP:
             refs[(sym, kind, location)] += 1
 
 
@@ -108,6 +112,9 @@ def _scan_graphs(refs: dict[tuple[str, str, str], int], pou: Any) -> None:
                 _record(refs, str(c.get("operand") or ""), "write", loc)
             for fb in net.get("fb_calls", []) + net.get("operations", []):
                 _record(refs, str(fb.get("instance") or ""), "call", loc)
+                snippet = str(fb.get("st_snippet") or "")
+                if snippet:
+                    _scan_st(refs, snippet, loc)
                 for val in (fb.get("inputs") or {}).values():
                     for tok in _tokens_of(str(val)):
                         _record(refs, tok, "read", loc)
@@ -115,15 +122,18 @@ def _scan_graphs(refs: dict[tuple[str, str, str], int], pou: Any) -> None:
                     _record(refs, val, "write", loc)
     if isinstance(pou.cfc, dict):
         for v in pou.cfc.get("inVariables", []):
-            _record(refs, str(v.get("expression") or ""), "read", loc)
+            for tok in _tokens_of(str(v.get("expression") or "")):
+                _record(refs, tok, "read", loc)
         for v in pou.cfc.get("outVariables", []):
-            _record(refs, str(v.get("expression") or ""), "write", loc)
+            for tok in _tokens_of(str(v.get("expression") or "")):
+                _record(refs, tok, "write", loc)
         for b in pou.cfc.get("blocks", []):
             _record(refs, str(b.get("instanceName") or ""), "call", loc)
     if isinstance(pou.sfc, dict):
         for t in pou.sfc.get("transitions", []):
             _record(refs, str(t.get("name") or ""), "read", loc)
-            _record(refs, str(t.get("condition") or ""), "read", loc)
+            for tok in _tokens_of(str(t.get("condition") or "")):
+                _record(refs, tok, "read", loc)
         for s in pou.sfc.get("steps", []):
             for a in s.get("actions", []):
                 _record(refs, str(a.get("target") or ""), "call", loc)

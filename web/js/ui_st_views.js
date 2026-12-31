@@ -7,6 +7,7 @@ const isCfcPou = (pou) => Boolean(pou && !isNwlPou(pou) && pou.cfc && ((pou.cfc.
 
 export function isStPou(pou) {
     if (!pou || isNwlPou(pou) || pou.sfc || isCfcPou(pou)) return false;
+    if ((pou.language || "").toUpperCase() !== "ST") return false;
     return Boolean(pou.st_code && pou.st_code.trim());
 }
 

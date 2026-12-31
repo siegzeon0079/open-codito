@@ -38,6 +38,12 @@
   --svg-box: #FFFFFF;
   --svg-hdr: #E2E8F0;
   --svg-coil-mod: #2563EB;
+  --svg-input-bg: #F0F9FF;
+  --svg-output-bg: #F0FDF4;
+  --svg-loop-bg: #F0FDFA;
+  --svg-warn-bg: #FEF3C7;
+  --svg-warn-stroke: #D97706;
+  --svg-warn-text: #B45309;
 
   /* Typography (no text below 11px per design guidelines). */
   --font-ui: "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
@@ -88,6 +94,12 @@
   --svg-box: #252B33;
   --svg-hdr: #333C48;
   --svg-coil-mod: #60A5FA;
+  --svg-input-bg: #1E293B;
+  --svg-output-bg: #162E2A;
+  --svg-loop-bg: #132F2F;
+  --svg-warn-bg: #3B2B14;
+  --svg-warn-stroke: #F59E0B;
+  --svg-warn-text: #FCD34D;
 
   --shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
 }

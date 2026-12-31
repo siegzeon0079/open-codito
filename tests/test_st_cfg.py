@@ -19,7 +19,10 @@ def _texts(svg: str) -> list[str]:
 
 
 def _assert_svg_contract(svg: str, *, cls: str = "logic-svg st-cfg-svg") -> ET.Element:
-    assert "var(--" not in svg
+    import re
+
+    for match in re.finditer(r"var\(([^)]*)\)", svg):
+        assert re.search(r"#[0-9A-Fa-f]{3,8}", match.group(1)), match.group(0)
     root = ET.fromstring(svg)
     assert root.tag == f"{SVG}svg"
     assert root.attrib["class"] == cls

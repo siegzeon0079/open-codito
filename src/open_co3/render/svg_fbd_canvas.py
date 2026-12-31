@@ -15,7 +15,6 @@ from .svg_common import (
     BOX_BG,
     BOX_HDR,
     CANVAS,
-    COIL_MOD,
     STRUCTURE,
     STRUCTURE_LIGHT,
     TEXT_DARK,
@@ -29,30 +28,20 @@ from .svg_fbd import render_fbd_svg
 from .svg_fbd_canvas_layout import layout_fbd_flow_canvas
 from .svg_fbd_layout import render_fbd_tree_network
 
-_VAR_RE = re.compile(r"var\(--[A-Za-z0-9_-]+,\s*(#[0-9A-Fa-f]{3,8})\)")
-
-
-def _solid(token: str) -> str:
-    match = re.search(r"#[0-9A-Fa-f]{3,8}", token)
-    return match.group(0) if match else token
-
-
-CANVAS_C = _solid(CANVAS)
-BOX_BG_C = _solid(BOX_BG)
-BOX_HDR_C = _solid(BOX_HDR)
-STRUCT_C = _solid(STRUCTURE)
-STRUCT_LIGHT_C = _solid(STRUCTURE_LIGHT)
-TEXT_DARK_C = _solid(TEXT_DARK)
-TEXT_MUTED_C = _solid(TEXT_MUTED)
-BLUE_C = _solid(ACTIVE_BLUE)
-COIL_C = _solid(COIL_MOD)
-WARN_C, WARN_BG_C, WARN_TEXT_C = "#D97706", "#FEF3C7", "#B45309"
-INPUT_BG_C, OUTPUT_BG_C = "#F0F9FF", "#F0FDF4"
+CANVAS_C = CANVAS
+BOX_BG_C = BOX_BG
+BOX_HDR_C = BOX_HDR
+STRUCT_C = STRUCTURE
+STRUCT_LIGHT_C = STRUCTURE_LIGHT
+TEXT_DARK_C = TEXT_DARK
+TEXT_MUTED_C = TEXT_MUTED
+BLUE_C = ACTIVE_BLUE
+WARN_C = "var(--svg-warn-stroke, #D97706)"
+WARN_BG_C = "var(--svg-warn-bg, #FEF3C7)"
+WARN_TEXT_C = "var(--svg-warn-text, #B45309)"
+INPUT_BG_C = "var(--svg-input-bg, #F0F9FF)"
+OUTPUT_BG_C = "var(--svg-output-bg, #F0FDF4)"
 CARD_HDR_H = 22.0
-
-
-def _solidify(fragment: str) -> str:
-    return _VAR_RE.sub(lambda m: m.group(1), fragment)
 
 
 def _extract_fragment(svg: str) -> tuple[int, int, str]:
@@ -67,7 +56,7 @@ def _extract_fragment(svg: str) -> tuple[int, int, str]:
         raise ValueError("sub-render produced incomplete SVG")
     frag = svg[root.end():end]
     frag = re.sub(r'^<rect x="0" y="0" width="100%" height="100%" fill="[^"]*"/>', "", frag, count=1)
-    return int(wm.group(1)), int(hm.group(1)), _solidify(frag)
+    return int(wm.group(1)), int(hm.group(1)), frag
 
 
 def _plain_text(x: float, y: float, s: str, *, size: float = 12, fill: str = TEXT_DARK_C,

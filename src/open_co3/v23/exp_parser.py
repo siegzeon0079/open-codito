@@ -114,7 +114,7 @@ def _parse_pou(chunk: str, summary: ProjectSummary) -> None:
             pou_type=pou_type,
             language=lang,
             variables=extract_exp_vars(decl),
-            st_code=body if lang == "ST" else "",
+            st_code=body if lang in ("ST", "IL") else "",
             raw_decl=decl,
             nwl=nwl,
         )

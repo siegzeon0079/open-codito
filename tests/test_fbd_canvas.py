@@ -55,7 +55,11 @@ def test_wired_chain_renders_strict_xml_flow_canvas() -> None:
     assert width > 0 and height > 0
     assert root.attrib["viewBox"] == f"0 0 {width} {height}"
     assert sum(1 for el in root.iter(f"{SVG}svg")) == 1
-    assert "var(--" not in svg
+    import re
+
+    for match in re.finditer(r"var\(([^)]*)\)", svg):
+        assert re.search(r"#[0-9A-Fa-f]{3,8}", match.group(1)), match.group(0)
+    assert "var(--svg-canvas," in svg
     paths = [el for el in root.iter(f"{SVG}path") if "data-net" in el.attrib]
     assert len(paths) >= 2
     assert {"Mid1", "Mid2"} <= {p.attrib["data-net"] for p in paths}
