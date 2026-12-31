@@ -25,6 +25,7 @@ STRUCT_L = STRUCTURE_LIGHT
 BOX = BOX_BG
 HDR = BOX_HDR
 BLUE = ACTIVE_BLUE
+BLUE_TEXT = "var(--accent-link, #1D4ED8)"
 TEAL = ACTIVE_TEAL
 DARK = TEXT_DARK
 MUTED = TEXT_MUTED
@@ -257,7 +258,7 @@ def _flow_parts(cfg: dict[str, Any]) -> tuple[list[str], float, float]:
                 lx, anchor = sx + sw / 2 + 8.0, "start"
             else:
                 lx, anchor = sx + sw / 2 - 8.0, "end"
-            labels.append(_text(lx, sy + sh + 14, label, size=10, fill=BLUE, anchor=anchor, weight="700", limit=4))
+            labels.append(_text(lx, sy + sh + 14, label, size=10, fill=BLUE_TEXT, anchor=anchor, weight="700", limit=4))
     for node in nodes:
         body.extend(_draw_flow_node(node, pos[str(node["id"])]))
     body.extend(labels)

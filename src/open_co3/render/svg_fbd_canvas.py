@@ -11,7 +11,6 @@ from ..ir.fbd_flow import build_fbd_flow_graph
 from ..ir.graphs import IdSequencer
 from ..ir.models import PouInfo
 from .svg_common import (
-    ACTIVE_BLUE,
     BOX_BG,
     BOX_HDR,
     CANVAS,
@@ -35,7 +34,7 @@ STRUCT_C = STRUCTURE
 STRUCT_LIGHT_C = STRUCTURE_LIGHT
 TEXT_DARK_C = TEXT_DARK
 TEXT_MUTED_C = TEXT_MUTED
-BLUE_C = ACTIVE_BLUE
+BLUE_C = "var(--accent-link, #1D4ED8)"
 WARN_C = "var(--svg-warn-stroke, #D97706)"
 WARN_BG_C = "var(--svg-warn-bg, #FEF3C7)"
 WARN_TEXT_C = "var(--svg-warn-text, #B45309)"
