@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "open-co3"
-version = "0.3.6"
+version = "0.3.7"
 description = "Clean-room, pure-stdlib offline inspector for CODESYS V2.3 / V3 project, library and PLCopen XML files."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -42,6 +42,9 @@ ignore = [
     "SIM105",  # contextlib.suppress not always clearer for binary parsers
     "RUF012",  # mutable class defaults are fine for dataclass defaults via default_factory
 ]
+
+[tool.ruff.lint.per-file-ignores]
+"tools/codesys_export/*.py" = ["UP009", "UP010", "UP032"]  # IronPython 2.7/3.x compatibility
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

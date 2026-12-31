@@ -4,6 +4,28 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.3.7] - 2026-12-31
+
+### Added & Fixed — SP22 parser support, CFC pages, POU actions & export helper
+
+- **CODESYS SP22 LD2 (`LadderDataModel`):** Added `open_co3.v3.ld2` to
+  decode SP22 ladder data models and surface their networks.
+- **Declarations & GVLs:** Added support for `PersistentVars` and
+  `TaskLocalGVL` plus multi-variable and single-line `VAR_*`
+  declarations in `iec_decl.py`.
+- **SP22 `.export` & resource cap:** Added `TextBlobForSerialisation`
+  handling in native `.export` bodies and raised the bounded export
+  read cap to 96 MiB in `safe_io.py`.
+- **CFC Pages & POU Actions:** Added `CFC_Page` detection/parsing and
+  POU Action extraction across V3 ZIP projects and native `.export`
+  files.
+- **Optional export tool (`tools/codesys_export/`):** Added documented
+  Windows-only IronPython batch exporter scripts (`run_codesys_export.bat`,
+  `export_codesys_batch.py`, `plcopen_export.py`) and ignored `*.opt`.
+- **Docs & release:** Slimmed `README.md` / `README.es.md` with details
+  moved to `docs/architecture.md`, added `tools/README.md`, and bumped
+  the package and CLI version to `0.3.7`.
+
 ## [0.3.6] - 2026-12-30
 
 ### Changed — CD3.21–CD3.22 and release preparation
