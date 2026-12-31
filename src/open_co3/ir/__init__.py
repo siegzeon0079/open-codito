@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from .fbd_flow import build_fbd_flow_graph
 from .graphs import IdSequencer, iter_pou_nodes, node_id, sanitize, tag, wire_id
 from .models import PouInfo, ProjectSummary, TaskInfo, VarDecl
 from .serialize import (
@@ -21,6 +22,7 @@ __all__ = [
     "ProjectSummary",
     "TaskInfo",
     "VarDecl",
+    "build_fbd_flow_graph",
     "dump_json",
     "iter_pou_nodes",
     "json_payload",

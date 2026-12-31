@@ -148,6 +148,9 @@ Status legend: [x] done · [~] in progress · [ ] not started
       covers LD/FBD/CFC/SFC authoring, renderer conventions, coordinate
       spacing and deterministic lowering. Linked from `AGENTS.md`,
       Copilot instructions, and both READMEs.
+- [x] CD3.24a Pure-data FBD signal-flow graph builder (`ir/fbd_flow.py`):
+      wired components, physical wires vs signal flags, pass-through alias
+      collapse, boolean self-latches and `EXECUTE` boundary badges.
 
 ## CD4 — Phase 4: 3-layer modular simulator (HELD)
 
