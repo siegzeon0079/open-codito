@@ -185,6 +185,11 @@ and [`svg_fbd_canvas.py`](../src/open_co3/render/svg_fbd_canvas.py):
   - Same-network boolean gate self-latches (`&`/`>=1`/`=1` + assign)
     are annotated on the card (`↺ var`); `EXECUTE` ST blocks render in
     a separate `EXECUTE (ST)` band with `<-`/`->` boundary badges.
-- **Interactive highlighting:** Wires, pills, ports, and junction dots
-  carry `data-net="<signal>"` (or `data-port-net`), allowing the web
-  viewer to highlight all connected segments of a signal on hover.
+- **Interactive highlighting & export parity:** Wires, pills, ports,
+  and junction dots carry `data-net="<signal>"` (or `data-port-net`),
+  allowing the web viewer to highlight all connected segments of a
+  signal on hover. Full-POU SVG/PNG export respects the active view
+  (`LAD`, `FBD`, or `2D Flow`).
+- **3-band layout:** Connected components render in `Signal Flow`,
+  isolated networks in `Standalone Networks` (2-column grid), and
+  `EXECUTE` ST snippets in `EXECUTE (ST)`.

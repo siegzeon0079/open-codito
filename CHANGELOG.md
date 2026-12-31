@@ -4,6 +4,21 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added — LOGO!Soft-style `2D Flow` view (`CD3.24`)
+
+- Added pure-data FBD signal-flow graph builder
+  (`src/open_co3/ir/fbd_flow.py`), deterministic 3-band layout
+  (`src/open_co3/render/svg_fbd_canvas_layout.py`), and strict-XML SVG
+  renderer (`src/open_co3/render/svg_fbd_canvas.py`) with spaced card
+  ports, direct gutter routing, FB output dot-member wiring, bit-slice
+  linking, boolean self-latch annotations, iterative pass-through alias
+  collapse, `EXECUTE (ST)` boundary badges, and flag pill provenance.
+- Wired the NWL 3-way view toggle (`LAD` / `FBD` / `2D Flow`), `data-net`
+  signal hover highlighting, and active-view SVG/PNG export parity in
+  the web viewer.
+
 ## [0.3.8] - 2026-12-31
 
 ### Added & Fixed — FBD expression-tree rendering, export bundle parity & strict SVG XML
