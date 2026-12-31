@@ -158,6 +158,10 @@ Status legend: [x] done · [~] in progress · [ ] not started
 - [x] CD3.24c Web UI 3-way FBD / 2D Flow / LAD toggle, pan/zoom canvas
       hosting for `.fbd-flow-svg`, hover net highlighting and active-view
       `current.svg` / `current.png` export parity.
+- [x] CD3.24c.1 2D flow canvas visual polish: ghost external inputs and
+      duplicate collapsed-alias outputs suppressed, bit-slice reads linked
+      to producers, `writer_nets` flag provenance, spaced card port dots,
+      direct adjacent-column gutter routing, and wrapped `EXECUTE` I/O.
 
 ## CD4 — Phase 4: 3-layer modular simulator (HELD)
 

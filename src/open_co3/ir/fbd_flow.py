@@ -23,6 +23,7 @@ _ST_IDENT_RE = re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z0-9_]\w*)*")
 _ST_ASSIGN_RE = re.compile(r"(?<![A-Za-z0-9_.])([A-Za-z_]\w*(?:\.[A-Za-z0-9_]\w*)*)\s*:=")
 _ST_TYPED_RE = re.compile(r"(?:[A-Za-z_]\w*\#|\d+\#)[^\s,;()]+")
 _ST_STRING_RE = re.compile(r"'(?:[^']|'')*'|\"(?:[^\"]|\"\")*\"")
+_BIT_SLICE_RE = re.compile(r"^(.+)\.\d+$")
 
 
 def _norm(value: Any) -> str:
@@ -234,6 +235,22 @@ def build_fbd_flow_graph(pou: dict[str, Any], *, max_wire_fanout: int = 4) -> di
         alias_map[cand[1]] = root
         collapsed_nets.add(rec["net_idx"])
         collapsed_aliases.append({"net_idx": rec["net_idx"], "source": cand[0], "target": cand[1]})
+    alias_sources = {_norm(a["source"]) for a in collapsed_aliases}
+    alias_leaves: dict[str, set[str]] = {}
+    for alias in collapsed_aliases:
+        target = _norm(alias["target"])
+        if target and target not in alias_sources:
+            root = alias_map.get(target, _norm(alias["source"]))
+            alias_leaves.setdefault(root, set()).add(target)
+    bit_producers = {
+        v for rec in records if rec["net_idx"] not in collapsed_nets
+        for v in rec["writes_raw"] if "." not in v
+    }
+    for rec in records:
+        rec["reads_raw"] = {
+            m.group(1) if (m := _BIT_SLICE_RE.match(v)) and m.group(1) in bit_producers else v
+            for v in rec["reads_raw"]
+        }
     logic: list[dict[str, Any]] = []
     for rec in records:
         if rec["net_idx"] in collapsed_nets:
@@ -267,7 +284,8 @@ def build_fbd_flow_graph(pou: dict[str, Any], *, max_wire_fanout: int = 4) -> di
         feedback = any(r < w for r in readers for w in writers)
         if multi or feedback or fanout > max_wire_fanout:
             reason = "multi_write" if multi else ("cross_feedback" if feedback else "high_fanout")
-            flags.append({"signal": var, "reason": reason, "writers": writers, "readers": readers, "fanout": fanout})
+            flags.append({"signal": var, "reason": reason, "writers": writers, "writer_nets": list(writers),
+                          "readers": readers, "fanout": fanout})
             continue
         for reader in readers:
             if writers[0] < reader:
@@ -327,11 +345,15 @@ def build_fbd_flow_graph(pou: dict[str, Any], *, max_wire_fanout: int = 4) -> di
         if len(comp) >= 2:
             physical = {e["signal"] for e in comp_edges}
             live_writes = comp_writes - {s for s in comp_synthetic if s not in reader_map}
+            external_inputs = comp_reads - physical - set(writer_map)
+            external_outputs = (live_writes - physical) - set(alias_leaves)
+            external_outputs |= {t for root, targets in alias_leaves.items()
+                                 if root in comp_writes for t in targets}
             wired_components.append({
                 "id": f"wc-{comp[0]}", "net_indices": comp,
                 "networks": [{"net_idx": i, "title": by_idx[i]["title"], "fbd_tree": by_idx[i]["tree"]} for i in comp],
                 "edges": comp_edges, "self_latches": comp_latches,
-                "external_inputs": sorted(comp_reads - physical), "external_outputs": sorted(live_writes - physical),
+                "external_inputs": sorted(external_inputs), "external_outputs": sorted(external_outputs),
                 "signal_flags": comp_flags, "exec_badges": make_badges(comp_reads, comp_writes)})
         else:
             rec = by_idx[comp[0]]

@@ -132,7 +132,13 @@ def _render_node(node: dict[str, Any], seq: IdSequencer, pou_name: str) -> list[
         for raw in node.get("st_lines") or []:
             out.append(_plain_text(10.0, line_y, str(raw), size=10.0, fill=TEXT_DARK_C))
             line_y += 15.0
-        out.append(_plain_text(10.0, line_y + 4.0, str(node.get("footer") or ""), size=9.0, fill=TEXT_MUTED_C))
+        foot_lines = node.get("footer_lines")
+        if not foot_lines:
+            foot_lines = [str(node.get("footer"))] if node.get("footer") else []
+        line_y += 2.0
+        for foot in foot_lines:
+            out.append(_plain_text(10.0, line_y, str(foot), size=9.0, fill=TEXT_MUTED_C))
+            line_y += 13.0
         out.append("</g>")
         return out
     tree = node.get("fbd_tree") or []
@@ -195,6 +201,11 @@ def render_fbd_flow_svg(pou: dict[str, Any], *, max_wire_fanout: int = 4) -> str
         body.extend(_render_pill(pill))
     for pill in layout.get("signal_flags") or []:
         body.extend(_render_pill(pill))
+    for port in layout.get("ports") or []:
+        body.append(
+            f'<circle class="fbd-port" cx="{float(port["x"]):.1f}" cy="{float(port["y"]):.1f}" r="2.5" '
+            f'fill="{STRUCT_C}" data-port-net="{esc(port.get("signal") or "")}"/>'
+        )
     for dot in layout.get("junctions") or []:
         body.append(
             f'<circle cx="{float(dot["x"]):.1f}" cy="{float(dot["y"]):.1f}" r="2.8" '

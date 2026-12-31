@@ -126,7 +126,10 @@ def test_multi_write_and_cross_feedback_signal_flags() -> None:
         _net(3, "Read", [_assign("Out", _gate("&", _op("Shared"), _op("E")))]),
     ))
     multi_flags = [f for f in _flags(multi) if f["reason"] == "multi_write"]
-    assert any(f["signal"] == "Shared" and f["writers"] == [1, 2] for f in multi_flags)
+    assert any(
+        f["signal"] == "Shared" and f["writers"] == [1, 2] and f["writer_nets"] == [1, 2]
+        for f in multi_flags
+    )
     assert multi["stats"]["signal_flags"] == 1
 
     feedback = build_fbd_flow_graph(_pou(
@@ -192,6 +195,51 @@ def test_execute_blocks_separated_with_boundary_badges() -> None:
         {"signal": "LogicCmd", "exec_in_nets": [3], "exec_out_nets": []}
     ]
     assert len(_badges(graph)) == 2
+
+
+def test_feedback_and_self_latch_vars_not_external_inputs() -> None:
+    graph = build_fbd_flow_graph(_pou(
+        _net(1, "Source", [_assign("Mid", _gate("&", _op("Start"), _op("Enable")))]),
+        _net(2, "LatchAndOut", [
+            _assign("Latch", _gate(">=1", _op("Set"), _gate("&", _op("Latch"), _op("Reset", negated=True)))),
+            _assign("Out", _gate("&", _op("Mid"), _op("Latch"))),
+        ]),
+    ))
+    comp = graph["wired_components"][0]
+    assert "Latch" not in comp["external_inputs"]
+    assert comp["external_inputs"] == ["Enable", "Reset", "Set", "Start"]
+    assert comp["external_outputs"] == ["Latch", "Out"]
+    assert comp["self_latches"] == [{"net_idx": 2, "var": "Latch"}]
+
+
+def test_collapsed_alias_replaces_source_external_output() -> None:
+    graph = build_fbd_flow_graph(_pou(
+        _net(1, "Source", [_assign("Mid", _gate("&", _op("Start"), _op("Enable")))]),
+        _net(2, "Use", [_assign("Out", _gate("&", _op("Mid"), _op("Run")))]),
+        _net(3, "Alias", [_assign("qOut", _op("Out"))]),
+    ))
+    assert graph["collapsed_aliases"] == [{"net_idx": 3, "source": "Out", "target": "qOut"}]
+    comp = graph["wired_components"][0]
+    assert comp["external_outputs"] == ["qOut"]
+    assert "Out" not in comp["external_outputs"]
+
+
+def test_bit_slice_read_links_to_producer() -> None:
+    graph = build_fbd_flow_graph(_pou(
+        _net(1, "Word", [_box(
+            "MOVE", inputs=[("EN", _op("Enable")), ("IN", _op("Value"))], outputs=[("OUT", "Word")],
+        )]),
+        _net(2, "Bits", [
+            _assign("Bit0", _gate("&", _op("Word.0"), _op("Start"))),
+            _assign("Bit1", _gate("&", _op("Word.1"), _op("Run"))),
+        ]),
+    ))
+    assert graph["standalone_networks"] == []
+    comp = graph["wired_components"][0]
+    assert comp["net_indices"] == [1, 2]
+    assert [(e["signal"], e["writer_net"], e["reader_net"]) for e in comp["edges"]] == [("Word", 1, 2)]
+    assert comp["external_inputs"] == ["Enable", "Run", "Start", "Value"]
+    assert comp["external_outputs"] == ["Bit0", "Bit1"]
 
 
 def test_literal_filtering_and_empty_network_skip() -> None:
