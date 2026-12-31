@@ -11,19 +11,13 @@ import re
 
 from .ir.models import VarDecl
 
-_SCOPE_PREFIXES = (
-    "VAR_INPUT",
-    "VAR_OUTPUT",
-    "VAR_IN_OUT",
-    "VAR_GLOBAL",
-    "VAR_TEMP",
-    "VAR_EXTERNAL",
-    "VAR",
-)
-
 _POU_TYPE_RE = re.compile(r"\b(PROGRAM|FUNCTION_BLOCK|FUNCTION|INTERFACE)\s+(\w+)")
-_VAR_LINE_RE = re.compile(r"^([A-Za-z_]\w*)\s*:\s*([^;:=]+?)(?:\s*:=\s*([^;]+))?\s*;?$")
 _COMMENT_RE = re.compile(r"\(\*(.*?)\*\)|//(.*)$")
+_SCOPE_LINE_RE = re.compile(
+    r"^(VAR(?:_[A-Z]+)?)(?:\s+(?:RETAIN|CONSTANT|PERSISTENT)\b)*\b",
+    re.IGNORECASE,
+)
+_IDENT_LIST_RE = re.compile(r"^[A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)*$")
 _EXP_SCOPE_RE = re.compile(r"^(VAR(?:_[A-Z]+)?)(?:\s+(?:RETAIN|CONSTANT|PERSISTENT))*\s*$")
 _EXP_VAR_RE = re.compile(r"^([A-Za-z_]\w*)\s*:\s*([^;:=]+)")
 
@@ -36,28 +30,39 @@ def parse_iec_var_decls(decl_text: str, default_scope: str = "VAR") -> list[VarD
         line = raw_line.strip()
         if not line or line.startswith("(*") or line.startswith("//"):
             continue
-        upper = line.upper()
-        if upper.startswith(_SCOPE_PREFIXES):
-            scope = upper.split()[0]
-            continue
-        if upper.startswith("END_VAR"):
+        scope_match = _SCOPE_LINE_RE.match(line)
+        if scope_match:
+            scope = scope_match.group(1).upper()
+            line = line[scope_match.end() :].strip()
+        line = re.sub(r"\bEND_VAR\s*$", "", line, flags=re.IGNORECASE).strip()
+        if not line:
             continue
         comment = ""
         cm = _COMMENT_RE.search(line)
         if cm:
             comment = (cm.group(1) or cm.group(2) or "").strip()
             line = line[: cm.start()].strip()
-        vm = _VAR_LINE_RE.match(line)
-        if vm:
-            out.append(
-                VarDecl(
-                    name=vm.group(1),
-                    data_type=vm.group(2).strip(),
-                    scope=scope,
-                    initial=(vm.group(3) or "").strip(),
-                    comment=comment,
+        for statement in line.split(";"):
+            statement = statement.strip()
+            if not statement or ":" not in statement:
+                continue
+            names, declaration = statement.split(":", 1)
+            if not _IDENT_LIST_RE.fullmatch(names.strip()):
+                continue
+            data_type, assignment, initial = declaration.partition(":=")
+            data_type = data_type.strip()
+            if not data_type:
+                continue
+            for name in names.split(","):
+                out.append(
+                    VarDecl(
+                        name=name.strip(),
+                        data_type=data_type,
+                        scope=scope,
+                        initial=initial.strip() if assignment else "",
+                        comment=comment,
+                    )
                 )
-            )
     return out
 
 

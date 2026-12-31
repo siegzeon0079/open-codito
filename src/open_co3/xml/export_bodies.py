@@ -16,6 +16,7 @@ import xml.etree.ElementTree as ET
 from typing import Any
 
 from ..v3 import cfc as cfc_dec
+from ..v3 import ld2 as ld2_dec
 from ..v3 import nwl as nwl_dec
 from ..v3 import sfc as sfc_dec
 from .helpers import local_name
@@ -99,17 +100,19 @@ def element_to_node(el: ET.Element) -> Any:
 
 
 def decode_graph_body(impl_el: ET.Element | None, lang: str) -> dict[str, Any] | None:
-    """Decode a graphical (NWL / CFC / SFC) export implementation element.
+    """Decode a graphical (NWL / LD2 / CFC / SFC) export implementation element.
 
     Returns the same deterministic summary dict the binary decoder emits
-    (``nwl.summarize`` / ``cfc.decode_cfc`` / ``sfc.decode_sfc``), or
-    ``None`` when the element cannot be converted.
+    (``nwl.summarize`` / ``ld2.summarize`` / ``cfc.decode_cfc`` /
+    ``sfc.decode_sfc``), or ``None`` when the element cannot be converted.
     """
-    if impl_el is None or lang not in ("NWL", "CFC", "SFC"):
+    if impl_el is None or lang not in ("NWL", "CFC", "SFC", "LD"):
         return None
     node = element_to_node(impl_el)
     if not isinstance(node, dict):
         return None
+    if lang == "LD":
+        return ld2_dec.summarize(node)
     if lang == "NWL":
         return nwl_dec.summarize(node)
     if lang == "CFC":

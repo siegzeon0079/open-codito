@@ -8,7 +8,7 @@ from ..ir.models import VarDecl
 from ..safe_io import MAX_XML_BYTES
 
 
-def reject_unsafe_xml(data: bytes, source: str) -> str:
+def reject_unsafe_xml(data: bytes, source: str, *, max_bytes: int = MAX_XML_BYTES) -> str:
     """Return a structured warning when XML input is unsafe, else an empty string.
 
     Guards against DTD/ENTITY declarations (billion-laughs / XXE — a
@@ -16,9 +16,9 @@ def reject_unsafe_xml(data: bytes, source: str) -> str:
     configuration documents) and against oversized documents, without
     crashing the caller.
     """
-    if len(data) > MAX_XML_BYTES:
+    if len(data) > max_bytes:
         return (
-            f"{source} ({len(data):,} B) exceeds the {MAX_XML_BYTES // (1024 * 1024)} MiB "
+            f"{source} ({len(data):,} B) exceeds the {max_bytes // (1024 * 1024)} MiB "
             "XML size cap; rejected without parsing"
         )
     encoding = ""

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import json
 import struct
 import zipfile
 
@@ -153,3 +154,80 @@ def test_compiled_library_container() -> None:
     assert len(summary.meta["languagemodel_guid"]) == 36
     assert summary.meta["string_table_entries"] > 0
     assert summary.meta["schema_count"] == 0
+
+
+def test_persistent_and_task_local_gvls_in_project_and_compiled_objects() -> None:
+    pool = StringPool()
+    blobs: dict[str, bytes] = {}
+    types = (
+        ("Persistent", guids.V3_TYPE_PERSISTENT_VARS),
+        ("TaskLocal", guids.V3_TYPE_TASK_LOCAL_GVL),
+    )
+    for idx, (name, type_guid) in enumerate(types, start=1):
+        object_id = f"00000000-0000-0000-0000-00000000000{idx}"
+        decl = f"VAR_GLOBAL\n g{idx} : BOOL;\nEND_VAR"
+        blobs[object_id + ".meta"] = wrap_payload(
+            map_value_of_strs(pool, {"Name": name, "TypeGuid": type_guid, "ParentGuid": ""})
+        )
+        blobs[object_id + ".object"] = wrap_payload(
+            map_value_of_maps(
+                pool, {"Interface": map_value_of_maps(pool, {"TextDocument": text_doc(pool, decl)})}
+            )
+        )
+
+        compiled_id = f"10000000-0000-0000-0000-00000000000{idx}"
+        blobs[compiled_id + ".meta"] = wrap_payload(
+            map_value_of_strs(
+                pool,
+                {"Name": name + "Protected", "TypeGuid": guids.V3_TYPE_COMPILED_POU, "ParentGuid": ""},
+            )
+        )
+        blobs[compiled_id + ".object"] = wrap_payload(
+            map_value_of_strs(pool, {"OriginalObjectTypeGuid": type_guid})
+        )
+
+    summary = parse_v3_zip_project(build_v3_zip(pool, blobs, None), "SP22.project")
+    assert summary.gvls["Persistent"][0].name == "g1"
+    assert summary.gvls["TaskLocal"][0].name == "g2"
+    assert summary.gvls["PersistentProtected"] == []
+    assert summary.gvls["TaskLocalProtected"] == []
+
+
+def test_ld2_implementation_is_decoded_in_project_container() -> None:
+    pool = StringPool()
+    object_id = "20000000-0000-0000-0000-000000000001"
+    model = {
+        "$type": "LadderDataModel",
+        "Networks": [
+            {
+                "Sequence": {
+                    "Elements": [
+                        {"$type": "Contact", "VariableName": "xStart"},
+                        {"$type": "Coil", "VariableName": "xRun"},
+                    ]
+                }
+            }
+        ],
+    }
+    decl = "PROGRAM Main"
+    blobs = {
+        object_id + ".meta": wrap_payload(
+            map_value_of_strs(
+                pool, {"Name": "Main", "TypeGuid": guids.V3_TYPE_POU, "ParentGuid": ""}
+            )
+        ),
+        object_id + ".object": wrap_payload(
+            map_value_of_maps(
+                pool,
+                {
+                    "Interface": map_value_of_maps(pool, {"TextDocument": text_doc(pool, decl)}),
+                    "Implementation": map_value_of_strs(pool, {"ModelJson": json.dumps(model)}),
+                },
+            )
+        ),
+    }
+    summary = parse_v3_zip_project(build_v3_zip(pool, blobs, None), "LD2.project")
+    assert summary.pous[0].language == "LD"
+    assert summary.pous[0].nwl is not None
+    assert summary.pous[0].nwl["network_details"][0]["contacts"][0]["operand"] == "xStart"
+    assert summary.pous[0].nwl["network_details"][0]["coils"][0]["operand"] == "xRun"

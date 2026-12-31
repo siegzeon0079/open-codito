@@ -7,14 +7,15 @@ import xml.etree.ElementTree as ET
 from ..detect import language_from_embedded
 from ..iec_decl import parse_iec_var_decls, pou_type_from_decl
 from ..ir.models import PouInfo, ProjectSummary, TaskInfo
+from ..safe_io import MAX_NATIVE_EXPORT_XML_BYTES
 from ..v3.guids import (
+    V3_GVL_TYPE_GUIDS,
     V3_IMPL_LANGUAGE_GUIDS,
     V3_OOP_KIND_MAP,
     V3_TYPE_DEVICE,
     V3_TYPE_DEVICE_ALT,
     V3_TYPE_DUT,
     V3_TYPE_GLOBAL_TEXT_LIST,
-    V3_TYPE_GVL,
     V3_TYPE_LIBMAN,
     V3_TYPE_POU,
     V3_TYPE_TASK,
@@ -25,16 +26,21 @@ from .helpers import reject_unsafe_xml
 
 
 def export_extract_textdoc(el: ET.Element | None) -> str:
-    """Join ``Single[@Name='Text']`` line values of a native-export textdoc."""
+    """Extract SP22 text blobs or join older ``Single[@Name='Text']`` lines."""
     if el is None:
         return ""
+    blob = el.find(".//Single[@Name='TextBlobForSerialisation']")
+    if blob is not None and blob.text:
+        text = blob.text.replace("\r\n", "\n").strip()
+        if text:
+            return text
     lines = [(x.text or "") for x in el.findall(".//Single[@Name='Text']")]
     return "\n".join(lines).strip()
 
 
 def parse_codesys_v3_export(data: bytes, source: str) -> ProjectSummary:
     """Parse a CODESYS V3 Native XML ``.export`` file."""
-    warn = reject_unsafe_xml(data, source)
+    warn = reject_unsafe_xml(data, source, max_bytes=MAX_NATIVE_EXPORT_XML_BYTES)
     if warn:
         summary = ProjectSummary(source=source, format_kind="codesys_v3_export")
         summary.warnings.append(warn)
@@ -101,7 +107,7 @@ def parse_codesys_v3_export(data: bytes, source: str) -> ProjectSummary:
         elif tguid == V3_TYPE_DUT and obj is not None:
             decl = export_extract_textdoc(obj.find("Single[@Name='Interface']"))
             summary.duts.append((name, decl))
-        elif tguid == V3_TYPE_GVL and obj is not None:
+        elif tguid in V3_GVL_TYPE_GUIDS and obj is not None:
             decl = export_extract_textdoc(obj.find("Single[@Name='Interface']"))
             summary.gvls[name or "GVL"] = parse_iec_var_decls(decl, "VAR_GLOBAL")
         elif tguid == V3_TYPE_POU and obj is not None:
@@ -120,12 +126,12 @@ def parse_codesys_v3_export(data: bytes, source: str) -> ProjectSummary:
             if impl_lang == "ST":
                 lang = "ST"
                 st_code = export_extract_textdoc(impl)
-            elif impl_lang in ("NWL", "CFC", "SFC"):
+            elif impl_lang in ("NWL", "CFC", "SFC", "LD"):
                 lang = impl_lang
                 body = decode_graph_body(impl, impl_lang)
-                if impl_lang == "NWL" and body is not None:
+                if impl_lang in ("NWL", "LD") and body is not None:
                     nwl = body
-                    lang = str(body.get("mode") or "NWL").upper()
+                    lang = str(body.get("mode") or impl_lang).upper()
                 elif impl_lang == "CFC":
                     cfc = body
                 else:

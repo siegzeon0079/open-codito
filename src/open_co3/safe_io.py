@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from typing import Any
 
 __all__ = [
+    "MAX_NATIVE_EXPORT_XML_BYTES",
     "MAX_XML_BYTES",
     "SafeZipFile",
     "UnsafeArchive",
@@ -31,6 +32,7 @@ MAX_TOTAL_BYTES = 256 * 1024 * 1024
 MAX_COMPRESSION_RATIO = 500
 MAX_ARCHIVE_DEPTH = 8
 MAX_XML_BYTES = 32 * 1024 * 1024
+MAX_NATIVE_EXPORT_XML_BYTES = 96 * 1024 * 1024
 
 _WINDOWS_DRIVE_RE = re.compile(r"^[A-Za-z]:")
 

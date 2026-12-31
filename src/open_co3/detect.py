@@ -122,6 +122,8 @@ def language_from_impl(impl: Any, impl_guids: dict[str, str]) -> str:
     if not isinstance(impl, dict):
         return "UNKNOWN"
     itype = str(impl.get("_type") or "")
+    if itype == impl_guids.get("LD") or "ModelJson" in impl:
+        return "LD"
     if itype == impl_guids["ST"] or "TextDocument" in impl:
         return "ST"
     if itype == impl_guids["NWL"] or "NetworkList" in impl:
@@ -135,7 +137,7 @@ def language_from_impl(impl: Any, impl_guids: dict[str, str]) -> str:
 
 def language_from_embedded(embedded_guids: list[str], impl_guids: dict[str, str]) -> str:
     """Detect the original language from a compiled POU's embedded type GUIDs."""
-    for lang in ("ST", "NWL", "CFC", "SFC"):
+    for lang in ("ST", "NWL", "CFC", "SFC", "LD"):
         if impl_guids[lang] in embedded_guids:
             return lang
     return "LIB"

@@ -15,6 +15,7 @@ from ..iec_decl import parse_iec_var_decls, pou_type_from_decl
 from ..ir.models import PouInfo, ProjectSummary, TaskInfo
 from ..safe_io import SafeZipFile
 from . import cfc as cfc_dec
+from . import ld2 as ld2_dec
 from . import nwl as nwl_dec
 from . import sfc as sfc_dec
 from .compiled_lib import (
@@ -24,12 +25,12 @@ from .compiled_lib import (
     profile_ide_version,
 )
 from .guids import (
+    V3_GVL_TYPE_GUIDS,
     V3_IMPL_LANGUAGE_GUIDS,
     V3_OOP_KIND_MAP,
     V3_TYPE_COMPILED_POU,
     V3_TYPE_DUT,
     V3_TYPE_GLOBAL_TEXT_LIST,
-    V3_TYPE_GVL,
     V3_TYPE_LIBMAN,
     V3_TYPE_POU,
     V3_TYPE_PROJECT_INFO,
@@ -132,7 +133,7 @@ def parse_v3_zip_project(
                         summary.warnings.append(f"Could not deserialize compiled stub {name}: {exc}")
 
                 doc = lmd_docs.get(name)
-                if orig_type == V3_TYPE_GVL:
+                if orig_type in V3_GVL_TYPE_GUIDS:
                     summary.gvls[name] = list(doc["variables"]) if doc else []
                     continue
                 if orig_type == V3_TYPE_DUT:
@@ -162,7 +163,7 @@ def parse_v3_zip_project(
 
             if tguid not in (
                 V3_TYPE_POU,
-                V3_TYPE_GVL,
+                *V3_GVL_TYPE_GUIDS,
                 V3_TYPE_DUT,
                 V3_TYPE_TASK,
                 V3_TYPE_LIBMAN,
@@ -198,6 +199,8 @@ def parse_v3_zip_project(
                     elif lang == "NWL":
                         nwl = nwl_dec.summarize(impl)
                         lang = nwl["mode"].upper()
+                    elif lang == "LD":
+                        nwl = ld2_dec.summarize(impl)
                     elif lang == "CFC":
                         cfc = cfc_dec.decode_cfc(impl)
                     elif lang == "SFC":
@@ -215,7 +218,7 @@ def parse_v3_zip_project(
                         raw_decl=raw_decl,
                     )
                 )
-            elif tguid == V3_TYPE_GVL:
+            elif tguid in V3_GVL_TYPE_GUIDS:
                 decl = extract_text_document(oval.get("Interface") or oval)
                 summary.gvls[name] = parse_iec_var_decls(decl, default_scope="VAR_GLOBAL")
             elif tguid == V3_TYPE_DUT:
