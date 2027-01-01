@@ -186,3 +186,37 @@ def test_sfc_iec_61131_3_concatenated_action_blocks() -> None:
     ]
     assert len(connectors) == 1
     assert float(connectors[0].attrib["y1"]) == float(connectors[0].attrib["y2"]) == step_mid_y
+
+
+def test_sfc_step_after_branch_clears_sibling_jump_arm() -> None:
+    """A step following a 1-continuing-arm branch clears sibling jump glyphs/labels."""
+    root_obj = _container(
+        1,
+        [
+            _step(2, "Power_On", initial=True, main="Power_On_Action"),
+            _branch(
+                3,
+                [
+                    [_trans(4, "Powered")],
+                    [_trans(5, "Error"), _jump(6, "ResetErrorInDrives")],
+                ],
+                parallel=False,
+            ),
+            _step(7, "SetPosition", main="SetPosition_Action", entry="SetPosition_Entry"),
+            _trans(8, "PosSet"),
+            _jump(9, "Power_On"),
+        ],
+    )
+    decoded = decode_sfc({"Root": root_obj})
+    svg = render_sfc_svg(PouInfo(name="MotionCtrl", pou_type="program", language="SFC", sfc=decoded))
+    root = ET.fromstring(svg)
+
+    jump_txt = next(el for el in root.iter(f"{NS}text") if el.attrib.get("data-sim-tag") == "ResetErrorInDrives")
+    jump_y = float(jump_txt.attrib["y"])
+
+    setpos_act = next(
+        el.find(f"{NS}rect")
+        for el in root.iter(f"{NS}g")
+        if el.attrib.get("data-sim-tag") == "sfc.action.SetPosition_Action"
+    )
+    assert float(setpos_act.attrib["y"]) > jump_y + 12.0

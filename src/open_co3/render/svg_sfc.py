@@ -188,7 +188,7 @@ def _render_tree_sfc(
         cur_y = start_y
         prev_y = start_y
         has_prev = connected_top
-        for node in seq:
+        for idx, node in enumerate(seq):
             kind = node.get("kind")
             if kind == "step":
                 sidx = int(node.get("step_index") or 0)
@@ -260,8 +260,9 @@ def _render_tree_sfc(
                     max_end = max(max_end, end_y)
                     if not jumped:
                         continuing.append((ax, end_y))
+                next_kind = seq[idx + 1].get("kind") if idx + 1 < len(seq) else ""
                 if len(continuing) >= 2:
-                    conv_y = max(ey for _, ey in continuing) + 12.0
+                    conv_y = max_end + 12.0
                     for ax, ey in continuing:
                         body.append(line(ax, ey, ax, conv_y, stroke=STRUCTURE, sw=1.5))
                     bar_x0 = min(cx, continuing[0][0])
@@ -273,12 +274,12 @@ def _render_tree_sfc(
                 elif len(continuing) == 1:
                     cax, cey = continuing[0]
                     if abs(cax - cx) > 0.5:
-                        turn_y = cey + 12.0
+                        turn_y = max(cey, max_end) + 12.0
                         body.append(polyline([(cax, cey), (cax, turn_y), (cx, turn_y)], stroke=STRUCTURE, sw=1.5))
                         prev_y = turn_y
                     else:
                         prev_y = cey
-                    cur_y = prev_y + GAP
+                    cur_y = prev_y + GAP if next_kind == "jump" else max(prev_y + GAP, max_end + 8.0)
                     has_prev = True
                 else:
                     return max_end, True
