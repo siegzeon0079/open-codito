@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Any
 
 from .parser import parse_st
-from .to_fbd_tree import _fmt_args, _fmt_expr
+from .to_fbd_tree import _fmt_expr
 
 _FLOW_LIMIT = 6
 _STATE_LIMIT = 5
@@ -15,9 +15,10 @@ def _capped(lines: list[str], limit: int) -> list[str]:
 def _action_text(stmt: dict[str, Any]) -> str:
     kind = stmt.get("kind")
     if kind == "assign":
-        return _clip(f"{stmt.get('target') or ''} := {_fmt_expr(stmt.get('expr'))}")
+        op = "REF=" if stmt.get("op") == "REF=" else ":="
+        return _clip(f"{stmt.get('target') or ''} {op} {_fmt_expr(stmt.get('expr'))}")
     if kind == "call":
-        return _clip(f"{stmt.get('name') or ''}({_fmt_args(stmt.get('args') or [])})")
+        return _clip(_fmt_expr(stmt))
     if kind == "raw":
         return _clip(next((ln.strip() for ln in str(stmt.get("text") or "").splitlines() if ln.strip()), ""))
     return _clip(_fmt_expr(stmt))
@@ -48,7 +49,7 @@ def _collect_actions(stmt: Any, selector: str, out: list[str]) -> None:
         for child in stmt.get("else_body") or []:
             _collect_actions(child, selector, out)
         return
-    if kind in ("for", "while"):
+    if kind in ("for", "while", "repeat"):
         for child in stmt.get("body") or []:
             _collect_actions(child, selector, out)
 def _has_selector_assign(stmt: Any, selector: str) -> bool:
@@ -93,7 +94,7 @@ def _extract_transitions(arms: list[dict[str, Any]], else_body: list[Any], selec
                         cond_txt = _fmt_expr(cond).strip()
                         next_guard = cond_txt if not guard else f"{guard} AND {cond_txt}"
                         walk(branch.get("body") or [], src, next_guard)
-            elif kind in ("for", "while"):
+            elif kind in ("for", "while", "repeat"):
                 walk(stmt.get("body") or [], src, guard)
             elif kind == "case":
                 for arm in stmt.get("arms") or []:
@@ -162,7 +163,7 @@ class _FlowBuilder:
                 frag: tuple[str | None, list[tuple[str, str]]] = (nid, [(nid, "")])
             elif kind == "if":
                 frag, i = self._if(stmt), i + 1
-            elif kind in ("for", "while"):
+            elif kind in ("for", "while", "repeat"):
                 frag, i = self._loop(stmt, str(kind)), i + 1
             elif kind == "case":
                 frag, i = self._case(stmt), i + 1
@@ -220,6 +221,9 @@ class _FlowBuilder:
             step = f" BY {_fmt_expr(stmt.get('step'))}" if stmt.get("step") is not None else ""
             label = (f"FOR {stmt.get('var') or ''} := {_fmt_expr(stmt.get('start'))} "
                      f"TO {_fmt_expr(stmt.get('end'))}{step} DO")
+        elif kind == "repeat":
+            until = stmt.get("until") if stmt.get("until") is not None else stmt.get("cond")
+            label = f"REPEAT ... UNTIL {_fmt_expr(until)}"
         else:
             label = f"WHILE {_fmt_expr(stmt.get('cond'))} DO"
         loop = self._node("loop", loop_kind=kind.upper(), label=label)

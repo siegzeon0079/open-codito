@@ -10,13 +10,12 @@ import xml.etree.ElementTree as ET
 from typing import Any
 
 from ..ir.models import PouInfo, ProjectSummary, TaskInfo, VarDecl
-from . import plcopen_members
+from . import plcopen_members, plcopen_project
 from .helpers import (
     add_data_map,
     find_children,
     find_first,
     local_name,
-    parse_plcopen_type,
     parse_var_list,
     reject_unsafe_xml,
     xhtml_text,
@@ -297,10 +296,13 @@ def parse_plcopen_xml(data: bytes, source: str) -> ProjectSummary:
 
     types_el = find_first(root, "types")
     if types_el is not None:
+        plcopen_project.add_project_types(types_el, summary)
         pous_el = find_first(types_el, "pous")
         if pous_el is not None:
             for p in find_children(pous_el, "pou"):
                 summary.pous.append(parse_plcopen_pou(p))
+    plcopen_project.add_project_add_data(root, summary)
+    plcopen_project.add_adddata_data_types(root, summary)
 
     def _parse_resource(res: ET.Element) -> None:
         for t in find_children(res, "task"):
@@ -319,18 +321,9 @@ def parse_plcopen_xml(data: bytes, source: str) -> ProjectSummary:
                         tinfo.interval = ts.attrib["Interval"]
             summary.tasks.append(tinfo)
 
-        for gvl in find_children(res, "globalVars"):
-            gname = gvl.attrib.get("name", "GVL")
-            summary.gvls[gname] = parse_var_list(gvl, "VAR_GLOBAL")
-
+        plcopen_project.add_global_vars(res, summary)
+        plcopen_project.add_adddata_data_types(res, summary)
         res_ad = add_data_map(res)
-        for dt_d in res_ad.get("http://www.3s-software.com/plcopenxml/datatype", []):
-            for dt in find_children(dt_d, "dataType"):
-                dname = dt.attrib.get("name", "DUT")
-                bt = find_first(dt, "baseType")
-                dtype_txt = parse_plcopen_type(bt) if bt is not None else "DUT"
-                summary.duts.append((dname, dtype_txt))
-
         for pou_d in res_ad.get("http://www.3s-software.com/plcopenxml/pou", []):
             for p in find_children(pou_d, "pou"):
                 summary.pous.append(parse_plcopen_pou(p))

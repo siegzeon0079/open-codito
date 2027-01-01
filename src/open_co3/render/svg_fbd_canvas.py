@@ -23,7 +23,7 @@ from .svg_common import (
     rect,
     text,
 )
-from .svg_fbd import render_fbd_svg
+from .svg_fbd import _coerce_pou, render_fbd_svg
 from .svg_fbd_canvas_layout import layout_fbd_flow_canvas
 from .svg_fbd_layout import render_fbd_tree_network
 
@@ -149,14 +149,7 @@ def _render_node(node: dict[str, Any], seq: IdSequencer, pou_name: str) -> list[
 
 
 def _as_pou_info(pou: dict[str, Any] | PouInfo) -> PouInfo:
-    if isinstance(pou, PouInfo):
-        return pou
-    name = str(pou.get("name") or pou.get("pou_name") or "FBD")
-    nwl = pou.get("nwl") if isinstance(pou.get("nwl"), dict) else {}
-    if "network_details" not in nwl:
-        nwl = {"network_details": pou.get("network_details") or []}
-    return PouInfo(name=name, pou_type=str(pou.get("pou_type") or "PROGRAM"),
-                   language=str(pou.get("language") or "FBD"), nwl=nwl)
+    return _coerce_pou(pou)
 
 
 def render_fbd_flow_svg(pou: dict[str, Any], *, max_wire_fanout: int = 4) -> str:

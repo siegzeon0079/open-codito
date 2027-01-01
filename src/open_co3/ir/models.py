@@ -20,6 +20,13 @@ class VarDecl:
     scope: str = "VAR"
     initial: str = ""
     comment: str = ""
+    address: str = ""
+    qualifiers: str = ""
+
+    @property
+    def qualifier(self) -> str:
+        """Singular alias for the variable block qualifiers."""
+        return self.qualifiers
 
 
 @dataclass

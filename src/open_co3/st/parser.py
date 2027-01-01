@@ -1,95 +1,17 @@
-"""Pure-stdlib Structured Text lexer and recursive-descent AST parser; never raises."""
+"""Pure-stdlib Structured Text recursive-descent AST parser; never raises."""
 from __future__ import annotations
 
 import re
-from typing import Any, NamedTuple
+from typing import Any
 
-_MULTI_OPS = (":=", "=>", "<>", "<=", ">=", "..")
-_BLOCK_ENDS = frozenset({"ELSIF", "ELSE", "END_IF", "END_CASE", "END_FOR", "END_WHILE", "UNTIL"})
+from .lexer import _lex, _Tok
+
+_BLOCK_ENDS = frozenset({"ELSIF", "ELSE", "END_IF", "END_CASE", "END_FOR", "END_WHILE",
+                         "END_REPEAT", "UNTIL"})
 _NORM = {"OR_ELSE": "OR", "AND_THEN": "AND", "&": "AND"}
 _PREC = {key: prec for prec, keys in enumerate((("OR", "OR_ELSE"), ("XOR",), ("AND", "AND_THEN", "&"),
     ("=", "<>", "<", "<=", ">", ">="), ("+", "-"), ("*", "/", "MOD")), 1) for key in keys}
-_LVALUE = re.compile(r"^[A-Za-z_]\w*(?:\^|\.[A-Za-z0-9_]+|\[[^\[\]]*\])*$")
-class _Tok(NamedTuple):
-    kind: str
-    text: str
-    start: int
-    end: int
-def _hash_end(code: str, i: int) -> int:
-    n = len(code)
-    while i < n and (code[i].isalnum() or code[i] in "_.#" or (code[i] in "-:" and code[i + 1 : i + 2].isdigit())):
-        i += 1
-    return i
-def _quoted(code: str, i: int) -> int:
-    quote, n = code[i], len(code)
-    while (i := i + 1) < n:
-        if code[i] == quote:
-            return i + 1
-        i += code[i] == "$" and i + 1 < n
-    return i
-def _lex(code: str) -> tuple[list[_Tok], str]:
-    toks: list[_Tok] = []
-    clean, n, i = list(code), len(code), 0
-    def add(kind: str, a: int, b: int) -> None:
-        toks.append(_Tok(kind, code[a:b], a, b))
-    while i < n:
-        ch = code[i]
-        if ch.isspace():
-            i += 1
-        elif code.startswith("//", i):
-            a = i
-            while i < n and code[i] not in "\r\n":
-                i += 1
-            clean[a:i] = [" "] * (i - a)
-        elif code.startswith("(*", i):
-            a, depth, i = i, 1, i + 2
-            while i < n and depth:
-                if code.startswith("(*", i):
-                    depth, i = depth + 1, i + 2
-                elif code.startswith("*)", i):
-                    depth, i = depth - 1, i + 2
-                else:
-                    i += 1
-            clean[a:i] = [c if c == "\n" else " " for c in clean[a:i]]
-        elif ch in "'\"":
-            a, i = i, _quoted(code, i)
-            add("STR", a, i)
-        elif ch.isalpha() or ch == "_":
-            a = i
-            while i < n and (code[i].isalnum() or code[i] == "_"):
-                i += 1
-            if i < n and code[i] == "#":
-                i = _hash_end(code, i + 1)
-                if i < n and code[i] in "'\"":
-                    i = _quoted(code, i)
-                add("LIT", a, i)
-            else:
-                add("ID", a, i)
-        elif ch.isdigit():
-            a = i
-            while i < n and code[i].isdigit():
-                i += 1
-            if i < n and code[i] == "#":
-                i = _hash_end(code, i + 1)
-                add("LIT", a, i)
-                continue
-            if i + 1 < n and code[i] == "." and code[i + 1].isdigit():
-                i += 2
-                while i < n and code[i].isdigit():
-                    i += 1
-            if i < n and code[i] in "eE":
-                j = i + 1 + (i + 1 < n and code[i + 1] in "+-")
-                if j < n and code[j].isdigit():
-                    i = j
-                    while i < n and code[i].isdigit():
-                        i += 1
-            add("NUM", a, i)
-        else:
-            op = next((op for op in _MULTI_OPS if code.startswith(op, i)), ch)
-            add("OP", i, i + len(op))
-            i += len(op)
-    toks.append(_Tok("EOF", "", n, n))
-    return toks, "".join(clean)
+_LVALUE = re.compile(r"^\.?[A-Za-z_]\w*(?:\^|\.[A-Za-z0-9_]+|\[[^\[\]]*\])*$")
 class _ParseError(Exception):
     pass
 class _Parser:
@@ -117,6 +39,41 @@ class _Parser:
         return "".join(t.text for t in self.toks[start:end])
     def _raw(self, start: int, end: int) -> str:
         return self.clean[self.toks[start].start : self.toks[end - 1].end].strip() if end > start else ""
+    def _append_postfix(self, expr: dict[str, Any], frag: str) -> None:
+        if expr.get("kind") == "var":
+            expr["name"] = str(expr.get("name") or "") + frag
+        else:
+            expr["postfix"] = str(expr.get("postfix") or "") + frag
+
+    def _postfix_tail(self, expr: dict[str, Any]) -> dict[str, Any]:
+        while True:
+            tok = self._tok()
+            if tok.kind == "OP" and tok.text == "^":
+                self._advance()
+                self._append_postfix(expr, "^")
+            elif tok.kind == "OP" and tok.text == "." and self._tok(1).kind in ("ID", "NUM"):
+                self._advance()
+                self._append_postfix(expr, "." + self._advance().text)
+            elif tok.kind == "OP" and tok.text == "[":
+                start, depth = self.pos, 0
+                while self._tok().kind != "EOF":
+                    t = self._advance().text
+                    depth += (t == "[") - (t == "]")
+                    if depth == 0:
+                        break
+                if depth:
+                    raise _ParseError("]")
+                self._append_postfix(expr, self._join(start, self.pos))
+            elif tok.kind == "OP" and tok.text == "(":
+                if expr.get("kind") == "var":
+                    expr = {"kind": "call", "name": expr["name"], "args": self._args()}
+                else:
+                    start = self.pos
+                    self._args()
+                    self._append_postfix(expr, self._join(start, self.pos))
+            else:
+                return expr
+
     def _primary(self, allow_empty: bool) -> dict[str, Any]:
         tok = self._tok()
         if tok.kind in ("NUM", "STR", "LIT") or (tok.kind == "ID" and tok.text.upper() in ("TRUE", "FALSE")):
@@ -129,34 +86,38 @@ class _Parser:
             self._advance()
             expr = self._expr(allow_empty)
             self._expect(")")
-            return expr
-        if tok.kind == "ID":
+            return self._postfix_tail(expr)
+        if tok.kind == "OP" and tok.text == "." and self._tok(1).kind == "ID":
+            self._advance()
+            parts = ["." + self._advance().text]
+        elif tok.kind == "ID":
             parts = [self._advance().text]
-            while True:
-                nxt = self._tok()
-                if nxt.text == "^":
-                    parts.append(self._advance().text)
-                elif nxt.text == "." and self._tok(1).kind in ("ID", "NUM"):
-                    parts.append(self._advance().text + self._advance().text)
-                elif nxt.text == "[":
-                    start, depth = self.pos, 0
-                    while self._tok().kind != "EOF":
-                        t = self._advance().text
-                        depth += (t == "[") - (t == "]")
-                        if depth == 0:
-                            break
-                    if depth:
-                        raise _ParseError("]")
-                    parts.append(self._join(start, self.pos))
-                else:
-                    break
-            name = "".join(parts)
-            if self._tok().text == "(":
-                return {"kind": "call", "name": name, "args": self._args()}
-            return {"kind": "var", "name": name}
-        if allow_empty and (tok.kind == "EOF" or tok.text in (",", ")", ";", "]", ":")):
-            return {"kind": "lit", "value": ""}
-        raise _ParseError(tok.text)
+        else:
+            if allow_empty and (tok.kind == "EOF" or tok.text in (",", ")", ";", "]", ":")):
+                return {"kind": "lit", "value": ""}
+            raise _ParseError(tok.text)
+        while True:
+            nxt = self._tok()
+            if nxt.kind == "OP" and nxt.text == "^":
+                parts.append(self._advance().text)
+            elif nxt.kind == "OP" and nxt.text == "." and self._tok(1).kind in ("ID", "NUM"):
+                parts.append(self._advance().text + self._advance().text)
+            elif nxt.kind == "OP" and nxt.text == "[":
+                start, depth = self.pos, 0
+                while self._tok().kind != "EOF":
+                    t = self._advance().text
+                    depth += (t == "[") - (t == "]")
+                    if depth == 0:
+                        break
+                if depth:
+                    raise _ParseError("]")
+                parts.append(self._join(start, self.pos))
+            else:
+                break
+        name = "".join(parts)
+        if self._tok().kind == "OP" and self._tok().text == "(":
+            return self._postfix_tail({"kind": "call", "name": name, "args": self._args()})
+        return self._postfix_tail({"kind": "var", "name": name})
     def _unary(self, allow_empty: bool) -> dict[str, Any]:
         if self._match_kw("NOT"):
             return {"kind": "unary", "op": "NOT", "operand": self._unary(allow_empty)}
@@ -263,27 +224,36 @@ class _Parser:
         tok = self._tok()
         return tok.kind == "EOF" or tok.text == ";" or (tok.kind == "ID" and tok.text.upper() in _BLOCK_ENDS)
     def _simple(self, start: int) -> dict[str, Any]:
-        i, depth, assign_at, call_open = start, 0, None, None
+        i, depth, assign_at, assign_end, call_open = start, 0, None, 0, None
         while i < len(self.toks) and self.toks[i].kind != "EOF":
             tok = self.toks[i]
             if depth == 0:
                 if tok.text == ";" or (tok.kind == "ID" and tok.text.upper() in _BLOCK_ENDS):
                     break
-                if tok.text in (":=", "("):
-                    assign_at, call_open = (i, None) if tok.text == ":=" else (None, i)
+                is_ref = (tok.kind == "ID" and tok.text.upper() == "REF"
+                          and self.toks[i + 1].text == "=")
+                if tok.text == ":=" or is_ref:
+                    assign_at, assign_end = (i, i + 1) if tok.text == ":=" else (i, i + 2)
+                    break
+                if tok.text == "(":
+                    call_open = i
                     break
             depth = max(0, depth + (tok.text in ("(", "[")) - (tok.text in (")", "]")))
             i += 1
         if assign_at is not None:
             if not _LVALUE.match(self._raw(start, assign_at)):
                 raise _ParseError("target")
-            target, self.pos = self._join(start, assign_at), assign_at + 1
+            target = self._join(start, assign_at)
+            self.pos = assign_end
             expr = self._expr()
             if not self._at_end():
                 raise _ParseError("expr")
             raw = self._raw(start, self.pos)
             self._match_text(";")
-            return {"kind": "assign", "target": target, "expr": expr, "raw": raw}
+            stmt: dict[str, Any] = {"kind": "assign", "target": target, "expr": expr, "raw": raw}
+            if assign_end == assign_at + 2:
+                stmt["op"] = "REF="
+            return stmt
         if call_open is not None:
             if not _LVALUE.match(self._raw(start, call_open)):
                 raise _ParseError("call")
@@ -359,10 +329,18 @@ class _Parser:
         self._expect("END_WHILE", True)
         self._match_text(";")
         return {"kind": "while", "cond": cond, "body": body}
+    def _repeat(self) -> dict[str, Any]:
+        self._expect("REPEAT", True)
+        body = self._body({"UNTIL", "END_REPEAT"})
+        self._expect("UNTIL", True)
+        until = self._expr()
+        self._expect("END_REPEAT", True)
+        self._match_text(";")
+        return {"kind": "repeat", "body": body, "until": until}
     def _statement(self) -> dict[str, Any]:
         start, tok = self.pos, self._tok()
         kw = tok.text.upper() if tok.kind == "ID" else ""
-        if kw in ("IF", "CASE", "FOR", "WHILE"):
+        if kw in ("IF", "CASE", "FOR", "WHILE", "REPEAT"):
             return getattr(self, "_" + kw.lower())()
         if kw in ("RETURN", "EXIT"):
             self._advance()

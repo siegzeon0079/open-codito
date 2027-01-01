@@ -83,7 +83,10 @@ def _fmt_expr(expr: Any) -> str:
                 rtxt = f"({rtxt})"
         return f"{ltxt} {op} {rtxt}".strip()
     if kind == "call":
-        return f"{expr.get('name') or ''}({_fmt_args(expr.get('args') or [])})"
+        base = f"{expr.get('name') or ''}({_fmt_args(expr.get('args') or [])})"
+        return base + str(expr.get("postfix") or "")
+    if kind == "postfix":
+        return f"{_fmt_expr(expr.get('base'))}{expr.get('postfix') or ''}"
     return str(kind or "")
 
 
@@ -103,9 +106,10 @@ def _fmt_stmt(stmt: Any, level: int = 0) -> list[str]:
         return [str(stmt)]
     ind, kind = "    " * level, stmt.get("kind")
     if kind == "assign":
-        return [f"{ind}{stmt.get('target') or ''} := {_fmt_expr(stmt.get('expr'))};"]
+        op = "REF=" if stmt.get("op") == "REF=" else ":="
+        return [f"{ind}{stmt.get('target') or ''} {op} {_fmt_expr(stmt.get('expr'))};"]
     if kind == "call":
-        return [f"{ind}{stmt.get('name') or ''}({_fmt_args(stmt.get('args') or [])});"]
+        return [f"{ind}{_fmt_expr(stmt)};"]
     if kind == "if":
         lines: list[str] = []
         for idx, branch in enumerate(stmt.get("branches") or []):
@@ -143,6 +147,12 @@ def _fmt_stmt(stmt: Any, level: int = 0) -> list[str]:
         for child in stmt.get("body") or []:
             lines.extend(_fmt_stmt(child, level + 1))
         return [*lines, f"{ind}END_WHILE;"]
+    if kind == "repeat":
+        lines = [f"{ind}REPEAT"]
+        for child in stmt.get("body") or []:
+            lines.extend(_fmt_stmt(child, level + 1))
+        lines.append(f"{ind}UNTIL {_fmt_expr(stmt.get('until'))}")
+        return [*lines, f"{ind}END_REPEAT;"]
     if kind in ("return", "exit"):
         return [f"{ind}{str(kind).upper()};"]
     if kind == "raw":
@@ -205,7 +215,8 @@ def _call_pins(args: list[Any],
 
 def _lower_call_expr(call: dict[str, Any], var_types: dict[str, str]) -> dict[str, Any]:
     inputs, outputs = _call_pins(call.get("args") or [], var_types)
-    return _box(str(call.get("name") or "FUNCTION"), call_type="Function", inputs=inputs, outputs=outputs)
+    name = str(call.get("name") or "FUNCTION") + str(call.get("postfix") or "")
+    return _box(name, call_type="Function", inputs=inputs, outputs=outputs)
 
 
 def _type_for(name: str, var_types: dict[str, str] | None) -> str:
@@ -279,7 +290,10 @@ def _execute_box(stmt: dict[str, Any]) -> dict[str, Any]:
 def _lower_stmt(stmt: dict[str, Any], var_types: dict[str, str]) -> list[dict[str, Any]]:
     kind = stmt.get("kind")
     if kind == "assign":
-        return [{"kind": "assign", "target": str(stmt.get("target") or ""), "op": "", "negated": False,
+        target = str(stmt.get("target") or "")
+        if stmt.get("op") == "REF=":
+            return [_execute_box(stmt)]
+        return [{"kind": "assign", "target": target, "op": "", "negated": False,
                  "edge": "", "input": _lower_expr(stmt.get("expr"), var_types)}]
     if kind == "call":
         return [_lower_call_stmt(stmt, var_types)]

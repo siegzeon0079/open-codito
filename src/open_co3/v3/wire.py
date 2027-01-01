@@ -109,7 +109,9 @@ def read_value(
     if wt == 0x0B:
         return struct.unpack_from("<Q", data, pos)[0], pos + 8
     if wt == 0x0C:
-        return struct.unpack_from("<f", data, pos)[0], pos + 4
+        # 2-byte unsigned value (e.g. LanguageModel Length/Position); decoding
+        # this as 4 bytes desynchronised the stream into bogus 0xbe/0xac tags.
+        return struct.unpack_from("<H", data, pos)[0], pos + 2
     if wt == 0x0D:
         return struct.unpack_from("<d", data, pos)[0], pos + 8
     if wt in (0x0E, 0x80):

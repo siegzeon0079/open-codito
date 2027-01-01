@@ -59,6 +59,24 @@ _ASSIGN_OPS = {
 }
 
 
+def _coerce_pou(pou: PouInfo | dict[str, Any]) -> PouInfo:
+    """Accept both ``PouInfo`` and the dict produced by ``st_pou_to_flow_pou``."""
+    if isinstance(pou, PouInfo):
+        return pou
+    if not isinstance(pou, dict):
+        raise TypeError("render_fbd_svg expects PouInfo or dict")
+    nwl = pou.get("nwl") if isinstance(pou.get("nwl"), dict) else {}
+    if "network_details" not in nwl:
+        nwl = {"network_details": pou.get("network_details") or []}
+    return PouInfo(
+        name=str(pou.get("name") or pou.get("pou_name") or "FBD"),
+        pou_type=str(pou.get("pou_type") or "PROGRAM"),
+        language=str(pou.get("language") or "FBD"),
+        st_code=str(pou.get("st_code") or ""),
+        nwl=nwl,
+    )
+
+
 def _bubble(cx: float, cy: float) -> str:
     """Crisp IEC 61131-3 inversion bubble tangent to a target input pin."""
     return f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="3.5" fill="{BOX_BG}" stroke="{STRUCTURE}" stroke-width="1.5"/>'
@@ -288,8 +306,9 @@ def render_fbd_network(
     return {"index": idx, "title": str(net.get("title") or ""), "commented": commented, "svg": svg}
 
 
-def render_fbd_networks(pou: PouInfo) -> list[dict[str, Any]]:
+def render_fbd_networks(pou: PouInfo | dict[str, Any]) -> list[dict[str, Any]]:
     """Return one standalone IEC 61131-3 FBD SVG card dict per NWL network."""
+    pou = _coerce_pou(pou)
     nets = list((pou.nwl or {}).get("network_details") or [])
     ids = iter((nid, tg) for nid, tg, _ in iter_pou_nodes(pou) if tg.startswith("nwl."))
     wires = IdSequencer(pou.name)
@@ -302,8 +321,9 @@ def render_fbd_networks(pou: PouInfo) -> list[dict[str, Any]]:
     return out
 
 
-def render_fbd_svg(pou: PouInfo) -> str:
+def render_fbd_svg(pou: PouInfo | dict[str, Any]) -> str:
     """Render all FBD networks into one full-POU SVG document."""
+    pou = _coerce_pou(pou)
     cards = render_fbd_networks(pou)
     body = section_label(MARGIN, 28, f"{pou.name} (FBD)", f"Mode: FBD - {len(cards)} network(s)")
     cur_y = 52.0
@@ -318,8 +338,9 @@ def render_fbd_svg(pou: PouInfo) -> str:
     return svg_document(f"{pou.name} FBD", int(max_w), int(cur_y + 16), body, css_class="logic-svg fbd-svg")
 
 
-def nwl_to_st(pou: PouInfo) -> str:
+def nwl_to_st(pou: PouInfo | dict[str, Any]) -> str:
     """Lower NWL networks into readable IEC 61131-3 Structured Text."""
+    pou = _coerce_pou(pou)
     nets = list((pou.nwl or {}).get("network_details") or [])
     lines: list[str] = []
     for i, net in enumerate(nets):
