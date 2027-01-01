@@ -3,8 +3,8 @@
 The NWL decoders emit no coordinates, so this module synthesizes a
 deterministic rung layout: a left power rail, series/parallel contacts,
 inline FB/operator boxes with named pins, post-box contacts in topological
-order, and right-aligned parallel coils or conditional jumps.  Every
-element carries the simulator seams from :mod:`open_co3.ir.graphs`.
+order, fan-out parallel branch trees, and right-aligned coils or conditional
+jumps.  Every element carries the simulator seams from :mod:`open_co3.ir.graphs`.
 """
 
 from __future__ import annotations
@@ -17,9 +17,7 @@ from ..ir.models import PouInfo
 from .svg_common import (
     BOX_BG,
     BOX_HDR,
-    COIL_MOD,
     MARGIN,
-    STRUCTURE,
     TEXT_MUTED,
     clip,
     line,
@@ -30,34 +28,34 @@ from .svg_common import (
     text,
 )
 from .svg_nwl_helpers import (
+    FANOUT_ROW_H,
+    MIN_LAD_WIDTH,
+    RAIL_L,
+    TAG_CLIP,
     _box_pins,
     _box_width,
     _branch_contact,
     _branch_inputs,
+    _coil,
     _condition_operand,
+    _contact,
+    _extract_fanout_plan,
     _group_parallel_contacts,
     _jump_coil,
     _operand_width,
+    _render_fanout_body,
+    _segment,
     _skip_pin_operand,
     _st_snippet_elements,
     _st_snippet_height,
 )
 
-MIN_LAD_WIDTH = 920.0
-RAIL_L = 32.0
 BOX_HDR_H = 24
 PIN_H = 20
 BRANCH_ROW_H = 44.0
-TAG_CLIP = 34
-
-_COIL_MODS = {
-    "SET": "S", "S": "S", "RESET": "R", "R": "R",
-    "NEG": "/", "NOT": "/", "P": "P", "R_TRIG": "P", "N": "N", "F_TRIG": "N",
-}
-_CONTACT_MODS = {"P": "P", "R_TRIG": "P", "N": "N", "F_TRIG": "N"}
 
 
-def _net_height(net: dict[str, Any]) -> int:
+def _net_height(net: dict[str, Any], *, fanout_rows: int = 0) -> int:
     """Vertical space for one network band (rails, labels, boxes, branches)."""
     boxes = list(net.get("fb_calls") or []) + list(net.get("operations") or [])
     coils = list(net.get("coils") or [])
@@ -70,53 +68,18 @@ def _net_height(net: dict[str, Any]) -> int:
     max_par_rows = max((len(g) for g in contact_groups), default=1)
     if max_par_rows > 1:
         below_ry = max(below_ry, (max_par_rows - 1) * int(BRANCH_ROW_H) + 48)
-    if len(coils) > 1:
+    if fanout_rows > 1:
+        below_ry = max(below_ry, (fanout_rows - 1) * int(FANOUT_ROW_H) + 48)
+    elif len(coils) > 1:
         below_ry = max(below_ry, (len(coils) - 1) * int(BRANCH_ROW_H) + 48)
     branch_inputs = _branch_inputs(net) if not net.get("contacts") else []
     label_pad = 18 if str(net.get("label") or "").strip() else 0
     height = max(72 + label_pad + below_ry + snippet_height, 90 + label_pad + max(0, len(branch_inputs) - 1) * 36)
     if net.get("rungs") and not has_graphics:
         height += 20
-    if not branch_inputs and rem_branches:
+    if not branch_inputs and not fanout_rows and rem_branches:
         height += 16 * max(0, len(rem_branches) - 1)
     return height
-
-
-def _segment(x0: float, y0: float, x1: float, y1: float, wid: str) -> str:
-    """A rung wire segment with its deterministic ``data-sim-wire-id``."""
-    return line(x0, y0, x1, y1, extra=sim_attrs(wire_id=wid))
-
-
-def _contact(cx: float, ry: float, rec: dict[str, Any], nid: str, tg: str) -> list[str]:
-    """IEC 61131-3 contact: flush 24px vertical bars, slash for NC, P/N for edges."""
-    kind = str(rec.get("kind") or "NO").upper()
-    operand = str(rec.get("operand") or "")
-    out = [f"<g{sim_attrs(node_id=nid, tag=tg)}>"]
-    out.append(line(cx - 12, ry - 12, cx - 12, ry + 12, sw=2))
-    out.append(line(cx + 12, ry - 12, cx + 12, ry + 12, sw=2))
-    if kind in ("NC", "NOT"):
-        out.append(line(cx - 11, ry + 11, cx + 11, ry - 11, sw=1.5))
-    elif kind in _CONTACT_MODS:
-        out.append(text(cx, ry + 4, _CONTACT_MODS[kind], size=11, fill=COIL_MOD, anchor="middle"))
-    out.append(text(cx, ry - 20, clip(operand, TAG_CLIP), size=11, anchor="middle", extra=sim_attrs(tag=operand)))
-    out.append("</g>")
-    return out
-
-
-def _coil(cx: float, ry: float, rec: dict[str, Any], nid: str, tg: str) -> list[str]:
-    """IEC 61131-3 coil: twin curved arcs with modifier letter centered inside."""
-    kind = str(rec.get("kind") or "OUT").upper()
-    operand = str(rec.get("operand") or "")
-    mod = _COIL_MODS.get(kind, "")
-    arc = f'fill="none" stroke="{STRUCTURE}" stroke-width="2"'
-    out = [f"<g{sim_attrs(node_id=nid, tag=tg)}>"]
-    out.append(f'<path d="M {cx - 9:.0f} {ry - 12:.0f} q -10 12 0 24" {arc}/>')
-    out.append(f'<path d="M {cx + 9:.0f} {ry - 12:.0f} q 10 12 0 24" {arc}/>')
-    if mod:
-        out.append(text(cx, ry + 4, mod, size=11, fill=COIL_MOD, anchor="middle"))
-    out.append(text(cx, ry - 20, clip(operand, TAG_CLIP), size=11, anchor="middle", extra=sim_attrs(tag=operand)))
-    out.append("</g>")
-    return out
 
 
 def _box(
@@ -202,11 +165,12 @@ def _render_outputs(
     prev_nid: str,
     prev_right_clear: float,
     wires: IdSequencer,
+    min_width: float = MIN_LAD_WIDTH,
 ) -> tuple[list[str], float, float]:
     """Render single or parallel LD coils and conditional jumps on the right rail."""
     out: list[str] = []
     if not coils:
-        width = max(MIN_LAD_WIDTH, prev_right_clear + 48.0, prev_x + 64.0)
+        width = max(min_width, prev_right_clear + 48.0, prev_x + 64.0)
         rail_r = width - 32.0
         out.append(_segment(prev_x, ry, rail_r, ry, wires.next_wire_id(prev_nid, "end")))
         return out, width, rail_r
@@ -225,14 +189,14 @@ def _render_outputs(
     if len(coils) == 1:
         nid, tg, rec = coils[0]
         if str(rec.get("kind") or "").upper() == "JMP":
-            cx = max(prev_right_clear + 28.0, MIN_LAD_WIDTH - 32.0 - max_jump_w - 16.0)
-            width = max(MIN_LAD_WIDTH, cx + max_jump_w + 48.0)
+            cx = max(prev_right_clear + 28.0, min_width - 32.0 - max_jump_w - 16.0)
+            width = max(min_width, cx + max_jump_w + 48.0)
             rail_r = width - 32.0
             out.append(_segment(prev_x, ry, cx - 10, ry, wires.next_wire_id(prev_nid, nid)))
             out.extend(_jump_coil(cx, ry, rec, nid, tg))
             return out, width, rail_r
-        cx = max(prev_right_clear + max_coil_hw + 8.0, MIN_LAD_WIDTH - 32.0 - max(44.0, max_coil_hw + 8.0))
-        rail_r = max(MIN_LAD_WIDTH - 32.0, cx + max(32.0, max_coil_hw + 8.0))
+        cx = max(prev_right_clear + max_coil_hw + 8.0, min_width - 32.0 - max(44.0, max_coil_hw + 8.0))
+        rail_r = max(min_width - 32.0, cx + max(32.0, max_coil_hw + 8.0))
         width = rail_r + 32.0
         out.append(_segment(prev_x, ry, cx - 14, ry, wires.next_wire_id(prev_nid, nid)))
         out.extend(_coil(cx, ry, rec, nid, tg))
@@ -240,9 +204,9 @@ def _render_outputs(
         return out, width, rail_r
 
     right_span = max(max_coil_hw * 2.0 + 28.0, max_jump_w + 40.0)
-    split_x = max(prev_right_clear + 20.0, MIN_LAD_WIDTH - 32.0 - right_span)
+    split_x = max(prev_right_clear + 20.0, min_width - 32.0 - right_span)
     coil_x = max(split_x + 36.0, split_x + max_coil_hw + 12.0)
-    rail_r = max(MIN_LAD_WIDTH - 32.0, coil_x + max(32.0, max_coil_hw + 8.0), split_x + 28.0 + max_jump_w + 16.0)
+    rail_r = max(min_width - 32.0, coil_x + max(32.0, max_coil_hw + 8.0), split_x + 28.0 + max_jump_w + 16.0)
     width = rail_r + 32.0
     last_y = ry + (len(coils) - 1) * BRANCH_ROW_H
     out.append(_segment(prev_x, ry, split_x, ry, wires.next_wire_id(prev_nid, "out-split")))
@@ -265,12 +229,14 @@ def _render_network_body(
     net_ids: dict[str, list[tuple[str, str, dict[str, Any]]]],
     wires: IdSequencer,
     top_y: float,
+    min_width: float = MIN_LAD_WIDTH,
 ) -> tuple[list[str], float, int]:
     """Render one network rung (rails, label, contacts, boxes, right-aligned outputs)."""
-    height = _net_height(net)
     if net.get("out_commented"):
-        return [text(MARGIN, top_y + 28, "network commented out", size=11, fill=TEXT_MUTED)], MIN_LAD_WIDTH, 52
+        return [text(MARGIN, top_y + 28, "network commented out", size=11, fill=TEXT_MUTED)], min_width, 52
 
+    fanout_plan = _extract_fanout_plan(net, net_ids)
+    height = _net_height(net, fanout_rows=len(fanout_plan["arms"]) if fanout_plan else 0)
     net_label = str(net.get("label") or "").strip()
     label_pad = 18.0 if net_label else 0.0
     branch_inputs = _branch_inputs(net) if not net_ids["contacts"] else []
@@ -280,6 +246,16 @@ def _render_network_body(
         body.append(
             text(RAIL_L + 10, top_y + 20, f"{net_label}:", size=11.5, extra=' font-weight="600" class="ld-label"')
         )
+
+    if fanout_plan is not None:
+        fan_elems, width, rail_r = _render_fanout_body(fanout_plan, ry, wires, min_width=min_width)
+        body.extend(fan_elems)
+        rails = [
+            line(RAIL_L, top_y + 8, RAIL_L, top_y + height - 8, sw=2.5),
+            line(rail_r, top_y + 8, rail_r, top_y + height - 8, sw=2.5),
+        ]
+        return rails + body, width, height
+
     prev_x, prev_nid = RAIL_L, "rail"
     prev_right_clear = RAIL_L + 12.0
     prev_label_right = RAIL_L + 8.0
@@ -357,7 +333,9 @@ def _render_network_body(
             prev_x, prev_nid, prev_label_right = contact_x + 12, "condition", contact_x + half_w
             prev_right_clear = prev_label_right + 6.0
 
-    out_elems, width, rail_r = _render_outputs(net_ids["coils"], ry, prev_x, prev_nid, prev_right_clear, wires)
+    out_elems, width, rail_r = _render_outputs(
+        net_ids["coils"], ry, prev_x, prev_nid, prev_right_clear, wires, min_width=min_width
+    )
     body.extend(out_elems)
     rails = [
         line(RAIL_L, top_y + 8, RAIL_L, top_y + height - 8, sw=2.5),
@@ -403,16 +381,21 @@ def render_nwl_svg(pou: PouInfo) -> str:
     """Render an NWL (LD/FBD) POU body as a combined ISA-101.01 SVG document."""
     nets = list((pou.nwl or {}).get("network_details") or [])
     ids: Iterator[tuple[str, str]] = iter((nid, tg) for nid, tg, _ in iter_pou_nodes(pou) if tg.startswith("nwl."))
+    entries = [
+        (i, net, {"contacts": [], "coils": [], "boxes": []} if bool(net.get("out_commented")) else _net_ids(net, ids))
+        for i, net in enumerate(nets)
+    ]
+    probe_wires = IdSequencer(pou.name)
+    widths = [_render_network_body(net, nids, probe_wires, 0.0)[1] for _, net, nids in entries]
+    max_w = max([MIN_LAD_WIDTH, *widths])
     wires = IdSequencer(pou.name)
     mode = str((pou.nwl or {}).get("mode") or "?")
     body = section_label(MARGIN, 28, f"{pou.name} ({pou.language})", f"Mode: {mode} - {len(nets)} network(s)")
-    cur_y, max_w = 52.0, MIN_LAD_WIDTH
-    for i, net in enumerate(nets):
+    cur_y = 52.0
+    for i, net, nids in entries:
         title = str(net.get("title") or "")
         body.append(text(MARGIN, cur_y + 16, f"N{net.get('index', i + 1)}" + (f" - {title}" if title else ""), size=13))
-        commented = bool(net.get("out_commented"))
-        net_ids = {"contacts": [], "coils": [], "boxes": []} if commented else _net_ids(net, ids)
-        elems, width, height = _render_network_body(net, net_ids, wires, cur_y + 22)
+        elems, _, height = _render_network_body(net, nids, wires, cur_y + 22, min_width=max_w)
         body.extend(elems)
-        max_w, cur_y = max(max_w, width), cur_y + height + 30
+        cur_y += height + 30
     return svg_document(f"{pou.name} NWL", int(max_w), int(cur_y + 16), body)
