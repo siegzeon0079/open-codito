@@ -457,3 +457,54 @@ def test_cfc_forward_wire_avoids_intermediate_outvar_and_adds_crossing_gap() -> 
     svg_cross = render_cfc_svg(pou_cross)
     assert 'class="wire-crossing-gap"' in svg_cross
     assert 'class="wire-crossing-over"' in svg_cross
+
+
+def test_cfc_forward_vertical_wire_clears_intermediate_var_box() -> None:
+    """Forward wire climbing past an intermediate inVariable (e.g. MaxBlock) routes around it."""
+    cfc = {
+        "inVariables": [{"localId": "3", "expression": "MaxBlock", "pos": (30, 8)}],
+        "outVariables": [],
+        "blocks": [
+            {
+                "localId": "1",
+                "typeName": "TON",
+                "instanceName": "TON_0",
+                "pos": (12, 10),
+                "inputs": ["IN", "PT"],
+                "outputs": ["Q", "ET"],
+            },
+            {
+                "localId": "2",
+                "typeName": "CTU",
+                "instanceName": "Count_2",
+                "pos": (42, 5),
+                "inputs": ["CU", "RESET", "PV"],
+                "outputs": ["Q", "CV"],
+            },
+        ],
+        "wires": [
+            {"wire_id": "w1", "from_id": "1", "from_pin": "Q", "to_id": "2", "to_pin": "RESET"},
+            {"wire_id": "w2", "from_id": "3", "from_pin": "", "to_id": "2", "to_pin": "PV"},
+        ],
+        "comments": [],
+    }
+    svg = render_cfc_svg(PouInfo(name="Counter", pou_type="program", language="CFC", cfc=cfc))
+    from itertools import pairwise
+    ns = "{http://www.w3.org/2000/svg}"
+    root = ET.fromstring(svg)
+    max_g = next(
+        g for g in root.iter(f"{ns}g") if any(t.attrib.get("data-sim-tag") == "MaxBlock" for t in g.iter(f"{ns}text"))
+    )
+    max_rect = max_g.find(f"{ns}rect")
+    mx0 = float(max_rect.attrib["x"])
+    mx1 = mx0 + float(max_rect.attrib["width"])
+    my0 = float(max_rect.attrib["y"])
+    my1 = my0 + float(max_rect.attrib["height"])
+
+    polys = list(root.iter(f"{ns}polyline"))
+    assert polys
+    for poly in polys:
+        pts = [tuple(map(float, pt.split(","))) for pt in poly.attrib["points"].split()]
+        for (x1, y1), (x2, y2) in pairwise(pts):
+            if abs(x1 - x2) < 0.5 and max(y1, y2) > my0 and min(y1, y2) < my1:
+                assert not (mx0 - 2.0 <= x1 <= mx1 + 2.0), f"Vertical wire x={x1} crosses MaxBlock [{mx0}, {mx1}]"

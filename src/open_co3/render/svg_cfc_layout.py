@@ -157,6 +157,22 @@ def _clear_forward_mx(
                 continue
             if e["sy"] - 2.0 <= y1 <= e["sy"] + e["h"] + 2.0 and e["sx"] + e["w"] > lo and e["sx"] - STUB < mx:
                 mx = max(lo, e["sx"] - STUB)
+    y_lo, y_hi = min(y1, y2), max(y1, y2)
+    mid_obs = [
+        e
+        for e in els.values()
+        if e is not src and e is not dst and e["sy"] + e["h"] > y_lo + 2.0 and e["sy"] < y_hi - 2.0
+    ]
+    if any(e["sx"] - 4.0 <= mx <= e["sx"] + e["w"] + 4.0 for e in mid_obs):
+        cands = [lo, hi]
+        for e in mid_obs:
+            if lo <= e["sx"] - STUB <= hi:
+                cands.append(e["sx"] - STUB)
+            if lo <= e["sx"] + e["w"] + STUB <= hi:
+                cands.append(e["sx"] + e["w"] + STUB)
+        clear = [c for c in cands if not any(e["sx"] - 4.0 <= c <= e["sx"] + e["w"] + 4.0 for e in mid_obs)]
+        if clear:
+            mx = min(clear, key=lambda c: abs(c - mx))
     return max(lo, min(hi, mx))
 
 
