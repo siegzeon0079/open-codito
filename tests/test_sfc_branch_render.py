@@ -1,0 +1,147 @@
+"""Regression tests for V3 SFC branch tree decoding and graphical SVG rendering."""
+
+from __future__ import annotations
+
+import xml.etree.ElementTree as ET
+
+from open_co3.ir.models import PouInfo
+from open_co3.render.svg_sfc import render_sfc_svg
+from open_co3.v3.guids import (
+    SFC_ATTR_ACTION_PREFIX,
+    SFC_ATTR_ENTRY_ACTION_PREFIX,
+    SFC_ATTR_INITIAL_PREFIX,
+    SFC_ATTR_NAME_PREFIX,
+    SFC_ATTR_PARALLEL_PREFIX,
+    SFC_TYPE_BRANCH,
+    SFC_TYPE_CONTAINER,
+    SFC_TYPE_JUMP,
+    SFC_TYPE_STEP,
+    SFC_TYPE_TRANSITION,
+)
+from open_co3.v3.sfc import decode_sfc
+
+NS = "{http://www.w3.org/2000/svg}"
+
+
+def _attr(prefix: str, value: str) -> dict:
+    return {"AttributeId": f"{prefix}-0000-0000-0000-000000000000", "Value": {"Value": value}}
+
+
+def _step(lid: int, name: str, *, initial: bool = False, main: str = "", entry: str = "") -> dict:
+    attrs = [_attr(SFC_ATTR_NAME_PREFIX, name), _attr(SFC_ATTR_INITIAL_PREFIX, "TRUE" if initial else "FALSE")]
+    if main:
+        attrs.append(_attr(SFC_ATTR_ACTION_PREFIX, main))
+    if entry:
+        attrs.append(_attr(SFC_ATTR_ENTRY_ACTION_PREFIX, entry))
+    return {"_type": SFC_TYPE_STEP, "Id": lid, "Attributes": attrs, "ElementList": {"InnerList": []}}
+
+
+def _trans(lid: int, cond: str) -> dict:
+    return {
+        "_type": SFC_TYPE_TRANSITION, "Id": lid, "VariableName": "",
+        "Attributes": [_attr(SFC_ATTR_NAME_PREFIX, cond)],
+    }
+
+
+def _jump(lid: int, target: str) -> dict:
+    return {"_type": SFC_TYPE_JUMP, "Id": lid, "Attributes": [_attr(SFC_ATTR_NAME_PREFIX, target)]}
+
+
+def _container(lid: int, children: list[dict]) -> dict:
+    return {"_type": SFC_TYPE_CONTAINER, "Id": lid, "ElementList": {"InnerList": children}}
+
+
+def _branch(lid: int, arms: list[list[dict]], *, parallel: bool = False) -> dict:
+    return {
+        "_type": SFC_TYPE_BRANCH,
+        "Id": lid,
+        "Attributes": [_attr(SFC_ATTR_PARALLEL_PREFIX, "TRUE" if parallel else "FALSE")],
+        "ElementList": {"InnerList": [_container(lid * 10 + i, arm) for i, arm in enumerate(arms)]},
+    }
+
+
+def test_v3_sfc_alternative_branch_with_jump_arms() -> None:
+    """Alternative branch with one continuing arm and one jumping arm matches CODESYS layout."""
+    root_obj = _container(
+        1,
+        [
+            _step(2, "START", initial=True, main="START_Action"),
+            _trans(3, "bForward"),
+            _step(4, "MOVE_FWD", main="MOVE_Action", entry="MOVE_Entry"),
+            _trans(5, "bReady"),
+            _step(6, "WAIT", main="WAIT_Action"),
+            _branch(
+                7,
+                [
+                    [_trans(8, "bHomePos")],
+                    [_trans(9, "bForward"), _jump(10, "MOVE_FWD")],
+                ],
+                parallel=False,
+            ),
+            _jump(11, "START"),
+        ],
+    )
+    decoded = decode_sfc({"Root": root_obj})
+    assert len(decoded["steps"]) == 3
+    assert [t["condition"] for t in decoded["transitions"]] == ["bForward", "bReady", "bHomePos", "bForward"]
+    assert [j["target"] for j in decoded["jumps"]] == ["MOVE_FWD", "START"]
+    branch_node = next(n for n in decoded["tree"] if n["kind"] == "branch")
+    assert branch_node["parallel"] is False
+    assert len(branch_node["arms"]) == 2
+
+    pou = PouInfo(name="BoxCtrl", pou_type="functionBlock", language="SFC", sfc=decoded)
+    svg = render_sfc_svg(pou)
+    root = ET.fromstring(svg)
+
+    alt_bars = [el for el in root.iter(f"{NS}line") if el.attrib.get("class") == "sfc-alt-bar"]
+    assert len(alt_bars) == 1  # single divergence bar, no fake convergence bar
+
+    jump_glyphs = [el for el in root.iter(f"{NS}polygon") if el.attrib.get("class") == "sfc-jump"]
+    assert len(jump_glyphs) == 2
+
+    trans_texts = [
+        el.text for el in root.iter(f"{NS}text") if el.attrib.get("data-sim-tag") in {"bHomePos", "bForward"}
+    ]
+    assert trans_texts.count("bHomePos") == 1
+    assert trans_texts.count("bForward") == 2
+
+    jump_labels = {el.text for el in root.iter(f"{NS}text") if el.attrib.get("data-sim-tag") in {"START", "MOVE_FWD"}}
+    assert {"START", "MOVE_FWD"} <= jump_labels
+
+
+def test_v3_sfc_parallel_branch_renders_double_bars() -> None:
+    """Parallel branch with two continuing arms draws double divergence and convergence bars."""
+    root_obj = _container(
+        1,
+        [
+            _step(2, "INIT", initial=True),
+            _trans(3, "bGo"),
+            _branch(
+                4,
+                [
+                    [_step(5, "LEFT_OP")],
+                    [_step(6, "RIGHT_OP")],
+                ],
+                parallel=True,
+            ),
+            _trans(7, "bAllDone"),
+            _jump(8, "INIT"),
+        ],
+    )
+    decoded = decode_sfc({"Root": root_obj})
+    branch_node = next(n for n in decoded["tree"] if n["kind"] == "branch")
+    assert branch_node["parallel"] is True
+
+    pou = PouInfo(name="ParCtrl", pou_type="program", language="SFC", sfc=decoded)
+    svg = render_sfc_svg(pou)
+    root = ET.fromstring(svg)
+
+    par_bars = [el for el in root.iter(f"{NS}line") if el.attrib.get("class") == "sfc-parallel-bar"]
+    assert len(par_bars) == 4  # 2 for divergence + 2 for convergence
+
+    step_xs = {
+        el.attrib["data-sim-tag"]: float(el.find(f"{NS}rect").attrib["x"])
+        for el in root.iter(f"{NS}g")
+        if el.attrib.get("data-sim-tag", "").startswith("sfc.step.")
+    }
+    assert step_xs["sfc.step.RIGHT_OP"] > step_xs["sfc.step.LEFT_OP"] + 160.0
