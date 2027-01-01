@@ -1,4 +1,4 @@
-"""Regression tests for V3 SFC branch tree decoding and graphical SVG rendering."""
+"""Regression tests for V3 SFC branch tree decoding and IEC / CODESYS SVG rendering."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from open_co3.render.svg_sfc import render_sfc_svg
 from open_co3.v3.guids import (
     SFC_ATTR_ACTION_PREFIX,
     SFC_ATTR_ENTRY_ACTION_PREFIX,
+    SFC_ATTR_EXIT_ACTION_PREFIX,
     SFC_ATTR_INITIAL_PREFIX,
     SFC_ATTR_NAME_PREFIX,
     SFC_ATTR_PARALLEL_PREFIX,
@@ -27,18 +28,22 @@ def _attr(prefix: str, value: str) -> dict:
     return {"AttributeId": f"{prefix}-0000-0000-0000-000000000000", "Value": {"Value": value}}
 
 
-def _step(lid: int, name: str, *, initial: bool = False, main: str = "", entry: str = "") -> dict:
+def _step(lid: int, name: str, *, initial: bool = False, main: str = "", entry: str = "", exit_: str = "") -> dict:
     attrs = [_attr(SFC_ATTR_NAME_PREFIX, name), _attr(SFC_ATTR_INITIAL_PREFIX, "TRUE" if initial else "FALSE")]
     if main:
         attrs.append(_attr(SFC_ATTR_ACTION_PREFIX, main))
     if entry:
         attrs.append(_attr(SFC_ATTR_ENTRY_ACTION_PREFIX, entry))
+    if exit_:
+        attrs.append(_attr(SFC_ATTR_EXIT_ACTION_PREFIX, exit_))
     return {"_type": SFC_TYPE_STEP, "Id": lid, "Attributes": attrs, "ElementList": {"InnerList": []}}
 
 
 def _trans(lid: int, cond: str) -> dict:
     return {
-        "_type": SFC_TYPE_TRANSITION, "Id": lid, "VariableName": "",
+        "_type": SFC_TYPE_TRANSITION,
+        "Id": lid,
+        "VariableName": "",
         "Attributes": [_attr(SFC_ATTR_NAME_PREFIX, cond)],
     }
 
@@ -60,14 +65,13 @@ def _branch(lid: int, arms: list[list[dict]], *, parallel: bool = False) -> dict
     }
 
 
-def test_v3_sfc_alternative_branch_with_jump_arms() -> None:
-    """Alternative branch with one continuing arm and one jumping arm matches CODESYS layout."""
+def _box_ctrl_pou() -> PouInfo:
     root_obj = _container(
         1,
         [
             _step(2, "START", initial=True, main="START_Action"),
             _trans(3, "bForward"),
-            _step(4, "MOVE_FWD", main="MOVE_Action", entry="MOVE_Entry"),
+            _step(4, "MOVE_FWD", main="MOVE_Action", entry="MOVE_Entry", exit_="MOVE_Exit"),
             _trans(5, "bReady"),
             _step(6, "WAIT", main="WAIT_Action"),
             _branch(
@@ -81,32 +85,39 @@ def test_v3_sfc_alternative_branch_with_jump_arms() -> None:
             _jump(11, "START"),
         ],
     )
-    decoded = decode_sfc({"Root": root_obj})
+    return PouInfo(name="BoxCtrl", pou_type="functionBlock", language="SFC", sfc=decode_sfc({"Root": root_obj}))
+
+
+def test_v3_sfc_alternative_branch_codesys_and_iec_modes() -> None:
+    """Alternative branch renders CODESYS jump glyphs + E/X or IEC loop-back lines + P1/P0."""
+    pou = _box_ctrl_pou()
+    decoded = pou.sfc or {}
     assert len(decoded["steps"]) == 3
     assert [t["condition"] for t in decoded["transitions"]] == ["bForward", "bReady", "bHomePos", "bForward"]
     assert [j["target"] for j in decoded["jumps"]] == ["MOVE_FWD", "START"]
-    branch_node = next(n for n in decoded["tree"] if n["kind"] == "branch")
-    assert branch_node["parallel"] is False
-    assert len(branch_node["arms"]) == 2
 
-    pou = PouInfo(name="BoxCtrl", pou_type="functionBlock", language="SFC", sfc=decoded)
-    svg = render_sfc_svg(pou)
-    root = ET.fromstring(svg)
+    # CODESYS mode: detached jump glyphs and native E/X qualifiers
+    cds_root = ET.fromstring(render_sfc_svg(pou, style="codesys"))
+    assert len([el for el in cds_root.iter(f"{NS}line") if el.attrib.get("class") == "sfc-alt-bar"]) == 1
+    assert len([el for el in cds_root.iter(f"{NS}polygon") if el.attrib.get("class") == "sfc-jump"]) == 2
+    cds_texts = {el.text for el in cds_root.iter(f"{NS}text")}
+    assert {"E", "X", "START", "MOVE_FWD"} <= cds_texts
 
-    alt_bars = [el for el in root.iter(f"{NS}line") if el.attrib.get("class") == "sfc-alt-bar"]
-    assert len(alt_bars) == 1  # single divergence bar, no fake convergence bar
-
-    jump_glyphs = [el for el in root.iter(f"{NS}polygon") if el.attrib.get("class") == "sfc-jump"]
-    assert len(jump_glyphs) == 2
-
-    trans_texts = [
-        el.text for el in root.iter(f"{NS}text") if el.attrib.get("data-sim-tag") in {"bHomePos", "bForward"}
-    ]
-    assert trans_texts.count("bHomePos") == 1
-    assert trans_texts.count("bForward") == 2
-
-    jump_labels = {el.text for el in root.iter(f"{NS}text") if el.attrib.get("data-sim-tag") in {"START", "MOVE_FWD"}}
-    assert {"START", "MOVE_FWD"} <= jump_labels
+    # IEC 61131-3 mode (default): directed loop-back polylines and P1/P0 qualifiers
+    iec_root = ET.fromstring(render_sfc_svg(pou, style="iec"))
+    assert len([el for el in iec_root.iter(f"{NS}line") if el.attrib.get("class") == "sfc-alt-bar"]) == 1
+    iec_jumps = [el for el in iec_root.iter(f"{NS}polyline") if el.attrib.get("class") == "sfc-iec-jump"]
+    assert len(iec_jumps) == 2
+    assert all(el.attrib.get("marker-end") == "url(#sfc-arrow)" for el in iec_jumps)
+    by_tgt = {
+        el.attrib.get("data-sim-tag"): [tuple(map(float, pt.split(","))) for pt in el.attrib["points"].split()]
+        for el in iec_jumps
+    }
+    assert by_tgt["START"][2][0] < by_tgt["START"][0][0]  # left arm loops left
+    assert by_tgt["MOVE_FWD"][2][0] > by_tgt["MOVE_FWD"][0][0]  # right arm loops right (0 crossings)
+    iec_texts = {el.text for el in iec_root.iter(f"{NS}text")}
+    assert {"P1", "P0"} <= iec_texts
+    assert "E" not in iec_texts and "X" not in iec_texts
 
 
 def test_v3_sfc_parallel_branch_renders_double_bars() -> None:
@@ -116,14 +127,7 @@ def test_v3_sfc_parallel_branch_renders_double_bars() -> None:
         [
             _step(2, "INIT", initial=True),
             _trans(3, "bGo"),
-            _branch(
-                4,
-                [
-                    [_step(5, "LEFT_OP")],
-                    [_step(6, "RIGHT_OP")],
-                ],
-                parallel=True,
-            ),
+            _branch(4, [[_step(5, "LEFT_OP")], [_step(6, "RIGHT_OP")]], parallel=True),
             _trans(7, "bAllDone"),
             _jump(8, "INIT"),
         ],
@@ -133,9 +137,7 @@ def test_v3_sfc_parallel_branch_renders_double_bars() -> None:
     assert branch_node["parallel"] is True
 
     pou = PouInfo(name="ParCtrl", pou_type="program", language="SFC", sfc=decoded)
-    svg = render_sfc_svg(pou)
-    root = ET.fromstring(svg)
-
+    root = ET.fromstring(render_sfc_svg(pou))
     par_bars = [el for el in root.iter(f"{NS}line") if el.attrib.get("class") == "sfc-parallel-bar"]
     assert len(par_bars) == 4  # 2 for divergence + 2 for convergence
 
@@ -149,15 +151,9 @@ def test_v3_sfc_parallel_branch_renders_double_bars() -> None:
 
 def test_sfc_iec_61131_3_concatenated_action_blocks() -> None:
     """Action blocks stack flush (0px gap) with one centered horizontal link line."""
-    root_obj = _container(
-        1,
-        [
-            _step(2, "MOVE_FWD", initial=True, main="MOVE_Action", entry="MOVE_Entry"),
-        ],
-    )
+    root_obj = _container(1, [_step(2, "MOVE_FWD", initial=True, main="MOVE_Action", entry="MOVE_Entry")])
     decoded = decode_sfc({"Root": root_obj})
-    svg = render_sfc_svg(PouInfo(name="ActTest", pou_type="program", language="SFC", sfc=decoded))
-    root = ET.fromstring(svg)
+    root = ET.fromstring(render_sfc_svg(PouInfo(name="ActTest", pou_type="program", language="SFC", sfc=decoded)))
 
     act_rects = [
         el.find(f"{NS}rect")
@@ -168,15 +164,14 @@ def test_sfc_iec_61131_3_concatenated_action_blocks() -> None:
     y0, h0 = float(act_rects[0].attrib["y"]), float(act_rects[0].attrib["height"])
     y1 = float(act_rects[1].attrib["y"])
     act_x = float(act_rects[0].attrib["x"])
-    assert y1 == y0 + h0  # flush concatenation (IEC 61131-3 Table 42)
+    assert y1 == y0 + h0
 
     step_g = next(el for el in root.iter(f"{NS}g") if el.attrib.get("data-sim-tag") == "sfc.step.MOVE_FWD")
     step_rect = step_g.findall(f"{NS}rect")[-1]
     step_right = float(step_rect.attrib["x"]) + float(step_rect.attrib["width"])
     step_mid_y = float(step_rect.attrib["y"]) + float(step_rect.attrib["height"]) / 2
-    assert step_mid_y == y0 + h0 / 2  # horizontal link hits top action dead-center
+    assert step_mid_y == y0 + h0 / 2
 
-    # Exactly one horizontal connector between step_right and act_x, no vertical fork spine.
     connectors = [
         el
         for el in root.iter(f"{NS}line")
@@ -196,10 +191,7 @@ def test_sfc_step_after_branch_clears_sibling_jump_arm() -> None:
             _step(2, "Power_On", initial=True, main="Power_On_Action"),
             _branch(
                 3,
-                [
-                    [_trans(4, "Powered")],
-                    [_trans(5, "Error"), _jump(6, "ResetErrorInDrives")],
-                ],
+                [[_trans(4, "Powered")], [_trans(5, "Error"), _jump(6, "ResetErrorInDrives")]],
                 parallel=False,
             ),
             _step(7, "SetPosition", main="SetPosition_Action", entry="SetPosition_Entry"),
@@ -208,7 +200,7 @@ def test_sfc_step_after_branch_clears_sibling_jump_arm() -> None:
         ],
     )
     decoded = decode_sfc({"Root": root_obj})
-    svg = render_sfc_svg(PouInfo(name="MotionCtrl", pou_type="program", language="SFC", sfc=decoded))
+    svg = render_sfc_svg(PouInfo(name="MotionCtrl", pou_type="program", language="SFC", sfc=decoded), style="codesys")
     root = ET.fromstring(svg)
 
     jump_txt = next(el for el in root.iter(f"{NS}text") if el.attrib.get("data-sim-tag") == "ResetErrorInDrives")

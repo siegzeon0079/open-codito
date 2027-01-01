@@ -34,6 +34,8 @@ export const I18N = {
         viewAllSt: "All ST",
         viewCfg: "Control Flow",
         viewFlow: "2D Flow",
+        viewSfcIec: "SFC (IEC)",
+        viewSfcCds: "SFC (CODESYS)",
         footer:
             "open-co3 is a clean-room, pure-stdlib, read-only inspector: " +
             'project code is parsed, never executed. "CODESYS" is a trademark of ' +
@@ -74,6 +76,8 @@ export const I18N = {
         viewAllSt: "Todo ST",
         viewCfg: "Flujo de Control",
         viewFlow: "Flujo 2D",
+        viewSfcIec: "SFC (IEC)",
+        viewSfcCds: "SFC (CODESYS)",
         footer:
             "open-co3 es un inspector clean-room de solo lectura, pura stdlib: " +
             'el código del proyecto se analiza, nunca se ejecuta. "CODESYS" es una marca de ' +

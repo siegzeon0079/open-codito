@@ -101,6 +101,7 @@ def prebake_demos(out: pathlib.Path, asset_hash: str) -> dict[str, str]:
         render_nwl_networks,
         render_nwl_svg,
         render_pou_svg,
+    render_sfc_svg,
         render_st_cfg_svg,
     )
     from open_co3.xref import build_xref
@@ -130,7 +131,10 @@ def prebake_demos(out: pathlib.Path, asset_hash: str) -> dict[str, str]:
                     st[f"{pi}:{pou.name}"] = nwl_to_st(pou)
                 elif isinstance(pou.cfc, dict) and (pou.cfc.get("blocks") or pou.cfc.get("wires")):
                     st[f"{pi}:{pou.name}"] = cfc_to_st(pou)
-                elif not (isinstance(pou.sfc, dict) and pou.sfc.get("steps")) and (pou.st_code or "").strip():
+                elif isinstance(pou.sfc, dict) and pou.sfc.get("steps"):
+                    svgs[f"{pou_key}:sfc"] = render_sfc_svg(pou, style="iec")
+                    svgs[f"{pou_key}:sfc_cds"] = render_sfc_svg(pou, style="codesys")
+                elif (pou.st_code or "").strip():
                     svgs[f"{pou_key}:cfg"] = render_st_cfg_svg(pou)
                     svgs[f"{pou_key}:flow"] = render_fbd_flow_svg(pou)
             svgs[f"{pi}:__device__"] = render_device_tree_svg(summary) or ""
