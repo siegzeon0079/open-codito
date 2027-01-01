@@ -252,9 +252,16 @@ Status legend: [x] done · [~] in progress · [ ] not started
       - [x] `cds-text-sync-reference-project.zip` (`LD2`, `LD_FB`, `LD_Function`,
             `LD_PROGRAMM`, `CFC_FB`, `CFC_PROGRAMM`, `CFC_R_TRIG`) verified
             1-to-1 against CODESYS IDE (`d4284f0`, `43f49ae`, `67e4305`, `fc48f76`).
-      - [ ] Remaining Tier 1–2 golden suite checks: `VisuDemoV3.projectarchive`
-            (SFC/CFC/FBD), `BoxesInOrder.xml` (PLCopen CFC connectors),
-            `RefrigeratorControl (2).projectarchive` (SET/RESET coils, `BLINK`),
+      - [x] `VisuDemoV3.projectarchive` (`CAMonline`, `CNCVars`, `RoboPrg`,
+            `Kisten`, `Main.MotionControl`) verified 1-to-1 against CODESYS IDE
+            (`3dba2f3`, `08a2e94`, `f89ee63`, `464dca3`, `6e91ec7`, `9047e48`,
+            `6be89eb` — including `SFC (IEC)` / `SFC (CODESYS)` / `ST` toggle).
+      - [x] `BoxesInOrder.xml` (`Counter (CFC)`, `Logic (SFC)`) verified
+            against CODESYS IDE (`6242baa`, `4435ffb`, `03588dc` — CFC forward
+            obstacle clearance, PLCopen XML SFC nested branch tree + `x="0"`
+            order preservation, drop-down IEC jump routing, 96-char labels).
+      - [ ] Remaining Tier 1–2 golden suite checks:
+            `RefrigeratorControl (2).projectarchive` (SET/RESET coils, `BLINK`)
             and `Turck_TBEN_Lx_PLC_1x_Tutorial01.zip` (`EXECUTE` inline ST).
 
 ## CD4 — Phase 4: 3-layer modular simulator (HELD)

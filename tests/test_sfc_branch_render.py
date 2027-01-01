@@ -412,3 +412,18 @@ def test_plcopen_nested_branch_order_drop_down_jump_and_long_labels() -> None:
     repeat_drop_y = jumps["RepeatSort"][1][1]
     assert init_drop_y > repeat_drop_y
     assert jumps["Init"][2][0] < jumps["RepeatSort"][2][0]
+
+    # CODESYS PLCopen XML often exports x="0" on every SFC element; document order must still keep MoveBlue left
+    zero_x_xml = xml_str
+    for coord in ('x="100"', 'x="300"', 'x="500"', 'x="700"'):
+        zero_x_xml = zero_x_xml.replace(coord, 'x="0"')
+    zero_decoded = decode_xml_sfc(ET.fromstring(zero_x_xml))
+    zero_pou = PouInfo(name="SortLogicZeroX", pou_type="program", language="SFC", sfc=zero_decoded)
+    zero_root = ET.fromstring(render_sfc_svg(zero_pou, style="iec"))
+    zero_xs = {
+        el.attrib["data-sim-tag"]: float(el.findall(f"{NS}rect")[-1].attrib["x"])
+        for el in zero_root.iter(f"{NS}g")
+        if el.attrib.get("data-sim-tag", "").startswith("sfc.step.")
+    }
+    assert zero_xs["sfc.step.MoveBlue"] < zero_xs["sfc.step.MoveGreen"]
+    assert zero_xs["sfc.step.MoveGreen"] < zero_xs["sfc.step.CloseMotor4"] < zero_xs["sfc.step.MoveRed"]

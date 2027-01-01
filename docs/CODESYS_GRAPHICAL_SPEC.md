@@ -65,6 +65,10 @@ left-to-right signal flow:
 - Keep named inputs and outputs on their actual pins. Do not duplicate
   an operand as both an external label and the wired contact feeding
   input zero.
+- Named primary or unconnected outputs (`OutputParam.Names` with
+  `OutputFlags`) are preserved by `v3/nwl_tree.py`. Negated outputs
+  render tangent `<circle>` bubbles (`r="3.5"`) on the output pin, and
+  chained operators wire flush without floating stubs.
 
 ## CFC - Continuous Function Chart
 
@@ -84,14 +88,27 @@ source/destination local ID and pin name valid. Supply increasing
 decoder orders CFC blocks and output variables by this field.
 
 Fanout from one output is one source with multiple connections. The SVG
-assigns bus-ordered staggered vertical channels so parallel offset wires
-never fuse into a single trunk, and draws a T-junction dot at each
-actual branch split point `mx`. Negated CFC pins render tangent
-`.pin-negation` circles (and lower as `NOT <expr>` in `cfc_to_st()`),
-PLCopen `<inOutVariables>` pins show a `↔` marker, and anonymous
-operator pins (`IN1`/`IN2`/`OUT1`) resolve by 1-based index. Feedback or
-backward wires route below the blocks when a forward horizontal route is
-not available.
+layout in [`svg_cfc_layout.py`](../src/open_co3/render/svg_cfc_layout.py)
+enforces:
+
+- **Zero hidden variables:** `_resolve_block_var_overlaps()` shifts
+  colliding pin-attached `inVariables` left and `outVariables` right
+  (`VAR_BLOCK_GAP = 36.0`) out from behind blocks, while leaving
+  non-overlapping variables positioned below blocks untouched.
+- **Bus-ordered forward & back-route channels:** Staggered vertical
+  channels prevent parallel offset wires from fusing into a single trunk;
+  `_clear_forward_mx()` shifts forward vertical legs clear of obstacles
+  sitting strictly between `y1` and `y2`. Backward/feedback wires route
+  through obstacle-free vertical corridors (`assign_back_routes`) with
+  staggered dual tracks.
+- **ANSI/ISA-5.1 wire crossings vs T-junctions:** Connected fanout splits
+  draw a filled `.wire-junction` dot on the exact branch split `mx`;
+  unconnected 90° wire crossings render a subtle vertical-line crossing
+  gap (`.wire-crossing-gap` / `.wire-crossing-over`) rather than a dot.
+- **Pin modifiers & anonymous operators:** Negated CFC pins render
+  tangent `.pin-negation` circles (and lower as `NOT <expr>` in
+  `cfc_to_st()`), PLCopen `<inOutVariables>` pins show a `↔` marker, and
+  anonymous operator pins (`IN1`/`IN2`/`OUT1`) resolve by 1-based index.
 
 Page-Oriented CFC uses `CFC_Page` implementation type
 `V3_IMPL_CFC_PAGE = 30124a67-851d-45eb-873a-0374fa1cfa68`; its items
@@ -100,21 +117,46 @@ are in `Items.InnerList`, like standard CFC
 
 ## SFC - Sequential Function Chart
 
-[`svg_sfc.py`](../src/open_co3/render/svg_sfc.py) follows IEC 61131-3
-Tables 40 and 42 in a deterministic card layout:
+[`svg_sfc.py`](../src/open_co3/render/svg_sfc.py),
+[`svg_sfc_tree.py`](../src/open_co3/render/svg_sfc_tree.py), and
+[`svg_sfc_jumps.py`](../src/open_co3/render/svg_sfc_jumps.py) implement
+IEC 61131-3:2013 Clause 6.7 (Tables 40–44) alongside an explicit CODESYS
+view mode (`render_sfc_svg(pou, style="iec" | "codesys")`, exposed in the
+Web UI as `SFC (IEC)` | `SFC (CODESYS)` | `ST`):
 
-- Steps are sharp `rx=0` rectangles. The initial step has a second
-  border in `#2563EB`.
-- Transitions use `32 x 4` crossbars and carry their condition beside
-  the bar. Keep each transition between the intended source and
-  destination steps.
-- Action blocks split the qualifier and action into
-  `[Qualifier | Action]` columns. Common qualifiers represented by the
-  renderer are `N`, `R`, `S`, `L`, `D`, `P`, `SD`, `DS`, and `SL`.
-- A jump names its target step. Loop-back jumps render as upward return
-  links; ensure the target name exactly matches a declared step.
-- Model branches and joins as SFC divergence/convergence structure,
-  not as unrelated vertical step lists.
+- **Steps (Table 40):** Sharp `rx=0` rectangles; the initial step has a
+  double border in `#2563EB`.
+- **Transitions (Table 41):** `32 x 4` horizontal crossbars with the
+  condition label beside the bar (`TRANS_LABEL_LIMIT = 96` chars,
+  matching measured arm width so compound array/boolean conditions remain
+  unclipped).
+- **Action blocks (Table 42 & Table 43):** Split `[Qualifier | Action]`
+  boxes stacked flush (`0px` gap) with a single horizontal connector
+  hitting dead-center of the top action block (`top_y = link_y - ACT_H / 2`).
+  In **`SFC (IEC)`** (default), CODESYS entry/exit qualifiers `E`/`X`
+  normalize to IEC 61131-3 Table 43 `P1`/`P0`; **`SFC (CODESYS)`**
+  preserves native `E`/`X`.
+- **Branch trees (Table 44):** Both V3 binary SFC (`v3/sfc.py`,
+  `SFC_ATTR_PARALLEL_PREFIX = "23bdaa98"`) and PLCopen XML `<SFC>`
+  (`xml/plcopen_sfc.py`) emit recursive branch trees rendered as single
+  horizontal bars (`.sfc-alt-bar`) for alternative selection and double
+  bars (`.sfc-parallel-bar`) for simultaneous parallel branches. Continuing
+  steps after a partial-jump branch clear all sibling jump arms. Because
+  CODESYS PLCopen XML exports often emit `<position x="0" y="0"/>` on all
+  SFC elements, `xml/plcopen_sfc.py` sorts branch arms by
+  `(effective_x, effective_xml_order)` so nested divergences preserve
+  exact left-to-right CODESYS arm order.
+- **Jump routing (`SFC (IEC)` vs `SFC (CODESYS)`):**
+  - **`SFC (CODESYS)`** renders detached `▷ TARGET` jump glyphs
+    (`.sfc-jump`).
+  - **`SFC (IEC)`** routes directed loop-back polylines (`.sfc-iec-jump`
+    with `marker-end="url(#sfc-arrow)"`) in `svg_sfc_jumps.py` using
+    strict lexicographic priority: (1) **zero** vertical spine crossings,
+    (2) **zero** step/action/transition box overlaps, (3) fewest crossings
+    with other loop-back lines, (4) direct nearest corridor before
+    dropping straight down past enclosing horizontal convergence bars and
+    existing return lines when trapped inside a nested converging branch,
+    (5) fewest horizontal bar crossings, (6) shortest total route.
 
 ## Deterministic lowering
 

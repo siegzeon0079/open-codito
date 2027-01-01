@@ -134,7 +134,7 @@ def decode_sfc(sfc_el: ET.Element) -> dict[str, Any]:
     nodes: dict[str, dict[str, Any]] = {}
     edges: list[tuple[str, str]] = []
 
-    for child in sfc_el:
+    for doc_idx, child in enumerate(sfc_el):
         tag = local_name(child.tag)
         lid = child.attrib.get("localId", "")
         if tag == "inVariable":
@@ -152,6 +152,7 @@ def decode_sfc(sfc_el: ET.Element) -> dict[str, Any]:
             nodes[lid] = {
                 "kind": "step",
                 "x": _pos_x(child),
+                "order": doc_idx,
                 "tree_node": {"kind": "step", "step_index": step_idx, **rec},
             }
             for src in _in_refs(child):
@@ -170,12 +171,20 @@ def decode_sfc(sfc_el: ET.Element) -> dict[str, Any]:
                 )
         elif tag in {"selectionDivergence", "simultaneousDivergence"}:
             divergences.append(lid)
-            nodes[lid] = {"kind": "sim_div" if tag == "simultaneousDivergence" else "sel_div", "x": _pos_x(child)}
+            nodes[lid] = {
+                "kind": "sim_div" if tag == "simultaneousDivergence" else "sel_div",
+                "x": _pos_x(child),
+                "order": doc_idx,
+            }
             for src in _in_refs(child):
                 edges.append((src, lid))
         elif tag in {"selectionConvergence", "simultaneousConvergence"}:
             convergences.append(lid)
-            nodes[lid] = {"kind": "sim_conv" if tag == "simultaneousConvergence" else "sel_conv", "x": _pos_x(child)}
+            nodes[lid] = {
+                "kind": "sim_conv" if tag == "simultaneousConvergence" else "sel_conv",
+                "x": _pos_x(child),
+                "order": doc_idx,
+            }
             for src in _in_refs(child):
                 edges.append((src, lid))
         elif tag == "jumpStep":
@@ -184,7 +193,12 @@ def decode_sfc(sfc_el: ET.Element) -> dict[str, Any]:
             j_idx = len(jumps)
             rec = {"localId": lid, "from": src, "target": child.attrib.get("targetName", "")}
             jumps.append(rec)
-            nodes[lid] = {"kind": "jump", "x": _pos_x(child), "tree_node": {"kind": "jump", "jump_index": j_idx, **rec}}
+            nodes[lid] = {
+                "kind": "jump",
+                "x": _pos_x(child),
+                "order": doc_idx,
+                "tree_node": {"kind": "jump", "jump_index": j_idx, **rec},
+            }
             for s in in_refs:
                 edges.append((s, lid))
 
@@ -193,7 +207,7 @@ def decode_sfc(sfc_el: ET.Element) -> dict[str, Any]:
             steps[step_id]["actions"] = acts
             nodes[step_id]["tree_node"]["actions"] = acts
 
-    for child in sfc_el:
+    for doc_idx, child in enumerate(sfc_el):
         if local_name(child.tag) != "transition":
             continue
         lid = child.attrib.get("localId", "")
@@ -206,6 +220,7 @@ def decode_sfc(sfc_el: ET.Element) -> dict[str, Any]:
         nodes[lid] = {
             "kind": "transition",
             "x": _pos_x(child),
+            "order": doc_idx,
             "tree_node": {"kind": "transition", "trans_index": t_idx, **rec},
         }
         for s in in_refs:
@@ -215,19 +230,20 @@ def decode_sfc(sfc_el: ET.Element) -> dict[str, Any]:
     for src, dst in edges:
         if src in nodes and dst in nodes and dst not in children.get(src, []):
             children.setdefault(src, []).append(dst)
-    def _effective_x(nid: str, seen: set[str] | None = None) -> float:
+    def _sort_key(nid: str, seen: set[str] | None = None) -> tuple[float, int]:
         node = nodes[nid]
+        own = (float(node["x"]), int(node.get("order", 0)))
         if node["kind"] not in {"sel_div", "sim_div"}:
-            return float(node["x"])
+            return own
         seen_ids = set() if seen is None else seen
         if nid in seen_ids:
-            return float(node["x"])
+            return own
         seen_ids.add(nid)
         sub = children.get(nid, [])
-        return min((_effective_x(c, seen_ids) for c in sub), default=float(node["x"]))
+        return min((_sort_key(c, seen_ids) for c in sub), default=own)
 
     for outs in children.values():
-        outs.sort(key=_effective_x)
+        outs.sort(key=_sort_key)
 
     step_list = list(steps.values())
     tree = _build_tree(nodes, children, step_list)

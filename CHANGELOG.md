@@ -27,6 +27,32 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   (`AND`/`OR`/`ADD`/etc.), kept operator blocks at `y_off=0` (no instance-name
   row) so pin 0 aligns straight with inputs/outputs, and placed `.wire-junction`
   dots on the exact branch split `mx` rather than a fixed `x1 + STUB` offset.
+- **CFC Variable-Block Overlap & Wire Crossing Clarity (`3dba2f3`, `08a2e94`, `6242baa`):**
+  Added `_resolve_block_var_overlaps()` to shift colliding pin-attached
+  `inVariables`/`outVariables` out from behind blocks (`VAR_BLOCK_GAP = 36.0`)
+  while leaving non-overlapping variables below blocks untouched; extracted
+  `render/svg_cfc_layout.py` with corridor back-routing, staggered dual tracks,
+  obstacle-aware forward `mx` (clearing obstacles strictly between `y1` and
+  `y2`), and ANSI/ISA-5.1 subtle vertical-line crossing gaps
+  (`.wire-crossing-gap` / `.wire-crossing-over`).
+- **FBD Primary Output Chaining & Negation Bubbles (`f89ee63`):** Preserved
+  named primary/unconnected outputs (`OutputParam.Names`, `OutputFlags`) in
+  `v3/nwl_tree.py` and rendered tangent output-pin negation bubbles (`r="3.5"`)
+  with flush operator chaining in `render/svg_fbd_layout.py`.
+- **SFC Graphical Branch Trees, Table 42 Actions & Dual IEC/CODESYS Toggle (`464dca3`, `6e91ec7`, `9047e48`, `6be89eb`):**
+  Decoded recursive V3 SFC alternative/parallel branch trees (`23bdaa98`),
+  rendered IEC 61131-3 Table 42 flush-stacked (`0px` gap) `[Qualifier | Action]`
+  blocks with dead-center links and sibling jump-arm vertical clearance,
+  extracted `render/svg_sfc_tree.py`, and wired the `SFC (IEC)` (`P1`/`P0` +
+  directed loop-back arrows) | `SFC (CODESYS)` (`E`/`X` + `▷ TARGET`) | `ST`
+  segmented toggle across the Web UI and `scripts/build_pages.py`.
+- **PLCopen XML SFC Branch Trees, Drop-Down IEC Jump Routing & Full Labels (`4435ffb`, `03588dc`):**
+  Added `xml/plcopen_sfc.py` to reconstruct nested PLCopen `<SFC>` branch trees
+  with `(effective_x, effective_xml_order)` left-to-right arm ordering for
+  `x="0"` CODESYS exports; extracted `render/svg_sfc_jumps.py` with drop-down
+  escape below enclosing convergence bars and placed return lines (0 vertical
+  spine crossings, 0 loop-line crossings); and lifted SFC transition condition
+  clipping to 96 characters (`TRANS_LABEL_LIMIT = 96`).
 
 ## [0.5.1] - 2026-12-31
 

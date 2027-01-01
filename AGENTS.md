@@ -42,6 +42,12 @@ dependencies**.
    that need binary data use synthetic English-only fixtures built in code
    (see `tests/`). The sample runner treats non-CODESYS side files (e.g.
    a `.dbc`) as explicit skips, never as inspector failures.
+7. **Strict standards adherence**: never diverge from the governing
+   standards (**IEC 61131-3:2013**, **ISA-101.01**, **ANSI/ISA-5.1**) in
+   renderers or decoders without explicit confirmation first.
+8. **Inspection visibility principle**: no block, variable, or transition
+   may remain hidden behind another block (even when CODESYS IDE initially
+   stores pin-attached variables behind a block).
 
 ## Workflow
 
