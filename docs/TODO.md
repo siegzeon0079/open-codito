@@ -260,9 +260,21 @@ Status legend: [x] done · [~] in progress · [ ] not started
             against CODESYS IDE (`6242baa`, `4435ffb`, `03588dc` — CFC forward
             obstacle clearance, PLCopen XML SFC nested branch tree + `x="0"`
             order preservation, drop-down IEC jump routing, 96-char labels).
-      - [ ] Remaining Tier 1–2 golden suite checks:
-            `RefrigeratorControl (2).projectarchive` (SET/RESET coils, `BLINK`)
-            and `Turck_TBEN_Lx_PLC_1x_Tutorial01.zip` (`EXECUTE` inline ST).
+      - [x] `RefrigeratorControl (2).projectarchive` (`PLC_PRG (CFC)`,
+            `Signals (LD)`) verified 1-to-1 against CODESYS IDE (`045e0a4` —
+            V3 LD conditional jumps `▶ Label`, parallel outputs, post-box
+            contact `order`, `output_pins`, `.ld-label`, `TAG_CLIP = 34`).
+      - [x] `Turck_TBEN_Lx_PLC_1x_Tutorial01.zip` (`p.Port00`, `p.Port02`,
+            `p.Unity`) verified 1-to-1 against CODESYS IDE (`324ad2e`,
+            `e9b1dd2` — LD2/NWL fan-out parallel arm trees, `EXECUTE`
+            `EN`/`ENO` + padded ST body, uniform right rails, non-`EN` pin
+            sub-rung isolation, declared LD2 `output_pins`).
+      - [ ] Remaining golden suite checks: `3_APPN0061_RevA1_Ethernet IP...`,
+            `ObjectOrientedProgramming(Extended).project`,
+            `1_EtherCAT_Sample_single_axis.zip`,
+            `Continuous Motion - Fan Exercise.export`,
+            `Counter_ApplicationTest.project`, `RPC_Example.project`,
+            `Counter_IecUnitTest.zip`.
 
 ## CD4 — Phase 4: 3-layer modular simulator (HELD)
 

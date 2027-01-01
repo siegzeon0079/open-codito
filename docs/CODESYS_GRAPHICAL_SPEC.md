@@ -23,29 +23,54 @@ out each network as a rung between a left and right power rail:
   contacts `P` and `N` denote rising- and falling-edge detection.
 - Output coils use `()` for a normal assignment, `(S)` for set, `(R)`
   for reset, `(/)` for negated output, `(P)` for a rising-edge pulse,
-  and `(N)` for a falling-edge pulse.
+  and `(N)` for a falling-edge pulse. Conditional jumps (IEC 61131-3
+  Table 50) decode from V3 `NWL_TYPE_ASSIGN` `OutputItems` where
+  `Boolean is False` and `Flags & 0x04` (preserving `Boolean is True`
+  with `Flags & 0x04` as Reset coil `(R)`), render as `.ld-jump`
+  (`▶ Label`) with no wire to the right power rail, and lower as
+  `IF <cond> THEN JMP <label>; END_IF;` in ST and `[JMP]` in FBD.
+- Network jump labels (`NetworkList[i]["Label"]`) render above the rung
+  as `.ld-label` (`Label:`). Combined POU SVGs (`render_nwl_svg()`)
+  align all networks in a POU to a single right power rail column.
 - Function-block/operator boxes have a sharp `rx=0` outline and a shaded
-  header. Declared `EN` / `ENO` pins are drawn when present. If output
-  pins are absent from decoded data, the renderer supplies a primary
-  display pin: `Q` for common timers/counters/edge FBs, `QU` for `CTUD`,
-  and `Q1` for `SR` / `RS`.
+  header. Declared `EN` / `ENO` pins are drawn when present, and inline
+  `EXECUTE` ST boxes always display `EN` / `ENO` with tab-expanded,
+  padded ST body lines. Declared output pin names (`OutputParam.Names`
+  in V3 NWL and `Outputs[*].Pin.Name` in LD2, stored as `output_pins`)
+  render alongside `ENO` even when unconnected (e.g. `BLINK.OUT`,
+  `TON.Q`/`ET`, `MEM.MemMove`); if no output pins are declared, the
+  renderer supplies `Q` (timers/counters/edge FBs), `QU` (`CTUD`), or
+  `Q1` (`SR` / `RS`).
+- Post-box contacts preserve their topological `order` from `v3/nwl.py`
+  so downstream contacts interleave in exact left-to-right execution
+  order after FB/operator boxes (`TON -> BLINK -> [contact] -> (coil)`).
+  Multi-output rungs stack coils/jumps in parallel vertical rows on the
+  right rail.
 - Contiguous parallel OR contact groups (such as seal-in branches
   `xStart || xPump`) render graphically as stacked parallel rows
   (`BRANCH_ROW_H = 44`) dropping from the left power rail or split bus
-  into a vertical merge bar before downstream series contacts. Complex
-  unmatched expression branches fall back to vertically stacked
-  `parallel:` annotations.
+  into a vertical merge bar before downstream series contacts. Fan-out
+  branch trees with per-arm contacts (both classic NWL `BranchVar`
+  `kind: "branch"` nodes and LD2 flat shared-prefix multi-assign roots)
+  render a shared trunk splitting into stacked parallel arms
+  (`FANOUT_ROW_H = 48`), each with its own contacts and right-aligned
+  coil/jump. Complex unmatched expression branches fall back to
+  vertically stacked `parallel:` annotations.
 
-Keep contact operands short enough to remain legible, and leave room
-between a contact label and the next contact, FB box, or coil. For
-longer names, use a deliberate rung layout rather than relying on
-automatic label clipping.
+Keep contact operands short enough to remain legible (`TAG_CLIP = 34`),
+and leave room between a contact label and the next contact, FB box, or
+coil. For longer names, use a deliberate rung layout rather than relying
+on automatic label clipping.
 
 CODESYS SP19+/SP22's New Ladder Editor uses implementation type `LD2`
 (`V3_IMPL_LD2 = f0fda5b8-8c48-4377-bbd5-c49444e4d26e`). It stores JSON
 in `Implementation["ModelJson"]` with `"$type": "LadderDataModel"` and
 networks under `Networks[*].Sequence.Elements`. The decoder
-[`ld2.py`](../src/open_co3/v3/ld2.py) lowers this into the shared NWL IR.
+[`ld2.py`](../src/open_co3/v3/ld2.py) lowers this into the shared NWL IR,
+keeping nested `Sequence` contacts on non-`EN` input pins (such as
+`TON.IN` when `EN` is enabled) bound to that pin rather than leaking
+them onto the main `EN` power rail, while preserving declared
+`output_pins`.
 
 ## FBD - Function Block Diagram
 

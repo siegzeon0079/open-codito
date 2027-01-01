@@ -53,6 +53,26 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   escape below enclosing convergence bars and placed return lines (0 vertical
   spine crossings, 0 loop-line crossings); and lifted SFC transition condition
   clipping to 96 characters (`TRANS_LABEL_LIMIT = 96`).
+- **LD Conditional Jumps, Parallel Outputs, Post-Box Contacts & Labels (`045e0a4`):**
+  Decoded V3 LD conditional jumps (`Boolean is False` + `Flags & 0x04` -> `"JMP"`,
+  preserving Reset coils `(R)` when `Boolean is True`) in `v3/nwl.py` and
+  `v3/nwl_tree.py`, lowered `JMP` to `IF ... THEN JMP <label>; END_IF;` in ST and
+  `[JMP]` in FBD, rendered `.ld-jump` (`▶ Label`) without right-rail wiring,
+  stacked parallel LD outputs, interleaved post-box contacts in topological
+  `order`, preserved `OutputParam.Names` as `output_pins`, rendered network
+  labels (`.ld-label`), and widened `TAG_CLIP = 34`.
+- **LD2/NWL Fan-Out Parallel Arms, `EXECUTE` `EN`/`ENO` & Uniform Right Rails (`324ad2e`):**
+  Added `_extract_fanout_plan()` and `_render_fanout_body()` (`FANOUT_ROW_H = 48`)
+  in `render/svg_nwl_helpers.py` to render shared-trunk fan-out trees with
+  per-arm contacts for both LD2 flat shared-prefix multi-assigns and classic NWL
+  `BranchVar` branches; ensured `EXECUTE` boxes always render `EN`/`ENO` with
+  tab-expanded, padded ST snippets; and aligned right power rails across all
+  networks in `render_nwl_svg()`.
+- **LD2 Non-`EN` Pin Sub-Rung Isolation & Declared `output_pins` (`e9b1dd2`):**
+  Restricted `v3/ld2.py` main-rail `detail["contacts"]` recording to `EN` (or
+  pin 0 when `en=False`) so nested `Sequence` contacts on non-`EN` pins (e.g.
+  `TON.IN`) never duplicate onto the `EN` rail, and preserved declared LD2
+  `output_pins` (`Q`, `ET`, function return pins) alongside `ENO` in `_box_pins()`.
 
 ## [0.5.1] - 2026-12-31
 
