@@ -156,6 +156,8 @@ def _st_root(root: Any) -> list[str]:
             return [f"IF {cond} THEN {target} := TRUE; END_IF;"]
         if op in ("R", "RESET"):
             return [f"IF {cond} THEN {target} := FALSE; END_IF;"]
+        if op == "JMP":
+            return [f"IF {cond} THEN JMP {target}; END_IF;"]
         return [f"{target} := {_negate_text(cond) if root.get('negated') else cond};"]
     if kind == "branch":
         cond, out = _st_expr(root.get("input"), 0), []
@@ -169,6 +171,8 @@ def _st_root(root: Any) -> list[str]:
                     out.append(f"IF {cond} THEN {name} := TRUE; END_IF;")
                 elif op in ("R", "RESET"):
                     out.append(f"IF {cond} THEN {name} := FALSE; END_IF;")
+                elif op == "JMP":
+                    out.append(f"IF {cond} THEN JMP {name}; END_IF;")
                 else:
                     out.append(f"{name} := {_negate_text(cond) if target.get('negated') else cond};")
             else:

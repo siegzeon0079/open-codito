@@ -191,7 +191,7 @@ def _build_node(node: Any, branch_defs: dict[int, dict[str, Any]]) -> dict[str, 
             assigns.append({
                 "kind": "assign",
                 "target": oname,
-                "op": _coil_op(cf),
+                "op": "JMP" if (o.get("Boolean") is False and (cf & 0x04)) else _coil_op(cf),
                 "negated": bool(cf & 0x01),
                 "edge": _edge_from_contact(cf),
                 "input": rval,

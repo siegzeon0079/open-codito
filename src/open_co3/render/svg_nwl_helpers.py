@@ -23,6 +23,10 @@ def _box_pins(rec: dict[str, Any]) -> tuple[list[tuple[str, str]], list[tuple[st
     if rec.get("eno") or any(str(k).upper() == "ENO" for k, _ in raw_out):
         outputs.insert(0, ("ENO", eno_op))
     if not outputs:
+        for pname in rec.get("output_pins") or []:
+            if str(pname).upper() != "ENO":
+                outputs.append((str(pname), ""))
+    if not outputs:
         box_type = str(rec.get("box_type") or "").upper()
         if box_type in _Q_OUT_FBS:
             outputs.append(("Q", ""))
@@ -38,7 +42,7 @@ def _skip_pin_operand(pin: str, operand: str) -> bool:
 
 
 def _operand_width(pins: list[tuple[str, str]]) -> float:
-    max_chars = max((len(clip(op, 26)) for pin, op in pins if op and not _skip_pin_operand(pin, op)), default=0)
+    max_chars = max((len(clip(op, 34)) for pin, op in pins if op and not _skip_pin_operand(pin, op)), default=0)
     return max_chars * 6.4 + 26.0 if max_chars else 0.0
 
 
@@ -166,3 +170,15 @@ def _group_parallel_contacts(
             i += 1
     remaining = [br for bi, br in enumerate(parallel_branches) if bi not in used]
     return groups, remaining
+
+
+def _jump_coil(cx: float, ry: float, rec: dict[str, Any], nid: str, tg: str) -> list[str]:
+    """IEC 61131-3 Table 50 / CODESYS LD conditional jump (``▶ Label``)."""
+    operand = str(rec.get("operand") or "")
+    pts = f"{cx - 10:.0f},{ry - 6:.0f} {cx:.0f},{ry:.0f} {cx - 10:.0f},{ry + 6:.0f}"
+    return [
+        f"<g{sim_attrs(node_id=nid, tag=tg)}>",
+        f'<polygon points="{pts}" fill="{STRUCTURE}" stroke="{STRUCTURE}" stroke-width="1" class="ld-jump"/>',
+        text(cx + 6, ry + 4, clip(operand, 34), size=11, extra=f' font-weight="600"{sim_attrs(tag=operand)}'),
+        "</g>",
+    ]

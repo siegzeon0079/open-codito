@@ -165,7 +165,7 @@ def _measure(node: dict[str, Any] | None) -> tuple[float, float, float]:
         iw, ih, ioy = _measure(node.get("input"))
         op = str(node.get("op") or "").upper()
         tgt_w = _text_w(str(node.get("target") or ""), pad=12.0)
-        if op in ("S", "R"):
+        if op in ("S", "R", "JMP"):
             return iw + WIRE_GAP + max(ASSIGN_BOX_W, tgt_w), max(ih, ASSIGN_BOX_H + 16.0), max(ioy, 20.0)
         return iw + WIRE_GAP + tgt_w, max(ih, PIN_H), max(ioy, PIN_H / 2.0)
     if kind == "branch":
@@ -291,7 +291,7 @@ def _draw_assign(node: dict[str, Any], x: float, y: float, ctx: _Ctx) -> tuple[f
     neg = bool(node.get("negated"))
     iw, _, ioy = _measure(inp)
     tgt_w = _text_w(tgt, pad=12.0)
-    is_sr = op in ("S", "R")
+    is_sr = op in ("S", "R", "JMP")
     ax = x + iw + WIRE_GAP
     box_y = y + max(0.0, ioy - (ASSIGN_BOX_H + 16.0) / 2.0) + 16.0 if is_sr else y
     py = (box_y + ASSIGN_BOX_H / 2.0) if is_sr else y + max(ioy, PIN_H / 2.0)

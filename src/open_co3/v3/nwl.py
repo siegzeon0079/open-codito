@@ -65,8 +65,10 @@ def decode_network(net: dict[str, Any], index: int) -> dict[str, Any]:
     branch_defs: dict[int, str] = {}
     rungs: list[str] = []
     box_count = 0
+    seq_order = 0
 
     def fmt_operand(op: dict[str, Any] | None, *, is_contact_ctx: bool = False) -> tuple[str, dict[str, Any] | None]:
+        nonlocal seq_order
         if not isinstance(op, dict):
             return "", None
         name = str(op.get("Operand") or "").strip()
@@ -82,7 +84,9 @@ def decode_network(net: dict[str, Any], index: int) -> dict[str, Any]:
                 "kind": kind,
                 "flags": flags,
                 "id": op.get("Id"),
+                "order": seq_order,
             }
+            seq_order += 1
             contacts.append(rec)
             if kind == "NC":
                 return f"NOT {name}", rec
@@ -94,7 +98,7 @@ def decode_network(net: dict[str, Any], index: int) -> dict[str, Any]:
         return name, None
 
     def eval_node(node: Any, *, bool_ctx: bool = True) -> str:
-        nonlocal box_count
+        nonlocal box_count, seq_order
         if node is None:
             return "RAIL"
         if not isinstance(node, dict):
@@ -164,7 +168,7 @@ def decode_network(net: dict[str, Any], index: int) -> dict[str, Any]:
                 if not oname:
                     continue
                 cflags = assign_flags | flag_bits(o)
-                ckind = coil_kind(cflags)
+                ckind = "JMP" if (o.get("Boolean") is False and (cflags & 0x04)) else coil_kind(cflags)
                 coils.append(
                     {
                         "operand": oname,
@@ -264,7 +268,12 @@ def decode_network(net: dict[str, Any], index: int) -> dict[str, Any]:
                 "inputs": inputs,
                 "outputs": outputs,
                 "id": node.get("Id"),
+                "order": seq_order,
             }
+            seq_order += 1
+            declared_out_pins = [str(n) for n in out_names if n]
+            if declared_out_pins:
+                rec["output_pins"] = declared_out_pins
             if st_snippet:
                 rec["st_snippet"] = st_snippet
 
