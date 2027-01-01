@@ -329,3 +329,131 @@ def test_cfc_pin_attached_invar_at_left_edge_stays_in_bounds() -> None:
     polylines = _parse_polylines(svg)
     assert len(polylines) == 1 and len(polylines[0]) == 2
     assert polylines[0][0][0] < polylines[0][1][0]
+
+
+def test_cfc_back_route_uses_corridor_and_staggers_tracks() -> None:
+    """Back-route from an upper block uses the corridor above dst, and dual back-routes stagger x_in."""
+    pou = PouInfo(
+        name="CNCVars",
+        pou_type="program",
+        language="CFC",
+        cfc={
+            "blocks": [
+                {
+                    "localId": "1",
+                    "typeName": "SMC_CheckVelocities",
+                    "instanceName": "cv",
+                    "callType": "FunctionBlock",
+                    "pos": (18, 2),
+                    "inputs": ["bExecute"],
+                    "outputs": ["poqDataOut"],
+                },
+                {
+                    "localId": "2",
+                    "typeName": "SMC_Interpolator",
+                    "instanceName": "ipo",
+                    "callType": "FunctionBlock",
+                    "pos": (6, 12),
+                    "inputs": ["bExecute", "poqDataIn", "bSlow_Stop", "bEmergency_Stop"],
+                    "outputs": ["bDone", "bError", "wErrorID", "piSetPosition"],
+                },
+                {
+                    "localId": "3",
+                    "typeName": "OR",
+                    "instanceName": "",
+                    "callType": "Operator",
+                    "pos": (36, 14),
+                    "inputs": ["", ""],
+                    "outputs": [""],
+                },
+            ],
+            "inVariables": [],
+            "outVariables": [],
+            "wires": [
+                {"from_id": "1", "from_pin": "poqDataOut", "to_id": "2", "to_pin": "poqDataIn", "wire_id": "w1"},
+                {"from_id": "3", "from_pin": "OUT1", "to_id": "2", "to_pin": "bEmergency_Stop", "wire_id": "w2"},
+            ],
+            "comments": [],
+        },
+    )
+    svg = render_cfc_svg(pou)
+    polylines = _parse_polylines(svg)
+    assert len(polylines) == 2
+    # w1 (cv above -> ipo.poqDataIn) routes through the corridor above ipo, NOT below ipo
+    w1_ymid = polylines[0][2][1]
+    w2_ymid = polylines[1][2][1]
+    assert w1_ymid < polylines[0][-1][1]  # corridor is above poqDataIn pin
+    assert w2_ymid > polylines[1][-1][1]  # feedback from right-hand OR routes below ipo
+    # Entry vertical tracks (x_in) entering ipo are staggered so the two wires never fuse
+    assert abs(polylines[0][3][0] - polylines[1][3][0]) >= 7.5
+
+
+def test_cfc_forward_wire_avoids_intermediate_outvar_and_adds_crossing_gap() -> None:
+    """Forward wire climbs after an intermediate outVariable on y2, and distinct-net crossings emit ISA-5.1 gaps."""
+    pou = PouInfo(
+        name="CrossingDemo",
+        pou_type="program",
+        language="CFC",
+        cfc={
+            "blocks": [
+                {
+                    "localId": "1",
+                    "typeName": "SMC_Interpolator",
+                    "instanceName": "ipo",
+                    "callType": "FunctionBlock",
+                    "pos": (4, 10),
+                    "inputs": ["bExecute"],
+                    "outputs": ["bDone", "bError", "wErrorID", "piSetPosition"],
+                },
+                {
+                    "localId": "2",
+                    "typeName": "SMC_TRAFO",
+                    "instanceName": "trafo",
+                    "callType": "FunctionBlock",
+                    "pos": (32, 10),
+                    "inputs": ["pi"],
+                    "outputs": ["dx"],
+                },
+            ],
+            "inVariables": [],
+            "outVariables": [
+                {"localId": "3", "expression": "bInit", "pos": (20, 12), "negated": True},
+            ],
+            "wires": [
+                {"from_id": "1", "from_pin": "bDone", "to_id": "3", "to_pin": "IN", "wire_id": "w_done"},
+                {"from_id": "1", "from_pin": "piSetPosition", "to_id": "2", "to_pin": "pi", "wire_id": "w_pi"},
+            ],
+            "comments": [],
+        },
+    )
+    svg = render_cfc_svg(pou)
+    polylines = _parse_polylines(svg)
+    assert len(polylines) == 2
+    # w_pi vertical riser mx must sit to the RIGHT of bInit (outVariable at x=20), not riding on w_done
+    binit_x = polylines[0][-1][0]
+    w_pi_mx = polylines[1][2][0]
+    assert w_pi_mx > binit_x + 80.0
+    # Now check crossing gaps when two distinct nets cross perpendicularly
+    pou_cross = PouInfo(
+        name="CrossGap",
+        pou_type="program",
+        language="CFC",
+        cfc={
+            "blocks": [
+                {"localId": "1", "typeName": "SRC", "instanceName": "a", "pos": (2, 2),
+                 "inputs": [], "outputs": ["o1", "o2", "o3"]},
+                {"localId": "2", "typeName": "DST", "instanceName": "b", "pos": (20, 2),
+                 "inputs": ["i1", "i2", "i3"], "outputs": []},
+            ],
+            "inVariables": [],
+            "outVariables": [],
+            "wires": [
+                {"from_id": "1", "from_pin": "o1", "to_id": "2", "to_pin": "i3", "wire_id": "w1"},
+                {"from_id": "1", "from_pin": "o2", "to_id": "2", "to_pin": "i2", "wire_id": "w2"},
+            ],
+            "comments": [],
+        },
+    )
+    svg_cross = render_cfc_svg(pou_cross)
+    assert 'class="wire-crossing-gap"' in svg_cross
+    assert 'class="wire-crossing-over"' in svg_cross
