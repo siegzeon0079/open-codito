@@ -145,3 +145,44 @@ def test_v3_sfc_parallel_branch_renders_double_bars() -> None:
         if el.attrib.get("data-sim-tag", "").startswith("sfc.step.")
     }
     assert step_xs["sfc.step.RIGHT_OP"] > step_xs["sfc.step.LEFT_OP"] + 160.0
+
+
+def test_sfc_iec_61131_3_concatenated_action_blocks() -> None:
+    """Action blocks stack flush (0px gap) with one centered horizontal link line."""
+    root_obj = _container(
+        1,
+        [
+            _step(2, "MOVE_FWD", initial=True, main="MOVE_Action", entry="MOVE_Entry"),
+        ],
+    )
+    decoded = decode_sfc({"Root": root_obj})
+    svg = render_sfc_svg(PouInfo(name="ActTest", pou_type="program", language="SFC", sfc=decoded))
+    root = ET.fromstring(svg)
+
+    act_rects = [
+        el.find(f"{NS}rect")
+        for el in root.iter(f"{NS}g")
+        if el.attrib.get("data-sim-tag", "").startswith("sfc.action.")
+    ]
+    assert len(act_rects) == 2
+    y0, h0 = float(act_rects[0].attrib["y"]), float(act_rects[0].attrib["height"])
+    y1 = float(act_rects[1].attrib["y"])
+    act_x = float(act_rects[0].attrib["x"])
+    assert y1 == y0 + h0  # flush concatenation (IEC 61131-3 Table 42)
+
+    step_g = next(el for el in root.iter(f"{NS}g") if el.attrib.get("data-sim-tag") == "sfc.step.MOVE_FWD")
+    step_rect = step_g.findall(f"{NS}rect")[-1]
+    step_right = float(step_rect.attrib["x"]) + float(step_rect.attrib["width"])
+    step_mid_y = float(step_rect.attrib["y"]) + float(step_rect.attrib["height"]) / 2
+    assert step_mid_y == y0 + h0 / 2  # horizontal link hits top action dead-center
+
+    # Exactly one horizontal connector between step_right and act_x, no vertical fork spine.
+    connectors = [
+        el
+        for el in root.iter(f"{NS}line")
+        if step_right - 0.5 <= float(el.attrib["x1"]) <= act_x + 0.5
+        and step_right - 0.5 <= float(el.attrib["x2"]) <= act_x + 0.5
+        and not (float(el.attrib["x1"]) == float(el.attrib["x2"]) == act_x)
+    ]
+    assert len(connectors) == 1
+    assert float(connectors[0].attrib["y1"]) == float(connectors[0].attrib["y2"]) == step_mid_y

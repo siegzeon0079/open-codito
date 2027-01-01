@@ -35,7 +35,6 @@ STEP_X = 140.0
 ACT_GAP_X = 44.0
 QUAL_W = 26.0
 ACT_H = 22.0
-ACT_GAP = 4.0
 MAX_SHOWN_ACTIONS = 3
 TRANS_W = 32.0
 TRANS_H = 4.0
@@ -87,7 +86,7 @@ def _actions_width(acts: list[dict[str, Any]]) -> float:
 
 
 def _actions(cx: float, y: float, rec: dict[str, Any], aseq: IdSequencer) -> tuple[list[str], float, float]:
-    """IEC 61131-3 Table 42 split ``[Qualifier | Action]`` blocks."""
+    """IEC 61131-3 Table 42 concatenated ``[Qualifier | Action]`` blocks."""
     acts = list(rec.get("actions") or [])
     right_edge = cx + STEP_W / 2
     act_x = right_edge + ACT_GAP_X
@@ -98,21 +97,15 @@ def _actions(cx: float, y: float, rec: dict[str, Any], aseq: IdSequencer) -> tup
     name_w = min(220.0, max(96.0, max_lbl * 6.5 + 16.0))
     total_w = QUAL_W + name_w
     link_y = y + STEP_H / 2
+    top_y = link_y - ACT_H / 2
     out = [line(right_edge, link_y, act_x, link_y, stroke=STRUCTURE, sw=1.5)]
-    if len(shown) > 1:
-        spine_y0 = y + ACT_H / 2
-        spine_y1 = y + (len(shown) - 1) * (ACT_H + ACT_GAP) + ACT_H / 2
-        out.append(line(act_x - 10, min(link_y, spine_y0), act_x - 10, max(link_y, spine_y1), stroke=STRUCTURE, sw=1.2))
     for j, act in enumerate(shown):
-        ay = y + j * (ACT_H + ACT_GAP)
-        mid_y = ay + ACT_H / 2
+        ay = top_y + j * ACT_H
         nid = aseq.next_node_id("sfc.action")
         qual = str(act.get("qualifier") or "").strip()
         target = str(act.get("target") or "")
         lbl = clip(_action_label(act), 32)
         out.append(f"<g{sim_attrs(node_id=nid, tag=make_tag('sfc', 'action', target))}>")
-        if len(shown) > 1:
-            out.append(line(act_x - 10, mid_y, act_x, mid_y, stroke=STRUCTURE, sw=1.2))
         out.append(rect(act_x, ay, total_w, ACT_H, fill=BOX_BG, stroke=STRUCTURE, rx=0, sw=1.2))
         out.append(line(act_x + QUAL_W, ay, act_x + QUAL_W, ay + ACT_H, stroke=STRUCTURE, sw=1.2))
         out.append(text(act_x + QUAL_W / 2, ay + 15, qual, size=10.5, anchor="middle", extra=' font-weight="600"'))
@@ -122,9 +115,9 @@ def _actions(cx: float, y: float, rec: dict[str, Any], aseq: IdSequencer) -> tup
         out.append("</g>")
     for _ in acts[MAX_SHOWN_ACTIONS:]:
         aseq.next_node_id("sfc.action")
-    used_h = len(shown) * (ACT_H + ACT_GAP) - ACT_GAP
+    used_h = (top_y - y) + len(shown) * ACT_H
     if len(acts) > MAX_SHOWN_ACTIONS:
-        more_y = y + used_h + 14
+        more_y = top_y + len(shown) * ACT_H + 14
         out.append(text(act_x, more_y, f"+{len(acts) - MAX_SHOWN_ACTIONS} more", size=10, fill=TEXT_MUTED))
         used_h += 18
     return out, max(STEP_H, used_h), act_x + total_w + MARGIN
