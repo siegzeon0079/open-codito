@@ -248,6 +248,15 @@ Status legend: [x] done · [~] in progress · [ ] not started
       render `2D Flow`, `SFC` supports `SFC | ST` + `All ST`, all touched
       files `<= 400` LOC.
 
+- [~] CD3.31 CODESYS IDE side-by-side visual fidelity audit (post-`v0.5.1`):
+      - [x] `cds-text-sync-reference-project.zip` (`LD2`, `LD_FB`, `LD_Function`,
+            `LD_PROGRAMM`, `CFC_FB`, `CFC_PROGRAMM`, `CFC_R_TRIG`) verified
+            1-to-1 against CODESYS IDE (`d4284f0`, `43f49ae`, `67e4305`, `fc48f76`).
+      - [ ] Remaining Tier 1–2 golden suite checks: `VisuDemoV3.projectarchive`
+            (SFC/CFC/FBD), `BoxesInOrder.xml` (PLCopen CFC connectors),
+            `RefrigeratorControl (2).projectarchive` (SET/RESET coils, `BLINK`),
+            and `Turck_TBEN_Lx_PLC_1x_Tutorial01.zip` (`EXECUTE` inline ST).
+
 ## CD4 — Phase 4: 3-layer modular simulator (HELD)
 
 > **HELD until `open-loguito` Wave 1 completes.** The simulator will be

@@ -6,6 +6,28 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed — CODESYS IDE Side-by-Side Visual & Parser Parity
+
+- **PLCopen `<CFC>` `VAR_IN_OUT` pins (`d4284f0`):** Preserved `<inOutVariables>`,
+  `<inOutVariable>`, and `<outputVariables>` in `xml/plcopen.py` `decode_cfc()`,
+  recovering `18/18` SoftMotion/Robotics `VAR_IN_OUT` CFC blocks.
+- **CFC Grid Alignment, Wire Channels & Pin Modifiers (`43f49ae`):** Aligned V3
+  CFC grid rows 1-to-1 with CODESYS IDE (`ROW_H=24`, `VAR_H=20`, `+1*ROW_H` block
+  header offset), added `_resolve_var_overlaps()` and bus-ordered staggered
+  vertical wire channels (`_assign_wire_channels()`), extracted pin negation flags
+  in `v3/cfc.py` and `xml/plcopen.py` (rendering `.pin-negation` bubbles and `NOT`
+  in `cfc_to_st()`), and added `↔` indicators for PLCopen `VAR_IN_OUT` pins.
+- **LAD Graphical Parallel OR Branches (`67e4305`):** Added
+  `_group_parallel_contacts()` in `render/svg_nwl_helpers.py` and graphical
+  stacked parallel contact rendering (`BRANCH_ROW_H=44`, rail/split-bus drop +
+  vertical merge bar) in `render/svg_nwl.py`, keeping stacked `parallel:` text
+  annotations only for complex unmatched expression branches.
+- **CFC Anonymous Operator Pins & T-Junction Dots (`fc48f76`):** Resolved
+  synthetic `IN1`/`IN2`/`OUT1` pin targets on anonymous operator boxes
+  (`AND`/`OR`/`ADD`/etc.), kept operator blocks at `y_off=0` (no instance-name
+  row) so pin 0 aligns straight with inputs/outputs, and placed `.wire-junction`
+  dots on the exact branch split `mx` rather than a fixed `x1 + STUB` offset.
+
 ## [0.5.1] - 2026-12-31
 
 ### Fixed — Official Corpus Audit Gaps (`Part A` & `Part B`)

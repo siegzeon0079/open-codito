@@ -29,9 +29,12 @@ out each network as a rung between a left and right power rail:
   pins are absent from decoded data, the renderer supplies a primary
   display pin: `Q` for common timers/counters/edge FBs, `QU` for `CTUD`,
   and `Q1` for `SR` / `RS`.
-- `parallel:` branch annotations are stacked vertically to avoid label
-  overlap. Preserve each branch's source and join operands when
-  authoring; a label alone does not encode branch connectivity.
+- Contiguous parallel OR contact groups (such as seal-in branches
+  `xStart || xPump`) render graphically as stacked parallel rows
+  (`BRANCH_ROW_H = 44`) dropping from the left power rail or split bus
+  into a vertical merge bar before downstream series contacts. Complex
+  unmatched expression branches fall back to vertically stacked
+  `parallel:` annotations.
 
 Keep contact operands short enough to remain legible, and leave room
 between a contact label and the next contact, FB box, or coil. For
@@ -70,7 +73,7 @@ stable; do not use visual proximity as a substitute for a connection.
 
 | Source encoding | Coordinates | Renderer behavior | Authoring spacing guidance |
 | --- | --- | --- | --- |
-| CODESYS V3 `.export` / project `Bounds` | Grid-unit `(x, y)` values | When the maximum x/y coordinate is at most 250, the renderer scales each grid unit by `22 x 22` pixels. | Use at least `dx = 9`, `dy = 3` between neighboring blocks as a practical minimum; increase for pin count and long labels. |
+| CODESYS V3 `.export` / project `Bounds` | Grid-unit `(x, y)` values | When the maximum x/y coordinate is at most 250, the renderer scales each grid unit by `24 x 24` (`ROW_H = 24`, `VAR_H = 20`). FB/Function blocks reserve `y+0` for the instance-name row (`y+1` header, `y+2+` pins); anonymous operator blocks (`AND`/`OR`/etc.) place pin 0 at `y+1` (`y_off = 0`). | Use at least `dx = 9`, `dy = 3` between neighboring blocks as a practical minimum; increase for pin count and long labels. |
 | PLCopen XML `<position x="..." y="...">` | Pixel-like coordinates | Larger ranges use a bounded, normalized pixel scale rather than the V3 grid scale. | Use at least `dx = 170`, `dy = 70` between neighboring elements; increase for wide blocks or many pins. |
 
 These are authoring recommendations, not schema limits. Check final
@@ -81,10 +84,14 @@ source/destination local ID and pin name valid. Supply increasing
 decoder orders CFC blocks and output variables by this field.
 
 Fanout from one output is one source with multiple connections. The SVG
-draws a T-junction dot when two or more wires share the source pin.
-Feedback or backward wires route below the blocks when a forward
-horizontal route is not available. Leave a clear bottom corridor for
-feedback loops and do not route through block rectangles.
+assigns bus-ordered staggered vertical channels so parallel offset wires
+never fuse into a single trunk, and draws a T-junction dot at each
+actual branch split point `mx`. Negated CFC pins render tangent
+`.pin-negation` circles (and lower as `NOT <expr>` in `cfc_to_st()`),
+PLCopen `<inOutVariables>` pins show a `↔` marker, and anonymous
+operator pins (`IN1`/`IN2`/`OUT1`) resolve by 1-based index. Feedback or
+backward wires route below the blocks when a forward horizontal route is
+not available.
 
 Page-Oriented CFC uses `CFC_Page` implementation type
 `V3_IMPL_CFC_PAGE = 30124a67-851d-45eb-873a-0374fa1cfa68`; its items
