@@ -212,3 +212,66 @@ def test_sfc_step_after_branch_clears_sibling_jump_arm() -> None:
         if el.attrib.get("data-sim-tag") == "sfc.action.SetPosition_Action"
     )
     assert float(setpos_act.attrib["y"]) > jump_y + 12.0
+
+
+def test_plcopen_xml_sfc_reconstructs_branch_tree_for_both_styles() -> None:
+    """PLCopen XML <SFC> with selectionDivergence/Convergence emits a branch tree."""
+    from open_co3.xml.plcopen_sfc import decode_sfc as decode_xml_sfc
+
+    xml_str = """<SFC xmlns="http://www.plcopen.org/xml/tc6_0200">
+      <step localId="1" name="Init" initialStep="true"><position x="100" y="20"/></step>
+      <inVariable localId="10"><expression>bStart</expression></inVariable>
+      <transition localId="2">
+        <position x="100" y="60"/>
+        <connectionPointIn><connection refLocalId="1"/></connectionPointIn>
+        <condition><connectionPointIn><connection refLocalId="10"/></connectionPointIn></condition>
+      </transition>
+      <step localId="3" name="Dispatch">
+        <position x="100" y="100"/>
+        <connectionPointIn><connection refLocalId="2"/></connectionPointIn>
+      </step>
+      <selectionDivergence localId="4">
+        <position x="100" y="140"/>
+        <connectionPointIn><connection refLocalId="3"/></connectionPointIn>
+      </selectionDivergence>
+      <inVariable localId="11"><expression>bLeft</expression></inVariable>
+      <transition localId="5">
+        <position x="100" y="180"/>
+        <connectionPointIn><connection refLocalId="4"/></connectionPointIn>
+        <condition><connectionPointIn><connection refLocalId="11"/></connectionPointIn></condition>
+      </transition>
+      <step localId="6" name="LeftStep">
+        <position x="100" y="220"/>
+        <connectionPointIn><connection refLocalId="5"/></connectionPointIn>
+      </step>
+      <inVariable localId="12"><expression>bRight</expression></inVariable>
+      <transition localId="7">
+        <position x="300" y="180"/>
+        <connectionPointIn><connection refLocalId="4"/></connectionPointIn>
+        <condition><connectionPointIn><connection refLocalId="12"/></connectionPointIn></condition>
+      </transition>
+      <step localId="8" name="RightStep">
+        <position x="300" y="220"/>
+        <connectionPointIn><connection refLocalId="7"/></connectionPointIn>
+      </step>
+      <selectionConvergence localId="9">
+        <position x="100" y="260"/>
+        <connectionPointIn><connection refLocalId="6"/></connectionPointIn>
+        <connectionPointIn><connection refLocalId="8"/></connectionPointIn>
+      </selectionConvergence>
+      <jumpStep localId="13" targetName="Init">
+        <position x="100" y="300"/>
+        <connectionPointIn><connection refLocalId="9"/></connectionPointIn>
+      </jumpStep>
+    </SFC>"""
+    decoded = decode_xml_sfc(ET.fromstring(xml_str))
+    branch = next(n for n in decoded["tree"] if n["kind"] == "branch")
+    assert branch["parallel"] is False
+    assert len(branch["arms"]) == 2
+
+    pou = PouInfo(name="XmlLogic", pou_type="program", language="SFC", sfc=decoded)
+    iec_root = ET.fromstring(render_sfc_svg(pou, style="iec"))
+    cds_root = ET.fromstring(render_sfc_svg(pou, style="codesys"))
+    assert len([el for el in iec_root.iter(f"{NS}line") if el.attrib.get("class") == "sfc-alt-bar"]) == 2
+    assert len([el for el in iec_root.iter(f"{NS}polyline") if el.attrib.get("class") == "sfc-iec-jump"]) == 1
+    assert len([el for el in cds_root.iter(f"{NS}polygon") if el.attrib.get("class") == "sfc-jump"]) == 1
