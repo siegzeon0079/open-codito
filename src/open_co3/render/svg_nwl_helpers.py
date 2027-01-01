@@ -122,3 +122,47 @@ def _svg_parts(svg: str) -> tuple[int, int, str]:
         count=1,
     )
     return int(dims[0].group(1)), int(dims[1].group(1)), fragment
+
+
+def _group_parallel_contacts(
+    contacts: list[tuple[str, str, dict[str, Any]]],
+    parallel_branches: list[dict[str, Any]],
+) -> tuple[list[list[tuple[str, str, dict[str, Any]]]], list[dict[str, Any]]]:
+    """Group contiguous contacts matched by simple ``parallel_branches`` into stacks.
+
+    Each returned contact group has length 1 (series contact) or >= 2 (parallel
+    OR stack). Unmatched / complex branch entries stay in ``remaining_branches``
+    for fallback annotation rendering.
+    """
+    if not contacts or not parallel_branches:
+        return [[c] for c in contacts], list(parallel_branches)
+
+    groups: list[list[tuple[str, str, dict[str, Any]]]] = []
+    used: set[int] = set()
+    i = 0
+    while i < len(contacts):
+        matched: int | None = None
+        matched_len = 0
+        for bi, br in enumerate(parallel_branches):
+            if bi in used:
+                continue
+            b_ops = [
+                _condition_operand(b)[0]
+                for b in (br.get("branches") or [])
+                if str(b or "").strip()
+            ]
+            if len(b_ops) < 2 or i + len(b_ops) > len(contacts):
+                continue
+            if [str(contacts[i + k][2].get("operand") or "") for k in range(len(b_ops))] == b_ops:
+                matched = bi
+                matched_len = len(b_ops)
+                break
+        if matched is not None:
+            used.add(matched)
+            groups.append(contacts[i : i + matched_len])
+            i += matched_len
+        else:
+            groups.append([contacts[i]])
+            i += 1
+    remaining = [br for bi, br in enumerate(parallel_branches) if bi not in used]
+    return groups, remaining

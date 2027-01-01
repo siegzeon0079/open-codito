@@ -60,8 +60,8 @@ def test_lad_parallel_labels_stacked_and_long_contact_labels_clear() -> None:
         "coils": [{"operand": "xOk", "kind": "OUT", "type": "BOOL"}],
         "fb_calls": [], "operations": [],
         "parallel_branches": [
-            {"mode": "OR", "input": "RAIL", "branches": ["Input[0].0", "Input[0].1"]},
-            {"mode": "OR", "input": "RAIL", "branches": ["Input[0].4", "Input[0].5"]},
+            {"mode": "OR", "input": "RAIL", "branches": ["Input[0].0 AND xAuxA", "xAltA"]},
+            {"mode": "OR", "input": "RAIL", "branches": ["Input[0].4 AND xAuxB", "xAltB"]},
         ],
     }]}
     pou = PouInfo(name="LadPou", pou_type="program", language="LD", nwl=nwl)
@@ -115,3 +115,40 @@ def test_lad_edge_contacts_and_cfc_no_drift_color() -> None:
     assert "P" in texts and "N" in texts
     cfc_src = (pathlib.Path(__file__).resolve().parents[1] / "src/open_co3/render/svg_cfc.py").read_text()
     assert "#475569" not in cfc_src
+
+
+def test_lad_simple_parallel_branch_renders_stacked_contacts() -> None:
+    """Seal-in OR branch (xStart || xPump) AND xStop_NC renders as stacked parallel contacts."""
+    nwl = {"mode": "Ld", "networks": 1, "network_details": [{
+        "index": 1, "title": "", "out_commented": False,
+        "contacts": [
+            {"operand": "xStart", "kind": "NO", "type": "BOOL"},
+            {"operand": "xPump", "kind": "NO", "type": "BOOL"},
+            {"operand": "xStop_NC", "kind": "NO", "type": "BOOL"},
+        ],
+        "coils": [{"operand": "xPump", "kind": "OUT", "type": "BOOL"}],
+        "fb_calls": [], "operations": [],
+        "parallel_branches": [
+            {"mode": "Sequential", "input": "RAIL", "branches": ["xStart", "xPump"]},
+        ],
+    }]}
+    pou = PouInfo(name="LD_FB", pou_type="functionBlock", language="LD", nwl=nwl)
+    svg = render_nwl_networks(pou)[0]["svg"]
+    root = ET.fromstring(svg)
+    assert not any((el.text or "").startswith("parallel:") for el in root.iter(TEXT))
+    pos = {
+        el.text: (float(el.attrib["x"]), float(el.attrib["y"]))
+        for el in root.iter(TEXT)
+        if el.text in ("xStart", "xStop_NC")
+    }
+    pump_pts = [
+        (float(el.attrib["x"]), float(el.attrib["y"]))
+        for el in root.iter(TEXT)
+        if el.text == "xPump"
+    ]
+    # Leftmost xPump is the parallel seal-in contact; rightmost xPump is the coil
+    pump_contact = min(pump_pts, key=lambda pt: pt[0])
+    assert abs(pump_contact[0] - pos["xStart"][0]) < 0.5
+    assert abs(pump_contact[1] - (pos["xStart"][1] + 44.0)) < 0.5
+    assert pos["xStop_NC"][0] > pos["xStart"][0] + 40.0
+    assert abs(pos["xStop_NC"][1] - pos["xStart"][1]) < 0.5

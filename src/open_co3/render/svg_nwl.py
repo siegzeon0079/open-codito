@@ -34,6 +34,7 @@ from .svg_nwl_helpers import (
     _branch_contact,
     _branch_inputs,
     _condition_operand,
+    _group_parallel_contacts,
     _operand_width,
     _skip_pin_operand,
     _st_snippet_elements,
@@ -45,6 +46,7 @@ RAIL_L = 32.0
 BOX_HDR_H = 24
 PIN_H = 20
 CONTACT_STEP = 96.0
+BRANCH_ROW_H = 44.0
 COIL_SPACING = 88.0
 TAG_CLIP = 26
 
@@ -62,12 +64,17 @@ def _net_height(net: dict[str, Any]) -> int:
     max_pins = max((max(len(_box_pins(b)[0]), len(_box_pins(b)[1])) for b in boxes), default=0)
     below_ry = max(48, (max_pins - 1) * PIN_H + 34) if max_pins else 48
     snippet_height = max((_st_snippet_height(box) for box in boxes), default=0)
+    raw_contacts = [("", "", c) for c in (net.get("contacts") or [])]
+    contact_groups, rem_branches = _group_parallel_contacts(raw_contacts, list(net.get("parallel_branches") or []))
+    max_par_rows = max((len(g) for g in contact_groups), default=1)
+    if max_par_rows > 1:
+        below_ry = max(below_ry, (max_par_rows - 1) * int(BRANCH_ROW_H) + 48)
     branch_inputs = _branch_inputs(net) if not net.get("contacts") else []
     height = max(72 + below_ry + snippet_height, 90 + max(0, len(branch_inputs) - 1) * 36)
     if net.get("rungs") and not has_graphics:
         height += 20
-    if not branch_inputs:
-        height += 16 * max(0, len(net.get("parallel_branches") or []) - 1)
+    if not branch_inputs and rem_branches:
+        height += 16 * max(0, len(rem_branches) - 1)
     return height
 
 
@@ -205,14 +212,38 @@ def _render_network_body(
         prev_x, prev_nid = merge_x, "branch-merge"
         prev_right_clear = merge_x + 12.0
         prev_label_right = merge_x + 8.0
-    for nid, tg, rec in net_ids["contacts"]:
-        half_w = max(34.0, len(clip(str(rec.get("operand") or ""), TAG_CLIP)) * 3.5 + 8.0)
-        cx = max(prev_x + 56.0, prev_label_right + half_w)
-        body.append(_segment(prev_x, ry, cx - 12, ry, wires.next_wire_id(prev_nid, nid)))
-        body.extend(_contact(cx, ry, rec, nid, tg))
-        prev_x, prev_nid = cx + 12, nid
-        prev_label_right = cx + half_w
-        prev_right_clear = max(prev_right_clear, prev_label_right + 6.0)
+    contact_groups, rem_branches = _group_parallel_contacts(
+        net_ids["contacts"], list(net.get("parallel_branches") or [])
+    )
+    for group in contact_groups:
+        if len(group) == 1:
+            nid, tg, rec = group[0]
+            half_w = max(34.0, len(clip(str(rec.get("operand") or ""), TAG_CLIP)) * 3.5 + 8.0)
+            cx = max(prev_x + 56.0, prev_label_right + half_w)
+            body.append(_segment(prev_x, ry, cx - 12, ry, wires.next_wire_id(prev_nid, nid)))
+            body.extend(_contact(cx, ry, rec, nid, tg))
+            prev_x, prev_nid = cx + 12, nid
+            prev_label_right = cx + half_w
+            prev_right_clear = max(prev_right_clear, prev_label_right + 6.0)
+            continue
+        max_hw = max(max(34.0, len(clip(str(r.get("operand") or ""), TAG_CLIP)) * 3.5 + 8.0) for _, _, r in group)
+        split_x = RAIL_L if prev_nid == "rail" else prev_x + 16.0
+        last_y = ry + (len(group) - 1) * BRANCH_ROW_H
+        if prev_nid != "rail":
+            body.append(_segment(prev_x, ry, split_x, ry, wires.next_wire_id(prev_nid, f"{group[0][0]}-split")))
+            body.append(_segment(split_x, ry, split_x, last_y, wires.next_wire_id(f"{group[0][0]}-split", "split-end")))
+        cx = max(split_x + 48.0, prev_label_right + max_hw)
+        merge_x = max(cx + 36.0, cx + max_hw + 10.0)
+        merge_id = f"{group[-1][0]}-merge"
+        for row_idx, (nid, tg, rec) in enumerate(group):
+            by = ry + row_idx * BRANCH_ROW_H
+            body.append(_segment(split_x, by, cx - 12, by, wires.next_wire_id(prev_nid, nid)))
+            body.extend(_contact(cx, by, rec, nid, tg))
+            body.append(_segment(cx + 12, by, merge_x, by, wires.next_wire_id(nid, merge_id)))
+        body.append(_segment(merge_x, ry, merge_x, last_y, wires.next_wire_id(merge_id, "merge-end")))
+        prev_x, prev_nid = merge_x, merge_id
+        prev_label_right = merge_x + 6.0
+        prev_right_clear = max(prev_right_clear, merge_x + 12.0)
     for nid, tg, rec in net_ids["boxes"]:
         inputs, outputs = _box_pins(rec)
         box_w = _box_width(rec, inputs, outputs)
@@ -256,7 +287,7 @@ def _render_network_body(
     ]
     body = rails + body
     has_graphics = bool(net_ids["contacts"] or net_ids["boxes"] or net_ids["coils"] or branch_inputs)
-    branches = [] if branch_inputs else (net.get("parallel_branches") or [])
+    branches = [] if branch_inputs else rem_branches
     for bi, br in enumerate(branches):
         joined = ", ".join(str(b) for b in (br.get("branches") or []))
         label = f"parallel: {br.get('input', '')} -> {joined}"
