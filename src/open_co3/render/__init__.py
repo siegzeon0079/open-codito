@@ -15,6 +15,7 @@ from collections.abc import Iterable
 from ..ir.graphs import sanitize
 from ..ir.models import PouInfo, ProjectSummary
 from .il_format import fbd_tree_to_st, nwl_to_il
+from .sfc_st import sfc_to_st
 from .svg_cfc import cfc_to_st, render_cfc_svg
 from .svg_device_tree import render_device_tree_svg
 from .svg_fbd import nwl_to_st, render_fbd_networks, render_fbd_svg
@@ -39,6 +40,7 @@ __all__ = [
     "render_pou_svg",
     "render_sfc_svg",
     "render_st_cfg_svg",
+    "sfc_to_st",
 ]
 
 

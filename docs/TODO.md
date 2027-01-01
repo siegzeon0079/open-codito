@@ -235,7 +235,9 @@ Status legend: [x] done · [~] in progress · [ ] not started
 - [ ] CD3.30 SP22 `LD2` pin wiring, FBS `.xml.v3` fallback & `sfc_to_st`
       parity (P2/P3):
       - `CD3.30a` Extract `ModelJson` parameter/pin bindings into
-        `box["inputs"]`, `box["outputs"]`, and `fbd_tree` in `v3/ld2.py`.
+        `box["inputs"]`, `box["outputs"]`, and `fbd_tree` in `v3/ld2.py`;
+        add `render/sfc_st.py` `sfc_to_st()` and FBS `*.xml.v3` POU
+        graphical fallback. *(Completed on `feat/cd330-ld2-sfc-fbs`.)*
       - `CD3.30b` Route `IArchivable` POU `*.xml.v3` files in
         `fbs/folder.py` through `xml/export_bodies.py`.
       - `CD3.30c` Add `src/open_co3/render/sfc_st.py` (`sfc_to_st(pou)`)

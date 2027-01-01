@@ -26,6 +26,7 @@ from ..iec_decl import parse_iec_var_decls
 from ..ir.models import PouInfo, ProjectSummary, TaskInfo
 from ..safe_io import SafeZipFile
 from ..xml.helpers import reject_unsafe_xml
+from . import xml_v3
 
 MAX_FBS_FILE_BYTES = 16 * 1024 * 1024
 FBS_ROOT_SUFFIXES = (".fbsproj", ".fbslib")
@@ -320,6 +321,9 @@ def parse_fbs_files(files: list[tuple[str, bytes]], source: str, format_kind: st
                 summary.meta.setdefault("devices", []).append(stem.rsplit(".", 1)[0])
             elif kind_tok == "taskconfig":
                 summary.tasks.append(_decode_taskconfig(data, stem.rsplit(".", 1)[0]))
+            elif (pou := xml_v3.decode_pou_xml_v3(data, stem, rel)) is not None:
+                top_pous.append(pou)
+                continue
             fallback_xml += 1
             continue
     result: list[PouInfo] = []
