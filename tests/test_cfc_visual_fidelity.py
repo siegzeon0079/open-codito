@@ -192,3 +192,50 @@ def test_cfc_v3_and_plcopen_negation_bubble_and_st_lowering() -> None:
     blk = summary.pous[0].cfc["blocks"][0]
     assert blk["negated_inputs"] == [0]
     assert 'class="pin-negation"' in render_cfc_svg(summary.pous[0])
+
+
+def test_cfc_r_trig_operator_pin2_and_straight_alignment() -> None:
+    """Operator box (AND with empty pin labels) wires IN2 to pin 1, aligns row 0 straight, and places T-junction."""
+    items = [
+        {
+            "_type": CFC_TYPE_INPUT_ELEMENT, "Id": 1, "Bounds": "2,1,0,0",
+            "Text": {"Text": "aux_mem"}, "Output": {"Id": 10},
+        },
+        {"_type": CFC_TYPE_INPUT_ELEMENT, "Id": 2, "Bounds": "2,3,0,0", "Text": {"Text": "CLK"}, "Output": {"Id": 11}},
+        {
+            "_type": CFC_TYPE_BOX_ELEMENT,
+            "Id": 3,
+            "Bounds": "14,0,0,0",
+            "KindOfCall": "Operator",
+            "Inputs": {"InnerList": [{"Id": 20, "Negated": True}, {"Id": 21}]},
+            "Outputs": {"InnerList": [{"Id": 22}]},
+            "Texts": {"InnerList": [{"Text": ""}, {"Text": ""}, {"Text": ""}, {"Text": "AND"}]},
+        },
+        {"_type": CFC_TYPE_OUTPUT_ELEMENT, "Id": 4, "Bounds": "26,1,0,0", "Text": {"Text": "Q"}, "Input": {"Id": 30}},
+        {
+            "_type": CFC_TYPE_OUTPUT_ELEMENT, "Id": 5, "Bounds": "26,3,0,0",
+            "Text": {"Text": "aux_mem"}, "Input": {"Id": 31},
+        },
+        {"_type": CFC_TYPE_CONNECTION, "SourcePinId": 10, "DestPinId": 20},
+        {"_type": CFC_TYPE_CONNECTION, "SourcePinId": 11, "DestPinId": 21},
+        {"_type": CFC_TYPE_CONNECTION, "SourcePinId": 22, "DestPinId": 30},
+        {"_type": CFC_TYPE_CONNECTION, "SourcePinId": 11, "DestPinId": 31},
+    ]
+    graph = v3_cfc.decode_cfc({"Items": {"InnerList": items}})
+    pou = PouInfo(name="CFC_R_TRIG", pou_type="function", language="CFC", cfc=graph)
+    svg = render_cfc_svg(pou)
+    polylines = _parse_polylines(svg)
+    assert len(polylines) == 4
+    # Wire 0 (aux_mem -> AND.IN1) and Wire 2 (AND.OUT1 -> Q) are straight horizontal lines
+    assert len(polylines[0]) == 2 and abs(polylines[0][0][1] - polylines[0][1][1]) < 0.5
+    assert len(polylines[2]) == 2 and abs(polylines[2][0][1] - polylines[2][1][1]) < 0.5
+    # Wire 1 (CLK -> AND.IN2) lands on pin 1 (24px below pin 0), NOT pin 0!
+    pin0_y = polylines[0][1][1]
+    pin1_y = polylines[1][-1][1]
+    assert abs(pin1_y - (pin0_y + 24.0)) < 0.5
+    # Junction dot sits at the actual branch split X of Wire 1
+    root = ET.fromstring(svg)
+    ns = {"s": "http://www.w3.org/2000/svg"}
+    junc = [c for c in root.findall(".//s:circle", ns) if c.attrib.get("class") == "wire-junction"]
+    assert len(junc) == 1
+    assert abs(float(junc[0].attrib["cx"]) - polylines[1][2][0]) < 0.5

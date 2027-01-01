@@ -9,6 +9,7 @@ by the CFC decoders.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from ..ir.graphs import IdSequencer, iter_pou_nodes
@@ -73,6 +74,7 @@ def _element(kind: str, rec: dict[str, Any], w: float, h: float) -> dict[str, An
         "h": h,
         "label": str(rec.get("expression") or rec.get("typeName") or ""),
         "sub": str(rec.get("instanceName") or ""),
+        "call_type": str(rec.get("callType") or ""),
         "inputs": list(rec.get("inputs") or []),
         "outputs": list(rec.get("outputs") or []),
         "negated_inputs": {int(i) for i in (rec.get("negated_inputs") or [])},
@@ -98,14 +100,31 @@ def _resolve_var_overlaps(els: dict[str, dict[str, Any]]) -> None:
         placed.append(cur)
 
 
+_ANON_IN_RE = re.compile(r"^IN(\d+)$", re.IGNORECASE)
+_ANON_OUT_RE = re.compile(r"^OUT(\d+)$", re.IGNORECASE)
+
+
+def _is_operator_block(el: dict[str, Any]) -> bool:
+    """True for anonymous operator blocks (AND/OR/ADD/...) with no instance-name row."""
+    if el.get("call_type", "").lower() == "operator":
+        return True
+    ins = el.get("inputs") or []
+    return not el.get("sub") and bool(ins) and all(not str(p).strip() for p in ins)
+
+
 def _pin_point(el: dict[str, Any], pin: Any, *, out: bool) -> tuple[float, float]:
-    """Screen coordinate of an element pin (falls back to the first pin row)."""
+    """Screen coordinate of an element pin (supports anonymous IN1/IN2/OUT1 pins)."""
     if el["kind"] == "block":
         names = el["outputs"] if out else el["inputs"]
-        try:
-            i = names.index(pin)
-        except (ValueError, TypeError):
-            i = 0
+        pin_s = str(pin or "")
+        i = 0
+        if pin_s and pin_s in names:
+            i = names.index(pin_s)
+        else:
+            m = (_ANON_OUT_RE if out else _ANON_IN_RE).match(pin_s)
+            if m:
+                idx = int(m.group(1)) - 1
+                i = max(0, min(idx, max(0, len(names) - 1)))
         py = el["sy"] + PIN_TOP + PIN_H / 2 + i * PIN_H
         return (el["sx"] + el["w"], py) if out else (el["sx"], py)
     if el["kind"] == "in" and out:
@@ -229,12 +248,12 @@ def render_cfc_svg(pou: PouInfo) -> str:
         # CODESYS V3 grid bounds place row 0 above the block header (instance-name row),
         # row 1 on the header, and row 2+ on pins; center vars inside their grid row.
         var_y_pad = (ROW_H - VAR_H) / 2.0 if is_grid else 0.0
-        block_y_off = ROW_H if is_grid else 0.0
         for e in els.values():
             e["sx"] = LEFT_OFFSET + (e["pos"][0] - min_x) * scale_x
             base_y = TOP_OFFSET + (e["pos"][1] - min_y) * scale_y
             if e["kind"] == "block":
-                e["sy"] = base_y + block_y_off
+                y_off = 0.0 if (not is_grid or _is_operator_block(e)) else ROW_H
+                e["sy"] = base_y + y_off
             else:
                 e["sy"] = base_y + var_y_pad
         _resolve_var_overlaps(els)
@@ -262,18 +281,32 @@ def render_cfc_svg(pou: PouInfo) -> str:
         wire_items.append((w, src, dst, x1, y1, x2, y2))
 
     channels = _assign_wire_channels(wire_items)
+    fanout_splits: dict[tuple[float, float], list[float]] = {}
+    fanout_has_flat: set[tuple[float, float]] = set()
     for idx, (w, src, dst, x1, y1, x2, y2) in enumerate(wire_items):
         pts = _wire_points(src, dst, x1, y1, x2, y2, mx_override=channels.get(idx))
         wid = str(w.get("wire_id") or "")
         body.append(polyline(pts, stroke=STRUCTURE, sw=1.4, extra=sim_attrs(wire_id=wid)))
+        key = (round(x1, 1), round(y1, 1))
+        if len(pts) == 2:
+            fanout_has_flat.add(key)
+        elif len(pts) >= 4 and abs(pts[2][1] - y1) <= 1.0:
+            fanout_splits.setdefault(key, []).append(pts[2][0])
 
     for (x1, y1), count in fanout_counts.items():
         if count >= 2:
-            jx = x1 + STUB
-            body.append(
-                f'<circle cx="{jx:.1f}" cy="{y1:.1f}" r="2.5" '
-                f'fill="{STRUCTURE}" class="wire-junction"/>'
-            )
+            splits = sorted({round(x, 1) for x in fanout_splits.get((x1, y1), [])})
+            if not splits:
+                jxs = [x1 + STUB]
+            elif (x1, y1) in fanout_has_flat or len(splits) == 1:
+                jxs = splits
+            else:
+                jxs = splits[:-1]
+            for jx in jxs:
+                body.append(
+                    f'<circle cx="{jx:.1f}" cy="{y1:.1f}" r="2.5" '
+                    f'fill="{STRUCTURE}" class="wire-junction"/>'
+                )
 
     vseq = IdSequencer(pou.name)
     for lid in sorted(els):
