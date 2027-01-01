@@ -34,6 +34,7 @@ from .svg_common import (
 ROW_H = 24.0
 VAR_H = 20.0
 VAR_GAP = 4.0
+VAR_BLOCK_GAP = 36.0
 HDR_H = ROW_H
 PIN_H = ROW_H
 PIN_TOP = HDR_H
@@ -84,6 +85,26 @@ def _element(kind: str, rec: dict[str, Any], w: float, h: float) -> dict[str, An
         "sx": 0.0,
         "sy": 0.0,
     }
+
+
+def _resolve_block_var_overlaps(els: dict[str, dict[str, Any]]) -> None:
+    """Push in/out variable boxes out from behind overlapping CFC blocks."""
+    blocks = sorted((e for e in els.values() if e["kind"] == "block"), key=lambda b: b["sx"])
+    for e in els.values():
+        if e["kind"] not in ("in", "out"):
+            continue
+        is_in = e["kind"] == "in"
+        for b in reversed(blocks) if is_in else blocks:
+            if not (e["sy"] < b["sy"] + b["h"] - 2.0 and e["sy"] + e["h"] > b["sy"] + 2.0):
+                continue
+            if is_in and e["sx"] < b["sx"] + b["w"] - 2.0 and e["sx"] + e["w"] + STUB > b["sx"]:
+                e["sx"] = min(e["sx"], b["sx"] - e["w"] - VAR_BLOCK_GAP)
+            elif not is_in and e["sx"] < b["sx"] + b["w"] + STUB and e["sx"] + e["w"] > b["sx"] + 2.0:
+                e["sx"] = max(e["sx"], b["sx"] + b["w"] + VAR_BLOCK_GAP)
+    shift = LEFT_OFFSET - min((e["sx"] for e in els.values()), default=LEFT_OFFSET)
+    if shift > 0.0:
+        for e in els.values():
+            e["sx"] += shift
 
 
 def _resolve_var_overlaps(els: dict[str, dict[str, Any]]) -> None:
@@ -256,6 +277,7 @@ def render_cfc_svg(pou: PouInfo) -> str:
                 e["sy"] = base_y + y_off
             else:
                 e["sy"] = base_y + var_y_pad
+        _resolve_block_var_overlaps(els)
         _resolve_var_overlaps(els)
 
     max_right = max((e["sx"] + e["w"] for e in els.values()), default=640.0)

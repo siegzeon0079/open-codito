@@ -239,3 +239,93 @@ def test_cfc_r_trig_operator_pin2_and_straight_alignment() -> None:
     junc = [c for c in root.findall(".//s:circle", ns) if c.attrib.get("class") == "wire-junction"]
     assert len(junc) == 1
     assert abs(float(junc[0].attrib["cx"]) - polylines[1][2][0]) < 0.5
+
+
+def test_cfc_pin_attached_invar_shifts_left_of_block() -> None:
+    """Pin-attached V3 CFC inVariables sharing Bounds.x with their target block shift left with straight wires."""
+    pou = PouInfo(
+        name="CAMonline",
+        pou_type="program",
+        language="CFC",
+        cfc={
+            "blocks": [
+                {
+                    "localId": "63",
+                    "typeName": "MC_MoveVelocity",
+                    "instanceName": "v_1",
+                    "callType": "FunctionBlock",
+                    "pos": (70, 2),
+                    "inputs": ["Execute", "Velocity", "Acceleration", "Deceleration", "Direction", "Axis"],
+                    "outputs": ["InVelocity", "CommandAborted", "Error", "ErrorID"],
+                },
+                {
+                    "localId": "37",
+                    "typeName": "AND",
+                    "instanceName": "",
+                    "callType": "Operator",
+                    "pos": (50, 6),
+                    "inputs": ["", ""],
+                    "outputs": [""],
+                    "negated_inputs": [1],
+                },
+            ],
+            "inVariables": [
+                {"localId": "236", "expression": "1000", "pos": (70, 6)},
+                {"localId": "238", "expression": "1000", "pos": (70, 7)},
+                {"localId": "258", "expression": "Drive1", "pos": (70, 9)},
+                {"localId": "248", "expression": "bInit", "pos": (50, 9)},
+            ],
+            "outVariables": [],
+            "wires": [
+                {"from_id": "236", "from_pin": "1000", "to_id": "63", "to_pin": "Acceleration", "wire_id": "w1"},
+                {"from_id": "238", "from_pin": "1000", "to_id": "63", "to_pin": "Deceleration", "wire_id": "w2"},
+                {"from_id": "258", "from_pin": "Drive1", "to_id": "63", "to_pin": "Axis", "wire_id": "w3"},
+                {"from_id": "248", "from_pin": "bInit", "to_id": "37", "to_pin": "IN2", "wire_id": "w4"},
+            ],
+            "comments": [],
+        },
+    )
+    svg = render_cfc_svg(pou)
+    polylines = _parse_polylines(svg)
+    assert len(polylines) == 4
+    # First 3 wires (1000, 1000, Drive1 -> v_1) are straight left-to-right horizontal lines, not wrap-around loops
+    for pts in polylines[:3]:
+        assert len(pts) == 2
+        assert pts[0][0] < pts[1][0]
+        assert abs(pts[0][1] - pts[1][1]) < 0.5
+    # bInit sits below AND (no vertical overlap), so it stays aligned under AND with its wrap-around feedback loop
+    assert len(polylines[3]) == 6
+
+
+def test_cfc_pin_attached_invar_at_left_edge_stays_in_bounds() -> None:
+    """When a pin-attached inVariable is pushed left of a block at min_x, the sheet shifts right to avoid clipping."""
+    pou = PouInfo(
+        name="LeftEdge",
+        pou_type="program",
+        language="CFC",
+        cfc={
+            "blocks": [
+                {
+                    "localId": "10",
+                    "typeName": "SMC_CAMVisu",
+                    "instanceName": "cv",
+                    "callType": "FunctionBlock",
+                    "pos": (0, 0),
+                    "inputs": ["CE"],
+                    "outputs": [],
+                },
+            ],
+            "inVariables": [{"localId": "11", "expression": "ce", "pos": (0, 2)}],
+            "outVariables": [],
+            "wires": [{"from_id": "11", "from_pin": "ce", "to_id": "10", "to_pin": "CE", "wire_id": "w1"}],
+            "comments": [],
+        },
+    )
+    svg = render_cfc_svg(pou)
+    root = ET.fromstring(svg)
+    ns = {"s": "http://www.w3.org/2000/svg"}
+    rect_xs = [float(r.attrib["x"]) for r in root.findall(".//s:g/s:rect", ns) if "x" in r.attrib]
+    assert min(rect_xs) >= 31.5
+    polylines = _parse_polylines(svg)
+    assert len(polylines) == 1 and len(polylines[0]) == 2
+    assert polylines[0][0][0] < polylines[0][1][0]
