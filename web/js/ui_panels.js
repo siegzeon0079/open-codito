@@ -4,7 +4,7 @@
  * createElement, so untrusted project data can never inject markup.
  */
 
-import { formatPouStText } from "./ui_st_views.js";
+import { formatPouIlText, formatPouStText, isIlPou } from "./ui_st_views.js";
 
 function el(tag, cls, text) {
     const node = document.createElement(tag);
@@ -35,11 +35,8 @@ export function renderEmpty(container, message) {
     container.appendChild(el("p", "empty-state", message));
 }
 
-const ST_KEYWORDS = [
-    "IF", "THEN", "ELSIF", "ELSE", "END_IF", "CASE", "OF", "END_CASE",
-    "FOR", "TO", "BY", "DO", "END_FOR", "WHILE", "END_WHILE", "REPEAT",
-    "UNTIL", "END_REPEAT", "RETURN", "EXIT", "AND", "OR", "XOR", "NOT",
-    "MOD", "VAR", "VAR_INPUT", "VAR_OUTPUT", "VAR_IN_OUT", "VAR_TEMP",
+const DECL_KEYWORDS = [
+    "VAR", "VAR_INPUT", "VAR_OUTPUT", "VAR_IN_OUT", "VAR_TEMP",
     "VAR_GLOBAL", "CONSTANT", "END_VAR", "PROGRAM", "FUNCTION_BLOCK",
     "FUNCTION", "END_PROGRAM", "END_FUNCTION_BLOCK", "END_FUNCTION",
     "METHOD", "END_METHOD", "PROPERTY", "END_PROPERTY", "INTERFACE",
@@ -47,26 +44,43 @@ const ST_KEYWORDS = [
     "IMPLEMENTS", "EXTENDS", "STRUCT", "END_STRUCT", "TYPE", "END_TYPE",
 ];
 
-const ST_TOKEN_RE = new RegExp(
+const ST_KEYWORDS = [
+    "IF", "THEN", "ELSIF", "ELSE", "END_IF", "CASE", "OF", "END_CASE",
+    "FOR", "TO", "BY", "DO", "END_FOR", "WHILE", "END_WHILE", "REPEAT",
+    "UNTIL", "END_REPEAT", "RETURN", "EXIT", "AND", "OR", "XOR", "NOT",
+    "MOD", ...DECL_KEYWORDS,
+];
+
+const IL_KEYWORDS = [
+    "LD", "LDN", "ST", "STN", "S", "R", "AND", "ANDN", "OR", "ORN", "XOR",
+    "XORN", "NOT", "ADD", "SUB", "MUL", "DIV", "MOD", "EQ", "NE", "GT", "GE",
+    "LT", "LE", "CAL", "CALC", "CALCN", "JMP", "JMPC", "JMPCN", "RET", "RETC",
+    "RETCN", ...DECL_KEYWORDS,
+];
+
+const makeTokenRe = (kws) => new RegExp(
     [
         "(\\(\\*[\\s\\S]*?\\*\\)|\\/\\/[^\\n]*)",
         "('(?:''|[^'])*'|\"(?:\"\"|[^\"])*\")",
-        `\\b(${ST_KEYWORDS.join("|")})\\b`,
+        `\\b(${kws.join("|")})\\b`,
         "(\\bTRUE\\b|\\bFALSE\\b|\\bTIME#[^\\s;,)]+|\\bT#[^\\s;,)]+|\\b16#[0-9A-Fa-f_]+|\\b\\d+(?:\\.\\d+)?\\b)",
         "(:=|=>|<=|>=|<>)",
     ].join("|"),
     "gi"
 );
 
-function appendHighlightedSt(pre, source) {
+const ST_TOKEN_RE = makeTokenRe(ST_KEYWORDS);
+const IL_TOKEN_RE = makeTokenRe(IL_KEYWORDS);
+
+function appendHighlightedSt(pre, source, tokenRe = ST_TOKEN_RE) {
     let last = 0;
-    ST_TOKEN_RE.lastIndex = 0;
+    tokenRe.lastIndex = 0;
     let m;
-    while ((m = ST_TOKEN_RE.exec(source)) !== null) {
+    while ((m = tokenRe.exec(source)) !== null) {
         if (m.index > last) pre.appendChild(document.createTextNode(source.slice(last, m.index)));
         const cls = m[1] ? "st-cmt" : m[2] ? "st-str" : m[3] ? "st-kw" : m[4] ? "st-num" : "st-op";
         pre.appendChild(el("span", cls, m[0]));
-        last = ST_TOKEN_RE.lastIndex;
+        last = tokenRe.lastIndex;
     }
     if (last < source.length) pre.appendChild(document.createTextNode(source.slice(last)));
 }
@@ -82,24 +96,27 @@ function downloadSt(source, filename) {
     setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
-export function renderStPanel(container, pou, overrideCode) {
+export function renderStPanel(container, pou, overrideCode, viewLang) {
     container.textContent = "";
     if (!pou) {
         container.appendChild(el("p", "empty-state", "Select a POU in the project tree."));
         return;
     }
     const isOverride = typeof overrideCode === "string" && overrideCode.trim().length > 0;
-    const code = isOverride ? overrideCode : formatPouStText(pou);
-    const isDeclOnly = !isOverride && !(pou.st_code && pou.st_code.trim()) && Boolean(pou.raw_decl && pou.raw_decl.trim());
+    const asIl = viewLang === "il" || (!isOverride && isIlPou(pou));
+    const code = isOverride ? overrideCode : (asIl ? formatPouIlText(pou) : formatPouStText(pou));
+    const isDeclOnly = !isOverride && !asIl && !(pou.st_code && pou.st_code.trim()) && Boolean(pou.raw_decl && pou.raw_decl.trim());
     if (code && code.trim()) {
         const lineCount = code.split(/\r?\n/).length;
         const card = el("article", "rung-card");
         const head = el("div", "rung-head");
         const title = isOverride
             ? `Structured Text (lowered from ${pou.language || "NWL"}, ${lineCount} lines)`
-            : isDeclOnly
-                ? `Declaration (${lineCount} lines)`
-                : `Structured Text Source (${lineCount} lines)`;
+            : asIl
+                ? `Instruction List Source (${lineCount} lines)`
+                : isDeclOnly
+                    ? `Declaration (${lineCount} lines)`
+                    : `Structured Text Source (${lineCount} lines)`;
         head.appendChild(el("strong", "", title));
         const actions = el("div", "st-actions");
         const copyBtn = el("button", "btn", "Copy");
@@ -116,14 +133,15 @@ export function renderStPanel(container, pou, overrideCode) {
                 setTimeout(() => { copyBtn.textContent = prev; copyBtn.disabled = false; }, 1500);
             }
         });
-        const dlBtn = el("button", "btn btn-primary", "Download .st");
+        const ext = asIl ? "il" : "st";
+        const dlBtn = el("button", "btn btn-primary", `Download .${ext}`);
         dlBtn.type = "button";
-        dlBtn.addEventListener("click", () => downloadSt(code, `${pou.name || "pou"}.st`));
+        dlBtn.addEventListener("click", () => downloadSt(code, `${pou.name || "pou"}.${ext}`));
         actions.appendChild(copyBtn);
         actions.appendChild(dlBtn);
         head.appendChild(actions);
         const pre = el("pre", "st-code");
-        appendHighlightedSt(pre, code);
+        appendHighlightedSt(pre, code, asIl ? IL_TOKEN_RE : ST_TOKEN_RE);
         card.appendChild(head);
         card.appendChild(pre);
         container.appendChild(card);

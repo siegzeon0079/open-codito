@@ -5,6 +5,19 @@ const ST_MODES = new Set(["st", "cfg", "flow"]);
 const isNwlPou = (pou) => Boolean(pou && pou.nwl && pou.nwl.network_details && pou.nwl.network_details.length);
 const isCfcPou = (pou) => Boolean(pou && !isNwlPou(pou) && pou.cfc && ((pou.cfc.blocks || []).length || (pou.cfc.wires || []).length));
 
+export const isIlPou = (pou) => Boolean(pou && (pou.language || "").toUpperCase() === "IL");
+
+export function formatPouIlText(pou) {
+    if (!pou) return "";
+    const decl = (pou.raw_decl || "").trimEnd();
+    const rawBody = (pou.il_code && pou.il_code.trim()) ? pou.il_code : (pou.st_code || "");
+    const body = rawBody.split(/\r?\n/).filter((l) => l.trim() !== "_IL_BODY").join("\n").trimEnd();
+    if (decl && body) {
+        return body.trimStart().startsWith(decl.trim()) ? body : `${decl}\n\n${body}`;
+    }
+    return body || decl || "";
+}
+
 export function formatPouStText(pou) {
     if (!pou) return "";
     const decl = (pou.raw_decl || "").trimEnd();
@@ -15,6 +28,8 @@ export function formatPouStText(pou) {
     return body || decl || "";
 }
 
+export const formatPouSourceText = (pou) => (isIlPou(pou) ? formatPouIlText(pou) : formatPouStText(pou));
+
 export function isStPou(pou) {
     if (!pou || isNwlPou(pou) || pou.sfc || isCfcPou(pou)) return false;
     if ((pou.language || "").toUpperCase() !== "ST") return false;
@@ -24,6 +39,17 @@ export function isStPou(pou) {
 export function effectiveStView(projectIndex, pou, pouOverrides) {
     const ov = pouOverrides && pouOverrides[`${projectIndex}:${pou.name}`];
     return ST_MODES.has(ov) ? ov : "st";
+}
+
+export function syncNwlViewButtons(pouViewSeg, pou, mode, supportsFlow) {
+    pouViewSeg.classList.remove("is-st-mode");
+    const isIl = isIlPou(pou);
+    const isCfc = isCfcPou(pou);
+    pouViewSeg.querySelectorAll("[data-pou-view]").forEach((b) => {
+        const v = b.dataset.pouView;
+        b.hidden = isCfc ? (v !== "cfc" && v !== "st") : (v === "cfc" || v === "cfg" || (v === "flow" && !supportsFlow) || (v === "il" && !isIl));
+        b.classList.toggle("active", v === mode);
+    });
 }
 
 export function syncStViewButtons(pouViewSeg, mode) {

@@ -15,7 +15,7 @@ import {
 import { renderRungCards, renderSfcCard } from "./ui_rungs.js";
 import { applyI18n } from "./i18n.js";
 import { handleExportSelection } from "./export_bundle.js";
-import { effectiveStView, isStPou, renderStView, syncStViewButtons } from "./ui_st_views.js";
+import { effectiveStView, isIlPou, isStPou, renderStView, syncNwlViewButtons, syncStViewButtons } from "./ui_st_views.js";
 
 const PREFS = "open-codito-";
 const DEMOS = { packaging: "packaging_line.export", starter: "motor_starter_ld.export", conveyor: "conveyor_demo.xml", pump: "pump_station.exp" };
@@ -101,7 +101,8 @@ function effectiveView(projectIndex, pou) {
     if (ov && (ov !== "flow" || hasFbdTree(pou))) return ov;
     if (isCfcPou(pou)) return state.bulkView === "st" ? "st" : "cfc";
     if (state.bulkView !== "auto") return state.bulkView;
-    return (pou.language || "").toUpperCase() === "FBD" ? "fbd" : "lad";
+    const lang = (pou.language || "").toUpperCase();
+    return lang === "IL" ? "il" : lang === "FBD" ? "fbd" : "lad";
 }
 
 function syncPaneHeader() {
@@ -135,14 +136,7 @@ function syncPaneHeader() {
     if (st) {
         syncStViewButtons(els.pouViewSeg, effectiveStView(state.activeProjectIndex, p, state.pouOverrides));
     } else if (nwl || cfc) {
-        els.pouViewSeg.classList.remove("is-st-mode");
-        const mode = effectiveView(state.activeProjectIndex, p);
-        const supportsFlow = nwl && hasFbdTree(p);
-        els.pouViewSeg.querySelectorAll("[data-pou-view]").forEach((b) => {
-            const v = b.dataset.pouView;
-            b.hidden = cfc ? (v !== "cfc" && v !== "st") : (v === "cfc" || v === "cfg" || (v === "flow" && !supportsFlow));
-            b.classList.toggle("active", v === mode);
-        });
+        syncNwlViewButtons(els.pouViewSeg, p, effectiveView(state.activeProjectIndex, p), nwl && hasFbdTree(p));
     } else {
         els.pouViewSeg.classList.remove("is-st-mode");
     }
@@ -321,11 +315,14 @@ async function selectPou(projectIndex, pou) {
     markSelectedTreeItem(els.tree, projectIndex, pou.name);
     const isNwl = isNwlPou(pou);
     const isSfc = !isNwl && Boolean(pou.sfc);
-    const isSt = !isNwl && !isSfc && !pou.cfc && Boolean(pou.st_code && pou.st_code.trim());
+    const isSt = !isNwl && !isSfc && !pou.cfc && !isIlPou(pou) && Boolean(pou.st_code && pou.st_code.trim());
     if (isNwl) {
         const mode = effectiveView(projectIndex, pou);
         try {
-            if (mode === "st") {
+            if (mode === "il") {
+                setPouView("st");
+                renderStPanel(els.stView, pou, null, "il");
+            } else if (mode === "st") {
                 const stCode = await bridge.pouSt(projectIndex, pou.name);
                 setPouView("st");
                 renderStPanel(els.stView, pou, stCode);

@@ -6,7 +6,7 @@
  * rasterizer, and self-contained offline HTML dossier generator.
  */
 
-import { formatPouStText, getActiveStSvgText } from "./ui_st_views.js";
+import { formatPouSourceText, getActiveStSvgText, isIlPou } from "./ui_st_views.js";
 
 const _VAR_RE = /var\(\s*(--[a-zA-Z0-9-]+)\s*(?:,\s*([^)]+))?\)/g;
 const _ENC = new TextEncoder();
@@ -251,12 +251,13 @@ async function collectStSources(state, bridge) {
         const proj = projects[pi];
         const prefix = projects.length > 1 ? `${safeName(proj.source, `project_${pi}`)}/` : "";
         for (const pou of (proj.pous || [])) {
-            let code = (pou.nwl || pou.cfc) ? "" : formatPouStText(pou);
+            let code = isIlPou(pou) ? formatPouSourceText(pou) : ((pou.nwl || pou.cfc) ? "" : formatPouSourceText(pou));
             if (!code && (pou.nwl || pou.cfc)) {
                 try { code = (await bridge.pouSt(pi, pou.name)) || ""; } catch (_) { code = ""; }
             }
             if (code && code.trim()) {
-                out.push({ name: `st/${prefix}${safeName(pou.name, "pou")}.st`, data: code });
+                const ext = isIlPou(pou) ? "il" : "st";
+                out.push({ name: `${ext}/${prefix}${safeName(pou.name, "pou")}.${ext}`, data: code });
             }
         }
     }
@@ -297,7 +298,7 @@ export function buildDossierHtml(state, byPou = new Map(), deviceSvgs = []) {
                 const svg = byPou.get(`${pi}:${pou.name}`);
                 parts.push(`<div class="card"><h3>${escHtml(pou.name)} <span class="meta">(${escHtml(pou.pou_type || "POU")} · ${escHtml(pou.language || "-")})</span></h3>`);
                 if (svg) parts.push(`<div class="svg-box">${svg}</div>`);
-                const stText = formatPouStText(pou);
+                const stText = formatPouSourceText(pou);
                 if (stText) parts.push(`<pre>${escHtml(stText)}</pre>`);
                 parts.push(`</div>`);
             });
