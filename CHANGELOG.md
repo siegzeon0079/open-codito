@@ -6,6 +6,37 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-31
+
+### Fixed — Official Corpus Audit Gaps (`Part A` & `Part B`)
+
+- **Part A — V3 Graphical, OOP & Device Coverage (`88aa1be`):**
+  - Decoded V3 SFC step action (`700a583f`) and entry action (`a6b08bd8`)
+    attributes on `SFC_TYPE_STEP` nodes alongside `f1db7f6f` child nodes.
+  - Added standalone V3 `Transition` child POUs (`a10c6218-cb94-436f-91c6-e1652575253d`)
+    to `V3_OOP_KIND_MAP` and `zip_members.py`.
+  - Decoded 5 additional CFC element GUIDs in `v3/cfc.py` (with pin
+    resolution and native `.export` parity).
+  - Added NVL GVL GUID (`722bc402-...`) to `V3_GVL_TYPE_GUIDS`, populated
+    V3 `meta["devices"]` (and updated `svg_device_tree.py`), and surfaced
+    task `Core` metadata.
+  - Silenced false-positive SP13-downgrade recovery warnings on blank-by-definition
+    `InterfaceProperty` accessors (`28747452-...`).
+- **Part B — Wire Deserialization, PLCopen XML, ST/Decl & FBD Contract (`089c5f0`):**
+  - Fixed `0x28092002` wire type `0x0c` in `v3/wire.py` from 4-byte `<f`
+    to 2-byte `<H`, eliminating all 5 V3 deserialization failures
+    (`OPC UA PubSub SL Example` CFC POUs + `AWS IoT Core` `Library Manager`).
+  - Extracted project-level PLCopen `<addData>` GVLs and DUTs via
+    `xml/plcopen_project.py`.
+  - Hardened ST lexer/parser (`st/lexer.py`, `st/parser.py`, `st/cfg.py`,
+    `st/to_fbd_tree.py`) for compiler pragmas (`{attribute}`, `{IF ...}`,
+    `{region}`, etc.), `REPEAT ... UNTIL`, `REF=`, postfix `^`, and
+    leading-dot `.Ident` member access.
+  - Hardened `iec_decl.py` for `AT %...` I/O addresses, `CONSTANT`/`RETAIN`/
+    `PERSISTENT` qualifiers, `VAR_STAT`, and multi-line comments.
+  - Unified `render_fbd_svg` / `render_fbd_flow_svg` to accept both
+    `dict` and `PouInfo` inputs.
+
 ## [0.5.0] - 2026-12-31
 
 ### Added — OOP Child POUs, PLCopen LD/FBD, First-Class IL & LD2/SFC Parity (`CD3.27`–`CD3.30`)

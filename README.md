@@ -6,7 +6,7 @@ Clean-room, pure-stdlib offline inspector and ISA-101.01 visualizer for CODESYS 
 
 English | [Español](README.es.md)
 
-[![Version](https://img.shields.io/badge/version-v0.5.0-2563EB)](https://github.com/siegzeon0079/open-codito/releases/tag/v0.5.0)
+[![Version](https://img.shields.io/badge/version-v0.5.1-2563EB)](https://github.com/siegzeon0079/open-codito/releases/tag/v0.5.1)
 [![Python](https://img.shields.io/badge/python-%3E%3D3.11-3776AB)](https://www.python.org/)
 [![Dependencies](https://img.shields.io/badge/dependencies-zero%20(stdlib)-16A34A)](#supported-formats--features)
 [![License: MIT](https://img.shields.io/badge/license-MIT-0F172A)](LICENSE)
@@ -36,7 +36,7 @@ English | [Español](README.es.md)
 ```bash
 pip install -e . --no-build-isolation
 
-open-co3 --version                       # 0.5.0
+open-co3 --version                       # 0.5.1
 open-co3 <file_or_dir> [...]             # human-readable report
 open-co3 --json -o out.json <path>       # JSON payload (schema v0.1)
 open-co3 --nwl [POU_NAME] <path>         # LD/NWL topology dump
