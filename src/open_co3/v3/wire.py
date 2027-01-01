@@ -92,10 +92,14 @@ def read_value(
         return data[pos], pos + 1
     if wt == 0x03:
         return struct.unpack_from("<b", data, pos)[0], pos + 1
-    if wt in (0x04, 0x06):
+    if wt == 0x04:
         return struct.unpack_from("<h", data, pos)[0], pos + 2
-    if wt in (0x05, 0x07):
+    if wt == 0x05:
         return struct.unpack_from("<H", data, pos)[0], pos + 2
+    if wt == 0x06:
+        return struct.unpack_from("<d", data, pos)[0], pos + 8
+    if wt == 0x07:
+        return struct.unpack_from("<f", data, pos)[0], pos + 4
     if wt == 0x08:
         return struct.unpack_from("<i", data, pos)[0], pos + 4
     if wt == 0x09:
@@ -113,6 +117,9 @@ def read_value(
         return st.get(sid, f"#{sid}"), pos
     if wt == 0x0F:
         sc_id, pos = read_varint(data, pos)
+        if sc_id == 0:
+            # Schema id 0 is a null/empty inline-object sentinel, not a table entry.
+            return None, pos
         tguid, fields = schemas[sc_id]
         obj: dict[str, Any] = {"_type": tguid}
         for fname, fwt, ftname in fields:
