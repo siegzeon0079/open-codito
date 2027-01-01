@@ -42,10 +42,38 @@ def _badge(name: str, fallback: str = "DEV") -> str:
     return fallback
 
 
+def _device_paths(raw_devices: Any) -> list[str]:
+    """Normalize string paths or V3 ``{name, parent, ...}`` device records."""
+    if not isinstance(raw_devices, list):
+        return []
+    if not any(isinstance(d, dict) for d in raw_devices):
+        return [str(d) for d in raw_devices]
+    by_name = {
+        str(d.get("name") or ""): d for d in raw_devices if isinstance(d, dict)
+    }
+    paths: list[str] = []
+    for d in raw_devices:
+        if not isinstance(d, dict):
+            paths.append(str(d))
+            continue
+        name = str(d.get("name") or "")
+        if not name:
+            continue
+        parts = [name]
+        parent = str(d.get("parent") or "")
+        seen = {name}
+        while parent and parent in by_name and parent not in seen:
+            seen.add(parent)
+            parts.append(parent)
+            parent = str(by_name[parent].get("parent") or "")
+        paths.append("/".join(reversed(parts)))
+    return paths
+
+
 def _device_tree(summary: ProjectSummary) -> list[tuple[int, str, str, str]]:
     """Flatten device paths into ``(depth, name, full path, badge)`` rows."""
     tree: dict[str, Any] = {}
-    for path in summary.meta.get("devices") or []:
+    for path in _device_paths(summary.meta.get("devices")):
         node = tree
         for part in [p for p in str(path).split("/") if p]:
             node = node.setdefault(part, {})

@@ -13,8 +13,13 @@ from .guids import (
     CFC_TYPE_BOX_ELEMENT,
     CFC_TYPE_COMMENT,
     CFC_TYPE_CONNECTION,
+    CFC_TYPE_FUNCTION_ELEMENT,
     CFC_TYPE_INPUT_ELEMENT,
     CFC_TYPE_OUTPUT_ELEMENT,
+    CFC_TYPE_OUTPUT_ELEMENT_ALT,
+    CFC_TYPE_OUTPUT_ELEMENT_DYN,
+    CFC_TYPE_STRUCT_ELEMENT,
+    CFC_TYPE_TEXT_ELEMENT,
 )
 
 
@@ -49,7 +54,11 @@ def decode_cfc(impl: dict[str, Any]) -> dict[str, Any]:
                 pin_owner[int(out_pin["Id"])] = (lid, expr or "OUT")
             in_vars.append({"localId": lid, "expression": expr, "pos": pos})
 
-        elif t == CFC_TYPE_OUTPUT_ELEMENT:
+        elif t in (
+            CFC_TYPE_OUTPUT_ELEMENT,
+            CFC_TYPE_OUTPUT_ELEMENT_ALT,
+            CFC_TYPE_OUTPUT_ELEMENT_DYN,
+        ):
             expr = str((el.get("Text") or {}).get("Text") or "").strip()
             in_pin = el.get("Input") or {}
             if isinstance(in_pin, dict) and in_pin.get("Id") is not None:
@@ -73,11 +82,11 @@ def decode_cfc(impl: dict[str, Any]) -> dict[str, Any]:
 
             for i, pin in enumerate(in_pins):
                 if isinstance(pin, dict) and pin.get("Id") is not None:
-                    pname = in_names[i] if i < len(in_names) else f"IN{i + 1}"
+                    pname = in_names[i] if i < len(in_names) and in_names[i] else f"IN{i + 1}"
                     pin_owner[int(pin["Id"])] = (lid, pname)
             for i, pin in enumerate(out_pins):
                 if isinstance(pin, dict) and pin.get("Id") is not None:
-                    pname = out_names[i] if i < len(out_names) else f"OUT{i + 1}"
+                    pname = out_names[i] if i < len(out_names) and out_names[i] else f"OUT{i + 1}"
                     pin_owner[int(pin["Id"])] = (lid, pname)
 
             blocks.append(
@@ -93,10 +102,73 @@ def decode_cfc(impl: dict[str, Any]) -> dict[str, Any]:
                 }
             )
 
+        elif t == CFC_TYPE_FUNCTION_ELEMENT:
+            in_pins = (el.get("Inputs") or {}).get("InnerList") or []
+            out_pin = el.get("Output") or {}
+            texts = [
+                str(tx.get("Text") or "").strip()
+                for tx in ((el.get("Texts") or {}).get("InnerList") or [])
+                if isinstance(tx, dict)
+            ]
+            in_names = texts[: len(in_pins)]
+            rem = texts[len(in_pins) :]
+            type_name = rem[0] if rem else ""
+            inst_name = rem[1] if len(rem) >= 2 else ""
+            for i, pin in enumerate(in_pins):
+                if isinstance(pin, dict) and pin.get("Id") is not None:
+                    pname = in_names[i] if i < len(in_names) and in_names[i] else f"IN{i + 1}"
+                    pin_owner[int(pin["Id"])] = (lid, pname)
+            out_name = "OUT"
+            if isinstance(out_pin, dict) and out_pin.get("Id") is not None:
+                pin_owner[int(out_pin["Id"])] = (lid, out_name)
+            blocks.append(
+                {
+                    "localId": lid,
+                    "typeName": type_name,
+                    "instanceName": inst_name,
+                    "callType": str(el.get("KindOfCall") or ""),
+                    "enEno": bool(el.get("EnEno")),
+                    "pos": pos,
+                    "inputs": in_names,
+                    "outputs": [out_name],
+                }
+            )
+
+        elif t == CFC_TYPE_STRUCT_ELEMENT:
+            in_pin = el.get("Input") or {}
+            out_pins = (el.get("Outputs") or {}).get("InnerList") or []
+            texts = [
+                str(tx.get("Text") or "").strip()
+                for tx in ((el.get("Texts") or {}).get("InnerList") or [])
+                if isinstance(tx, dict)
+            ]
+            type_name = texts[0] if texts else ""
+            out_names = texts[1:]
+            if isinstance(in_pin, dict) and in_pin.get("Id") is not None:
+                pin_owner[int(in_pin["Id"])] = (lid, "IN")
+            resolved_out: list[str] = []
+            for i, pin in enumerate(out_pins):
+                pname = out_names[i] if i < len(out_names) and out_names[i] else f"OUT{i + 1}"
+                resolved_out.append(pname)
+                if isinstance(pin, dict) and pin.get("Id") is not None:
+                    pin_owner[int(pin["Id"])] = (lid, pname)
+            blocks.append(
+                {
+                    "localId": lid,
+                    "typeName": type_name,
+                    "instanceName": "",
+                    "callType": str(el.get("KindOfCall") or ""),
+                    "enEno": bool(el.get("EnEno")),
+                    "pos": pos,
+                    "inputs": ["IN"],
+                    "outputs": resolved_out,
+                }
+            )
+
         elif t == CFC_TYPE_CONNECTION:
             raw_conns.append(el)
 
-        elif t == CFC_TYPE_COMMENT:
+        elif t in (CFC_TYPE_COMMENT, CFC_TYPE_TEXT_ELEMENT):
             txt = str((el.get("Text") or {}).get("Text") or "").strip()
             if txt:
                 comments.append(txt)

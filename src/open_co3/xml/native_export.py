@@ -27,6 +27,7 @@ from ..v3.guids import (
     V3_TYPE_PROP_ACCESSOR,
     V3_TYPE_PROPERTY,
     V3_TYPE_TASK,
+    V3_TYPE_TRANSITION,
     V3_TYPE_VISU,
 )
 from .export_bodies import decode_graph_body
@@ -132,11 +133,12 @@ def _build_export_member(
             parent_pou=parent_name,
             member_kind="Method",
         )
-    if tguid == V3_TYPE_ACTION:
+    if tguid in (V3_TYPE_ACTION, V3_TYPE_TRANSITION):
+        is_transition = tguid == V3_TYPE_TRANSITION
         lang, st_code, sfc, cfc, nwl = _decode_impl(impl, emb)
         return PouInfo(
             name=_qualify(parent_name, name),
-            pou_type="action",
+            pou_type="transition" if is_transition else "action",
             language=lang,
             variables=variables,
             st_code=st_code,
@@ -145,7 +147,7 @@ def _build_export_member(
             nwl=nwl,
             raw_decl=raw_decl,
             parent_pou=parent_name,
-            member_kind="Action",
+            member_kind="Transition" if is_transition else "Action",
         )
     if tguid == V3_TYPE_PROPERTY:
         is_itf = parent_type == V3_TYPE_INTERFACE

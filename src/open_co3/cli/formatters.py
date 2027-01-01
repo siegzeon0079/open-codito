@@ -49,8 +49,13 @@ def print_report(
             f"POUs={len(s.pous):2d} DUTs={len(s.duts):1d} GVLs={len(s.gvls):1d}({gvl_tags:2d}) "
             f"Tasks={len(s.tasks):1d} Libs={len(s.libraries):2d}"
         )
-        if s.meta.get("devices"):
-            print(f"       Devices: {', '.join(s.meta['devices'])}")
+        devices = s.meta.get("devices") or []
+        if devices:
+            names = [
+                str(d.get("name") or "") if isinstance(d, dict) else str(d)
+                for d in devices
+            ]
+            print(f"       Devices: {', '.join(n for n in names if n)}")
         if s.meta.get("oop_members"):
             okinds: dict[str, int] = {}
             for om in s.meta["oop_members"]:
@@ -65,9 +70,10 @@ def print_report(
             print(f"       Visus: {len(vnames)} ({vhead}{'...' if len(vnames) > 5 else ''}){gtl_txt}")
         for t in s.tasks:
             if s.format_kind == "v3_zip_project":
+                core = f" core={t.core}" if t.core else ""
                 print(
                     f"       Task {t.name:24s} ({t.kind or '-':10s} {t.interval or '-':8s} "
-                    f"prio={t.priority or '-'}) calls={t.calls}"
+                    f"prio={t.priority or '-'}{core}) calls={t.calls}"
                 )
         if s.format_kind == "v3_zip_compiled_lib":
             pinfo = s.meta.get("project_info") or {}

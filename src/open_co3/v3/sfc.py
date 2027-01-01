@@ -5,6 +5,9 @@ from __future__ import annotations
 from typing import Any
 
 from .guids import (
+    SFC_ATTR_ACTION_PREFIX,
+    SFC_ATTR_ENTRY_ACTION_PREFIX,
+    SFC_ATTR_EXIT_ACTION_PREFIX,
     SFC_ATTR_INITIAL_PREFIX,
     SFC_ATTR_NAME_PREFIX,
     SFC_ATTR_QUALIFIER_PREFIX,
@@ -13,6 +16,12 @@ from .guids import (
     SFC_TYPE_STEP,
     SFC_TYPE_STEP_ACTION,
     SFC_TYPE_TRANSITION,
+)
+
+_STEP_ACTION_ATTRS = (
+    (SFC_ATTR_ACTION_PREFIX, "N"),
+    (SFC_ATTR_ENTRY_ACTION_PREFIX, "E"),
+    (SFC_ATTR_EXIT_ACTION_PREFIX, "X"),
 )
 
 
@@ -40,6 +49,12 @@ def decode_sfc(impl: dict[str, Any]) -> dict[str, Any]:
 
         if t == SFC_TYPE_STEP:
             actions: list[dict[str, str]] = []
+            for attr_prefix, qualifier in _STEP_ACTION_ATTRS:
+                target = _attr_val(node, attr_prefix)
+                if target:
+                    actions.append(
+                        {"qualifier": qualifier, "duration": "", "target": target}
+                    )
             for ch in (node.get("ElementList") or {}).get("InnerList") or []:
                 if isinstance(ch, dict) and ch.get("_type") == SFC_TYPE_STEP_ACTION:
                     target = _attr_val(ch, SFC_ATTR_NAME_PREFIX)

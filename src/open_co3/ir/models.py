@@ -31,6 +31,7 @@ class TaskInfo:
     priority: str = ""
     kind: str = ""
     calls: list[str] = field(default_factory=list)
+    core: str = ""
 
 
 @dataclass

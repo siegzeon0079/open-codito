@@ -26,6 +26,8 @@ from .guids import (
     V3_IMPL_LANGUAGE_GUID_ALIASES,
     V3_IMPL_LANGUAGE_GUIDS,
     V3_TYPE_COMPILED_POU,
+    V3_TYPE_DEVICE,
+    V3_TYPE_DEVICE_ALT,
     V3_TYPE_DUT,
     V3_TYPE_GLOBAL_TEXT_LIST,
     V3_TYPE_LIBMAN,
@@ -44,6 +46,41 @@ from .wire import (
 )
 
 __all__ = ["is_v3_zip_project", "parse_v3_zip_project"]
+
+_ZERO_GUID = "00000000-0000-0000-0000-000000000000"
+
+
+def _device_entry(mobj: dict[str, Any], metas: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    props = mobj.get("Properties")
+    ident: dict[str, Any] = {}
+    module_type: Any = None
+    if isinstance(props, dict):
+        for val in props.values():
+            if not isinstance(val, dict):
+                continue
+            cand = val.get("DeviceIdentification")
+            if isinstance(cand, dict):
+                ident = cand
+            if module_type is None and val.get("ModuleType") is not None:
+                module_type = val["ModuleType"]
+    device_id = ident.get("Id")
+    if device_id in (None, ""):
+        device_id = str(mobj.get("Guid") or "")
+    dtype = ident.get("Type")
+    if dtype is None:
+        dtype = module_type
+    if dtype is None:
+        dtype = str(mobj.get("TypeGuid") or "")
+    parent_guid = str(mobj.get("ParentGuid") or "")
+    parent = ""
+    if parent_guid and parent_guid != _ZERO_GUID:
+        parent = str(metas.get(parent_guid, {}).get("Name") or "")
+    return {
+        "name": str(mobj.get("Name") or ""),
+        "parent": parent,
+        "device_id": str(device_id),
+        "type": dtype,
+    }
 
 
 def parse_v3_zip_project(
@@ -106,6 +143,9 @@ def parse_v3_zip_project(
             if tguid == V3_TYPE_VISU:
                 summary.meta["visualizations"].append(name)
                 continue
+            if tguid in (V3_TYPE_DEVICE, V3_TYPE_DEVICE_ALT):
+                summary.meta["devices"].append(_device_entry(mobj, metas))
+                continue
 
             obj_file = guid + ".object"
             if tguid == V3_TYPE_COMPILED_POU:
@@ -167,7 +207,8 @@ def parse_v3_zip_project(
             try:
                 oval = deserialize(proj.read(obj_file), schemas, st)
             except Exception as exc:
-                summary.warnings.append(f"Could not deserialize {name} ({tguid[:8]}): {exc}")
+                if tguid != V3_TYPE_LIBMAN:
+                    summary.warnings.append(f"Could not deserialize {name} ({tguid[:8]}): {exc}")
                 continue
 
             if not isinstance(oval, dict):
@@ -216,8 +257,19 @@ def parse_v3_zip_project(
                 for pi in oval.get("PouList") or []:
                     if isinstance(pi, dict) and pi.get("Name"):
                         calls.append(str(pi["Name"]))
+                core = ""
+                raw_core = oval.get("Core")
+                if raw_core is not None and str(raw_core).strip():
+                    core = str(raw_core).strip()
                 summary.tasks.append(
-                    TaskInfo(name=name, interval=interval, priority=prio, kind=kind, calls=calls)
+                    TaskInfo(
+                        name=name,
+                        interval=interval,
+                        priority=prio,
+                        kind=kind,
+                        calls=calls,
+                        core=core,
+                    )
                 )
             elif tguid == V3_TYPE_LIBMAN:
                 for item in oval.get("Items") or []:

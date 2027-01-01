@@ -67,9 +67,24 @@ def attach_recovery(summary: Any, st: StringTable) -> None:
     """
     fragments = string_table_fragments(st)
     ident_sids = {f["text"]: f["sid"] for f in fragments["identifier"]}
+    interface_names = {str(p.name) for p in summary.pous if p.member_kind == "Interface"}
+
+    def _is_interface_accessor(p: Any) -> bool:
+        if p.member_kind in (
+            "InterfaceProperty",
+            "InterfacePropertyGet",
+            "InterfacePropertySet",
+        ):
+            return True
+        return (
+            p.member_kind in ("PropertyGet", "PropertySet")
+            and str(p.parent_pou) in interface_names
+        )
+
     blank_pous = [
         p for p in summary.pous
-        if not str(p.raw_decl).strip() and not str(p.st_code).strip()
+        if not _is_interface_accessor(p)
+        and not str(p.raw_decl).strip() and not str(p.st_code).strip()
         and not (p.nwl or p.cfc or p.sfc)
     ]
 
