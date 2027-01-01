@@ -2,8 +2,9 @@
 
 Blocks and in/out variables are placed on a normalized CODESYS grid (or
 scaled pixel coordinates for PLCopen XML); wires are rendered behind
-opaque IEC 61131-3 boxes with orthogonal pin-stub routing.  Wire and
-node ids are the deterministic seams emitted by the CFC decoders.
+opaque IEC 61131-3 boxes with orthogonal pin-stub routing and staggered
+vertical channels.  Wire and node ids are the deterministic seams emitted
+by the CFC decoders.
 """
 
 from __future__ import annotations
@@ -29,13 +30,17 @@ from .svg_common import (
     text,
 )
 
-VAR_H = 22.0
-HDR_H = 22.0
-PIN_H = 16.0
-PIN_TOP = HDR_H + 4.0
+ROW_H = 24.0
+VAR_H = 20.0
+VAR_GAP = 4.0
+HDR_H = ROW_H
+PIN_H = ROW_H
+PIN_TOP = HDR_H
 STUB = 12.0
-GRID_SCALE_X = 22.0
-GRID_SCALE_Y = 22.0
+CHANNEL_STEP = 10.0
+NEG_R = 3.5
+GRID_SCALE_X = 24.0
+GRID_SCALE_Y = ROW_H
 GRID_THRESHOLD = 250.0
 LEFT_OFFSET = 32.0
 TOP_OFFSET = 58.0
@@ -56,7 +61,7 @@ def _block_w(type_name: str, inputs: list[Any], outputs: list[Any]) -> float:
 
 def _block_h(inputs: list[Any], outputs: list[Any]) -> float:
     pins = max(len(inputs), len(outputs), 1)
-    return HDR_H + 8.0 + PIN_H * pins
+    return HDR_H + PIN_H * pins + 2.0
 
 
 def _element(kind: str, rec: dict[str, Any], w: float, h: float) -> dict[str, Any]:
@@ -70,9 +75,27 @@ def _element(kind: str, rec: dict[str, Any], w: float, h: float) -> dict[str, An
         "sub": str(rec.get("instanceName") or ""),
         "inputs": list(rec.get("inputs") or []),
         "outputs": list(rec.get("outputs") or []),
+        "negated_inputs": {int(i) for i in (rec.get("negated_inputs") or [])},
+        "negated_outputs": {int(i) for i in (rec.get("negated_outputs") or [])},
+        "inout_inputs": {int(i) for i in (rec.get("inout_inputs") or [])},
+        "negated": bool(rec.get("negated")),
         "sx": 0.0,
         "sy": 0.0,
     }
+
+
+def _resolve_var_overlaps(els: dict[str, dict[str, Any]]) -> None:
+    """Prevent stacked in/out variable boxes from colliding vertically."""
+    var_ids = [lid for lid, e in els.items() if e["kind"] in ("in", "out")]
+    var_ids.sort(key=lambda lid: (els[lid]["sy"], els[lid]["sx"], lid))
+    placed: list[dict[str, Any]] = []
+    for lid in var_ids:
+        cur = els[lid]
+        for prev in placed:
+            x_overlap = cur["sx"] < prev["sx"] + prev["w"] + 4.0 and prev["sx"] < cur["sx"] + cur["w"] + 4.0
+            if x_overlap and cur["sy"] < prev["sy"] + prev["h"] + VAR_GAP:
+                cur["sy"] = prev["sy"] + prev["h"] + VAR_GAP
+        placed.append(cur)
 
 
 def _pin_point(el: dict[str, Any], pin: Any, *, out: bool) -> tuple[float, float]:
@@ -92,14 +115,80 @@ def _pin_point(el: dict[str, Any], pin: Any, *, out: bool) -> tuple[float, float
     return el["sx"] + el["w"] / 2, el["sy"] + el["h"] / 2
 
 
+def _assign_wire_channels(
+    wire_items: list[tuple[dict[str, Any], dict[str, Any], dict[str, Any], float, float, float, float]],
+) -> dict[int, float]:
+    """Assign distinct vertical ``mx`` channels so parallel wires never fuse."""
+    candidates: list[tuple[int, float, float, float, float, float]] = []
+    for idx, (_w, _src, _dst, x1, y1, x2, y2) in enumerate(wire_items):
+        if x2 > x1 + 2 * STUB and abs(y2 - y1) > 1.0:
+            candidates.append((idx, (x1 + x2) / 2.0, x1, y1, x2, y2))
+
+    channels: dict[int, float] = {}
+    used: set[int] = set()
+    for i, item in enumerate(candidates):
+        if i in used:
+            continue
+        group = [item]
+        used.add(i)
+        mx0 = item[1]
+        for j in range(i + 1, len(candidates)):
+            if j in used:
+                continue
+            other = candidates[j]
+            if abs(other[1] - mx0) <= CHANNEL_STEP:
+                oy_lo, oy_hi = min(other[3], other[5]), max(other[3], other[5])
+                overlaps = any(
+                    not (oy_hi + 4.0 < min(g[3], g[5]) or oy_lo - 4.0 > max(g[3], g[5]))
+                    for g in group
+                )
+                if overlaps:
+                    group.append(other)
+                    used.add(j)
+
+        if len(group) == 1:
+            channels[group[0][0]] = group[0][1]
+            continue
+
+        def _order_key(g: tuple[int, float, float, float, float, float]) -> tuple[int, float, int]:
+            idx_g, _mx, _x1, y1_g, _x2, y2_g = g
+            rising = 0 if y2_g < y1_g else 1
+            return (rising, y1_g if rising == 0 else -y1_g, idx_g)
+
+        group.sort(key=_order_key)
+        center = sum(g[1] for g in group) / len(group)
+        half = (len(group) - 1) / 2.0
+        for rank, (idx_g, _mx, x1_g, _y1, x2_g, _y2) in enumerate(group):
+            lo = x1_g + STUB
+            hi = x2_g - STUB
+            target = center + (rank - half) * CHANNEL_STEP
+            channels[idx_g] = max(lo, min(hi, target))
+    return channels
+
+
 def _wire_points(
-    src: dict[str, Any], dst: dict[str, Any], x1: float, y1: float, x2: float, y2: float
+    src: dict[str, Any],
+    dst: dict[str, Any],
+    x1: float,
+    y1: float,
+    x2: float,
+    y2: float,
+    mx_override: float | None = None,
 ) -> list[tuple[float, float]]:
     if x2 > x1 + 2 * STUB:
-        mx = (x1 + x2) / 2
+        if abs(y2 - y1) <= 1.0:
+            return [(x1, y1), (x2, y2)]
+        mx = mx_override if mx_override is not None else (x1 + x2) / 2
         return [(x1, y1), (x1 + STUB, y1), (mx, y1), (mx, y2), (x2 - STUB, y2), (x2, y2)]
     y_mid = max(src["sy"] + src["h"], dst["sy"] + dst["h"]) + 16.0
     return [(x1, y1), (x1 + STUB, y1), (x1 + STUB, y_mid), (x2 - STUB, y_mid), (x2 - STUB, y2), (x2, y2)]
+
+
+def _neg_bubble(cx: float, cy: float) -> str:
+    return (
+        f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{NEG_R:.1f}" '
+        f'fill="{BOX_BG}" stroke="{STRUCTURE}" stroke-width="1.3" class="pin-negation"/>'
+    )
 
 
 def render_cfc_svg(pou: PouInfo) -> str:
@@ -129,16 +218,26 @@ def render_cfc_svg(pou: PouInfo) -> str:
         min_y = min(e["pos"][1] for e in els.values())
         max_x = max(e["pos"][0] for e in els.values())
         max_y = max(e["pos"][1] for e in els.values())
-        if max(max_x, max_y) <= GRID_THRESHOLD:
+        is_grid = max(max_x, max_y) <= GRID_THRESHOLD
+        if is_grid:
             scale_x, scale_y = GRID_SCALE_X, GRID_SCALE_Y
         else:
             span_x = max(max_x - min_x, 1.0)
             span_y = max(max_y - min_y, 1.0)
             scale = min(1.0, MAX_SHEET_W / span_x, MAX_SHEET_H / span_y)
             scale_x = scale_y = scale
+        # CODESYS V3 grid bounds place row 0 above the block header (instance-name row),
+        # row 1 on the header, and row 2+ on pins; center vars inside their grid row.
+        var_y_pad = (ROW_H - VAR_H) / 2.0 if is_grid else 0.0
+        block_y_off = ROW_H if is_grid else 0.0
         for e in els.values():
             e["sx"] = LEFT_OFFSET + (e["pos"][0] - min_x) * scale_x
-            e["sy"] = TOP_OFFSET + (e["pos"][1] - min_y) * scale_y
+            base_y = TOP_OFFSET + (e["pos"][1] - min_y) * scale_y
+            if e["kind"] == "block":
+                e["sy"] = base_y + block_y_off
+            else:
+                e["sy"] = base_y + var_y_pad
+        _resolve_var_overlaps(els)
 
     max_right = max((e["sx"] + e["w"] for e in els.values()), default=640.0)
     max_bottom = max((e["sy"] + e["h"] for e in els.values()), default=180.0)
@@ -162,8 +261,9 @@ def render_cfc_svg(pou: PouInfo) -> str:
         fanout_counts[key] = fanout_counts.get(key, 0) + 1
         wire_items.append((w, src, dst, x1, y1, x2, y2))
 
-    for w, src, dst, x1, y1, x2, y2 in wire_items:
-        pts = _wire_points(src, dst, x1, y1, x2, y2)
+    channels = _assign_wire_channels(wire_items)
+    for idx, (w, src, dst, x1, y1, x2, y2) in enumerate(wire_items):
+        pts = _wire_points(src, dst, x1, y1, x2, y2, mx_override=channels.get(idx))
         wid = str(w.get("wire_id") or "")
         body.append(polyline(pts, stroke=STRUCTURE, sw=1.4, extra=sim_attrs(wire_id=wid)))
 
@@ -189,7 +289,9 @@ def render_cfc_svg(pou: PouInfo) -> str:
         lbl = clip(e["label"], 22)
         body.append(f"<g{sim_attrs(node_id=nid, tag=tg)}>")
         body.append(rect(e["sx"], e["sy"], e["w"], e["h"], fill=BOX_BG, stroke=STRUCTURE, rx=0, sw=1.5))
-        body.append(text(e["sx"] + 8, e["sy"] + 15, lbl, size=11, extra=sim_attrs(tag=e["label"])))
+        body.append(text(e["sx"] + 8, e["sy"] + 14, lbl, size=11, extra=sim_attrs(tag=e["label"])))
+        if e["kind"] == "out" and e["negated"]:
+            body.append(_neg_bubble(e["sx"] - NEG_R - 0.5, e["sy"] + e["h"] / 2))
         body.append("</g>")
 
     block_ids = iter((nid, tg) for nid, tg, _ in iter_pou_nodes(pou) if tg.startswith("cfc."))
@@ -201,21 +303,29 @@ def render_cfc_svg(pou: PouInfo) -> str:
         body.append(f"<g{sim_attrs(node_id=nid, tag=tg)}>")
         if e["sub"]:
             body.append(
-                text(sx + w / 2, sy - 5, e["sub"], size=10, fill=TEXT_MUTED, anchor="middle")
+                text(sx + w / 2, sy - 6, e["sub"], size=10, fill=TEXT_MUTED, anchor="middle")
             )
         body.append(rect(sx, sy, w, h, fill=BOX_BG, stroke=STRUCTURE, rx=0, sw=1.5))
         body.append(rect(sx, sy, w, HDR_H, fill=BOX_HDR, stroke=STRUCTURE, rx=0, sw=1.0))
         body.append(line(sx, sy + HDR_H, sx + w, sy + HDR_H, stroke=STRUCTURE, sw=1.0))
         body.append(
-            text(sx + w / 2, sy + 15, hdr_lbl, size=11.5, anchor="middle", extra=' font-weight="700"')
+            text(sx + w / 2, sy + 16, hdr_lbl, size=11.5, anchor="middle", extra=' font-weight="700"')
         )
         for i, pin in enumerate(e["inputs"]):
             py = sy + PIN_TOP + PIN_H / 2 + i * PIN_H
-            body.append(line(sx, py, sx - 6, py, stroke=STRUCTURE, sw=1.2))
+            if i in e["negated_inputs"]:
+                body.append(_neg_bubble(sx - NEG_R - 0.5, py))
+            else:
+                body.append(line(sx, py, sx - 6, py, stroke=STRUCTURE, sw=1.2))
+            if i in e["inout_inputs"]:
+                body.append(text(sx - 4, py - 3, "↔", size=8.5, fill=TEXT_MUTED, anchor="end"))
             body.append(text(sx + 6, py + 4, pin, size=10))
         for i, pin in enumerate(e["outputs"]):
             py = sy + PIN_TOP + PIN_H / 2 + i * PIN_H
-            body.append(line(sx + w, py, sx + w + 6, py, stroke=STRUCTURE, sw=1.2))
+            if i in e["negated_outputs"]:
+                body.append(_neg_bubble(sx + w + NEG_R + 0.5, py))
+            else:
+                body.append(line(sx + w, py, sx + w + 6, py, stroke=STRUCTURE, sw=1.2))
             body.append(text(sx + w - 6, py + 4, pin, size=10, anchor="end"))
         body.append("</g>")
 
@@ -270,7 +380,13 @@ def cfc_to_st(pou: PouInfo) -> str:
     for rec in ordered_blocks:
         lid = str(rec.get("localId"))
         call_name = str(rec.get("instanceName") or rec.get("typeName") or f"BLOCK_{lid}")
-        args = [f"{pin} := {expr}" if pin else expr for pin, expr in incoming.get(lid, [])]
+        in_names = list(rec.get("inputs") or [])
+        neg_in = {int(i) for i in (rec.get("negated_inputs") or [])}
+        args = []
+        for pos_idx, (pin, expr) in enumerate(incoming.get(lid, [])):
+            p_idx = in_names.index(pin) if pin in in_names else pos_idx
+            val = f"NOT {expr}" if p_idx in neg_in else expr
+            args.append(f"{pin} := {val}" if pin else val)
         lines.append(f"{call_name}({', '.join(args)});")
 
     ordered_outs = [o for _, o in sorted(enumerate(out_vars), key=lambda pair: _order_key(pair[1], pair[0]))]
@@ -279,6 +395,7 @@ def cfc_to_st(pou: PouInfo) -> str:
         target = str(rec.get("expression") or f"OUT_{lid}")
         expr = single_in.get(lid)
         if expr:
-            lines.append(f"{target} := {expr};")
+            val = f"NOT {expr}" if rec.get("negated") else expr
+            lines.append(f"{target} := {val};")
 
     return "\n".join(lines) + "\n"

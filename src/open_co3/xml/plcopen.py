@@ -161,6 +161,9 @@ def decode_cfc(cfc_el: ET.Element) -> dict[str, Any]:
                     call_type = ct.text.strip()
             inputs: list[str] = []
             outputs: list[str] = []
+            neg_in: list[int] = []
+            neg_out: list[int] = []
+            inout_in: list[int] = []
             for cont_name in ("inputVariables", "inOutVariables"):
                 container = find_first(child, cont_name)
                 if container is None:
@@ -178,12 +181,18 @@ def decode_cfc(cfc_el: ET.Element) -> dict[str, Any]:
                         conn.attrib.get("formalParameter", ""),
                     )
                     wires.append({"from_id": src_id, "from_pin": src_pin, "to_id": lid, "to_pin": pin})
+                    if iv.attrib.get("negated", "").lower() == "true":
+                        neg_in.append(len(inputs))
+                    if cont_name == "inOutVariables":
+                        inout_in.append(len(inputs))
                     inputs.append(pin)
             ov_container = find_first(child, "outputVariables")
             if ov_container is not None:
                 for ov in find_children(ov_container, "variable"):
                     pin = ov.attrib.get("formalParameter", "")
                     if pin and pin not in outputs:
+                        if ov.attrib.get("negated", "").lower() == "true":
+                            neg_out.append(len(outputs))
                         outputs.append(pin)
             block = {
                 "localId": lid,
@@ -196,6 +205,12 @@ def decode_cfc(cfc_el: ET.Element) -> dict[str, Any]:
             }
             if outputs:
                 block["outputs"] = outputs
+            if neg_in:
+                block["negated_inputs"] = neg_in
+            if neg_out:
+                block["negated_outputs"] = neg_out
+            if inout_in:
+                block["inout_inputs"] = inout_in
             blocks.append(block)
         elif tag == "outVariable":
             pos = find_first(child, "position")
@@ -212,14 +227,15 @@ def decode_cfc(cfc_el: ET.Element) -> dict[str, Any]:
                     wires.append(
                         {"from_id": src_id, "from_pin": src_pin, "to_id": lid, "to_pin": "IN"}
                     )
-            out_vars.append(
-                {
-                    "localId": lid,
-                    "executionOrderId": int(child.attrib.get("executionOrderId", "0")),
-                    "expression": (expr.text or "").strip() if expr is not None else "",
-                    "pos": (int(pos.attrib["x"]), int(pos.attrib["y"])) if pos is not None else (0, 0),
-                }
-            )
+            out_rec = {
+                "localId": lid,
+                "executionOrderId": int(child.attrib.get("executionOrderId", "0")),
+                "expression": (expr.text or "").strip() if expr is not None else "",
+                "pos": (int(pos.attrib["x"]), int(pos.attrib["y"])) if pos is not None else (0, 0),
+            }
+            if child.attrib.get("negated", "").lower() == "true":
+                out_rec["negated"] = True
+            out_vars.append(out_rec)
 
     blocks.sort(key=lambda b: b["executionOrderId"])
     out_vars.sort(key=lambda o: o["executionOrderId"])

@@ -23,6 +23,21 @@ from .guids import (
 )
 
 
+def _pin_negated(pin: Any) -> bool:
+    """True when a V3 CFC pin node carries a negation flag or modifier."""
+    if not isinstance(pin, dict):
+        return False
+    neg = pin.get("Negated")
+    if isinstance(neg, bool) and neg:
+        return True
+    if isinstance(neg, str) and neg.strip().lower() == "true":
+        return True
+    mods = pin.get("Modifiers")
+    if isinstance(mods, str) and "negat" in mods.lower():
+        return True
+    return isinstance(mods, dict) and bool(mods.get("Negated"))
+
+
 def decode_cfc(impl: dict[str, Any]) -> dict[str, Any]:
     """Decode a CFCImplementationObject into a deterministic graph dict."""
     items = (impl.get("Items") or {}).get("InnerList") or []
@@ -63,7 +78,10 @@ def decode_cfc(impl: dict[str, Any]) -> dict[str, Any]:
             in_pin = el.get("Input") or {}
             if isinstance(in_pin, dict) and in_pin.get("Id") is not None:
                 pin_owner[int(in_pin["Id"])] = (lid, "IN")
-            out_vars.append({"localId": lid, "expression": expr, "pos": pos})
+            out_rec: dict[str, Any] = {"localId": lid, "expression": expr, "pos": pos}
+            if _pin_negated(in_pin):
+                out_rec["negated"] = True
+            out_vars.append(out_rec)
 
         elif t == CFC_TYPE_BOX_ELEMENT:
             in_pins = (el.get("Inputs") or {}).get("InnerList") or []
@@ -80,27 +98,36 @@ def decode_cfc(impl: dict[str, Any]) -> dict[str, Any]:
             type_name = rem[0] if len(rem) >= 1 else ""
             inst_name = rem[1] if len(rem) >= 2 else ""
 
+            neg_in: list[int] = []
+            neg_out: list[int] = []
             for i, pin in enumerate(in_pins):
                 if isinstance(pin, dict) and pin.get("Id") is not None:
                     pname = in_names[i] if i < len(in_names) and in_names[i] else f"IN{i + 1}"
                     pin_owner[int(pin["Id"])] = (lid, pname)
+                if _pin_negated(pin):
+                    neg_in.append(i)
             for i, pin in enumerate(out_pins):
                 if isinstance(pin, dict) and pin.get("Id") is not None:
                     pname = out_names[i] if i < len(out_names) and out_names[i] else f"OUT{i + 1}"
                     pin_owner[int(pin["Id"])] = (lid, pname)
+                if _pin_negated(pin):
+                    neg_out.append(i)
 
-            blocks.append(
-                {
-                    "localId": lid,
-                    "typeName": type_name,
-                    "instanceName": inst_name,
-                    "callType": str(el.get("KindOfCall") or ""),
-                    "enEno": bool(el.get("EnEno")),
-                    "pos": pos,
-                    "inputs": in_names,
-                    "outputs": out_names,
-                }
-            )
+            blk: dict[str, Any] = {
+                "localId": lid,
+                "typeName": type_name,
+                "instanceName": inst_name,
+                "callType": str(el.get("KindOfCall") or ""),
+                "enEno": bool(el.get("EnEno")),
+                "pos": pos,
+                "inputs": in_names,
+                "outputs": out_names,
+            }
+            if neg_in:
+                blk["negated_inputs"] = neg_in
+            if neg_out:
+                blk["negated_outputs"] = neg_out
+            blocks.append(blk)
 
         elif t == CFC_TYPE_FUNCTION_ELEMENT:
             in_pins = (el.get("Inputs") or {}).get("InnerList") or []
@@ -114,25 +141,31 @@ def decode_cfc(impl: dict[str, Any]) -> dict[str, Any]:
             rem = texts[len(in_pins) :]
             type_name = rem[0] if rem else ""
             inst_name = rem[1] if len(rem) >= 2 else ""
+            neg_in = []
             for i, pin in enumerate(in_pins):
                 if isinstance(pin, dict) and pin.get("Id") is not None:
                     pname = in_names[i] if i < len(in_names) and in_names[i] else f"IN{i + 1}"
                     pin_owner[int(pin["Id"])] = (lid, pname)
+                if _pin_negated(pin):
+                    neg_in.append(i)
             out_name = "OUT"
             if isinstance(out_pin, dict) and out_pin.get("Id") is not None:
                 pin_owner[int(out_pin["Id"])] = (lid, out_name)
-            blocks.append(
-                {
-                    "localId": lid,
-                    "typeName": type_name,
-                    "instanceName": inst_name,
-                    "callType": str(el.get("KindOfCall") or ""),
-                    "enEno": bool(el.get("EnEno")),
-                    "pos": pos,
-                    "inputs": in_names,
-                    "outputs": [out_name],
-                }
-            )
+            blk = {
+                "localId": lid,
+                "typeName": type_name,
+                "instanceName": inst_name,
+                "callType": str(el.get("KindOfCall") or ""),
+                "enEno": bool(el.get("EnEno")),
+                "pos": pos,
+                "inputs": in_names,
+                "outputs": [out_name],
+            }
+            if neg_in:
+                blk["negated_inputs"] = neg_in
+            if _pin_negated(out_pin):
+                blk["negated_outputs"] = [0]
+            blocks.append(blk)
 
         elif t == CFC_TYPE_STRUCT_ELEMENT:
             in_pin = el.get("Input") or {}
@@ -147,23 +180,29 @@ def decode_cfc(impl: dict[str, Any]) -> dict[str, Any]:
             if isinstance(in_pin, dict) and in_pin.get("Id") is not None:
                 pin_owner[int(in_pin["Id"])] = (lid, "IN")
             resolved_out: list[str] = []
+            neg_out = []
             for i, pin in enumerate(out_pins):
                 pname = out_names[i] if i < len(out_names) and out_names[i] else f"OUT{i + 1}"
                 resolved_out.append(pname)
                 if isinstance(pin, dict) and pin.get("Id") is not None:
                     pin_owner[int(pin["Id"])] = (lid, pname)
-            blocks.append(
-                {
-                    "localId": lid,
-                    "typeName": type_name,
-                    "instanceName": "",
-                    "callType": str(el.get("KindOfCall") or ""),
-                    "enEno": bool(el.get("EnEno")),
-                    "pos": pos,
-                    "inputs": ["IN"],
-                    "outputs": resolved_out,
-                }
-            )
+                if _pin_negated(pin):
+                    neg_out.append(i)
+            blk = {
+                "localId": lid,
+                "typeName": type_name,
+                "instanceName": "",
+                "callType": str(el.get("KindOfCall") or ""),
+                "enEno": bool(el.get("EnEno")),
+                "pos": pos,
+                "inputs": ["IN"],
+                "outputs": resolved_out,
+            }
+            if _pin_negated(in_pin):
+                blk["negated_inputs"] = [0]
+            if neg_out:
+                blk["negated_outputs"] = neg_out
+            blocks.append(blk)
 
         elif t == CFC_TYPE_CONNECTION:
             raw_conns.append(el)
