@@ -18,6 +18,10 @@ _ST_KEYWORDS = frozenset({
     "RETURN", "EXIT", "TRUE", "FALSE", "AND", "OR", "XOR", "NOT", "MOD", "BOOL", "BYTE", "WORD", "DWORD",
     "LWORD", "SINT", "INT", "DINT", "LINT", "USINT", "UINT", "UDINT", "ULINT", "REAL", "LREAL", "TIME",
     "DATE", "TOD", "DT", "STRING", "WSTRING", "ANY", "AT", "REF", "THIS", "SUPER", "ELSEIF",
+    # IEC 61131-3 IL opcodes (excluded from EXECUTE / 2D Flow Reads/Writes summaries)
+    "LD", "LDN", "ST", "STN", "ANDN", "ORN", "XORN", "ADD", "SUB", "MUL", "DIV",
+    "EQ", "NE", "GT", "GE", "LT", "LE", "CAL", "CALC", "CALCN", "JMP", "JMPC", "JMPCN",
+    "RET", "RETC", "RETCN",
 })
 _ST_IDENT_RE = re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z0-9_]\w*)*")
 _ST_ASSIGN_RE = re.compile(r"(?<![A-Za-z0-9_.])([A-Za-z_]\w*(?:\.[A-Za-z0-9_]\w*)*)\s*:=")

@@ -1,0 +1,104 @@
+/* open-codito high-density Compact View overrides.
+ * Activated via html[data-layout="compact"]; Classic mode stays untouched.
+ * Two-column workspace override is scoped to min-width: 761px so mobile
+ * (<= 760px) always stacks cleanly into a single column. */
+
+/* Bar 1: Top Shell Header (~34px) */
+html[data-layout="compact"] .shell-header {
+  height: 34px;
+  padding: 0 8px;
+  gap: 6px;
+}
+html[data-layout="compact"] .brand-name { font-size: 13px; }
+html[data-layout="compact"] .privacy-pill { padding: 1px 7px; font-size: 10px; }
+html[data-layout="compact"] .seg button { padding: 2px 6px; font-size: var(--text-tiny); }
+html[data-layout="compact"] .btn-outline { padding: 2px 7px; font-size: var(--text-tiny); }
+
+/* Bar 2: Demos / Dropzone / Export Subbar */
+html[data-layout="compact"] .subbar {
+  min-height: 32px;
+  padding: 4px 10px;
+  gap: 8px;
+}
+html[data-layout="compact"] .shell-select { height: 22px; font-size: var(--text-tiny); }
+html[data-layout="compact"] .drop-zone { padding: 2px 10px; font-size: var(--text-tiny); }
+
+/* Bar 3: Single-line Dossier Header (hide subtitle) */
+html[data-layout="compact"] .dossier-header {
+  padding: 4px 10px;
+  gap: 8px;
+  min-height: 30px;
+}
+html[data-layout="compact"] .dossier-title { font-size: 14px; line-height: 1.2; }
+html[data-layout="compact"] .dossier-sub { display: none; }
+html[data-layout="compact"] .kpi-pill,
+html[data-layout="compact"] .sev-pill {
+  height: 20px;
+  padding: 0 6px;
+  font-size: var(--text-tiny);
+}
+html[data-layout="compact"] .dossier-filter {
+  height: 22px;
+  width: 215px;
+  font-size: var(--text-tiny);
+}
+
+/* Bar 4: Tabs (~32px) */
+html[data-layout="compact"] .tabs {
+  min-height: 32px;
+  padding: 0 8px;
+  gap: 2px;
+}
+html[data-layout="compact"] .tab { padding: 5px 8px; font-size: 12px; }
+
+/* Workspace & Block Explorer */
+html[data-layout="compact"] .workspace {
+  padding: 6px;
+  gap: 6px;
+}
+@media (min-width: 761px) {
+  html[data-layout="compact"] .workspace {
+    grid-template-columns: 195px minmax(0, 1fr);
+  }
+  html[data-layout="compact"] .workspace.full-width {
+    grid-template-columns: 1fr;
+  }
+}
+html[data-layout="compact"] .card-header { padding: 4px 8px; }
+html[data-layout="compact"] .tree { font-size: 12px; }
+html[data-layout="compact"] .tree-head { padding: 4px 6px; }
+html[data-layout="compact"] .tree-section { padding: 5px 8px 2px 10px; }
+html[data-layout="compact"] .tree-item {
+  min-height: 24px;
+  padding: 2px 7px;
+  font-size: 12px;
+  gap: 5px;
+}
+html[data-layout="compact"] .tree-item.tree-child {
+  min-height: 24px;
+  padding: 2px 7px 2px 16px;
+  font-size: 11.5px;
+}
+html[data-layout="compact"] .tree-item .badge {
+  font-size: 10px;
+  padding: 1px 4px;
+}
+
+/* Viewer Pane Header, Rungs, Tables, Code */
+html[data-layout="compact"] .pane-header {
+  min-height: 32px;
+  padding: 4px 10px;
+  gap: 4px 8px;
+}
+html[data-layout="compact"] .pane-title { font-size: 13px; }
+html[data-layout="compact"] .btn { padding: 2px 6px; font-size: 11px; }
+html[data-layout="compact"] .rungs-view { padding: 8px 10px; gap: 8px; }
+html[data-layout="compact"] .rung-head { padding: 4px 10px; font-size: 11.5px; }
+html[data-layout="compact"] .sfc-body { padding: 8px; }
+html[data-layout="compact"] .sfc-tables { gap: 8px; padding: 8px; }
+html[data-layout="compact"] .st-wrap { padding: 8px 10px; gap: 8px; }
+html[data-layout="compact"] .st-code { padding: 8px 10px; font-size: 12px; line-height: 1.35; }
+html[data-layout="compact"] table.data { font-size: 12px; }
+html[data-layout="compact"] table.data th,
+html[data-layout="compact"] table.data td { padding: 4px 8px; }
+html[data-layout="compact"] .shell-footer { padding: 4px 10px; font-size: 10px; }

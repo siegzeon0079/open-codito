@@ -15,7 +15,7 @@ import {
 import { renderRungCards, renderSfcCard } from "./ui_rungs.js";
 import { applyI18n } from "./i18n.js";
 import { handleExportSelection } from "./export_bundle.js";
-import { effectiveStView, isIlPou, isStPou, renderStView, syncNwlViewButtons, syncStViewButtons } from "./ui_st_views.js";
+import { effectiveSfcView, effectiveStView, hasSfcSt, isIlPou, isStPou, renderStView, syncNwlViewButtons, syncSfcViewButtons, syncStViewButtons } from "./ui_st_views.js";
 
 const PREFS = "open-codito-";
 const DEMOS = { packaging: "packaging_line.export", starter: "motor_starter_ld.export", conveyor: "conveyor_demo.xml", pump: "pump_station.exp" };
@@ -124,22 +124,17 @@ function syncPaneHeader() {
         return;
     }
     const p = state.activePou;
-    const nwl = isNwlPou(p);
-    const cfc = isCfcPou(p);
-    const st = isStPou(p);
+    const nwl = isNwlPou(p), cfc = isCfcPou(p), st = isStPou(p), sfc = !nwl && !cfc && hasSfcSt(p);
     els.paneTitle.textContent = p.name;
     els.paneType.textContent = p.pou_type || "POU";
     els.paneType.hidden = false;
     els.paneLang.textContent = p.language || "";
     els.paneLang.hidden = !p.language;
-    els.pouViewSeg.hidden = !(nwl || cfc || st);
-    if (st) {
-        syncStViewButtons(els.pouViewSeg, effectiveStView(state.activeProjectIndex, p, state.pouOverrides));
-    } else if (nwl || cfc) {
-        syncNwlViewButtons(els.pouViewSeg, p, effectiveView(state.activeProjectIndex, p), nwl && hasFbdTree(p));
-    } else {
-        els.pouViewSeg.classList.remove("is-st-mode");
-    }
+    els.pouViewSeg.hidden = !(nwl || cfc || st || sfc);
+    if (st) syncStViewButtons(els.pouViewSeg, effectiveStView(state.activeProjectIndex, p, state.pouOverrides));
+    else if (sfc) syncSfcViewButtons(els.pouViewSeg, effectiveSfcView(state.activeProjectIndex, p, state.pouOverrides, state.bulkView));
+    else if (nwl || cfc) syncNwlViewButtons(els.pouViewSeg, p, effectiveView(state.activeProjectIndex, p), nwl && hasFbdTree(p));
+    else els.pouViewSeg.classList.remove("is-st-mode");
     els.canvasTools.hidden = state.pouMode !== "canvas";
     els.paneHeader.hidden = false;
 }
@@ -203,7 +198,7 @@ function wireShell() {
         state.bulkView = b.dataset.bulkView;
         state.pouOverrides = {};
         els.bulkViewSeg.querySelectorAll("[data-bulk-view]").forEach((x) => x.classList.toggle("active", x === b));
-        if (isNwlPou(state.activePou) || isCfcPou(state.activePou)) selectPou(state.activeProjectIndex, state.activePou);
+        if (isNwlPou(state.activePou) || isCfcPou(state.activePou) || hasSfcSt(state.activePou)) selectPou(state.activeProjectIndex, state.activePou);
     }));
     els.pouViewSeg.querySelectorAll("[data-pou-view]").forEach((b) => b.addEventListener("click", () => {
         if (!state.activePou) return;
@@ -344,6 +339,9 @@ async function selectPou(projectIndex, pou) {
         return;
     }
     if (isSfc) {
+        if (hasSfcSt(pou) && effectiveSfcView(projectIndex, pou, state.pouOverrides, state.bulkView) === "st") {
+            setPouView("st"); renderStPanel(els.stView, pou, pou.sfc_st); return;
+        }
         setPouView("rungs");
         try { renderSfcCard(els.rungsView, await bridge.pouSvg(projectIndex, pou.name), pou); }
         catch (err) { setStatus(`Rendering failed: ${err.message || err}`, "fail"); }

@@ -232,18 +232,18 @@ Status legend: [x] done · [~] in progress · [ ] not started
       Gate: `ScaleSpeed_IL`, PLCopen `<IL>`, and V2.3 `_IL_BODY` render
       clean IL mnemonics without ST mislabeling; `test_demos.py` + headless
       Chrome pass.
-- [ ] CD3.30 SP22 `LD2` pin wiring, FBS `.xml.v3` fallback & `sfc_to_st`
+- [x] CD3.30 SP22 `LD2` pin wiring, FBS `.xml.v3` fallback & `sfc_to_st`
       parity (P2/P3):
       - `CD3.30a` Extract `ModelJson` parameter/pin bindings into
         `box["inputs"]`, `box["outputs"]`, and `fbd_tree` in `v3/ld2.py`;
         add `render/sfc_st.py` `sfc_to_st()` and FBS `*.xml.v3` POU
         graphical fallback. *(Completed on `feat/cd330-ld2-sfc-fbs`.)*
-      - `CD3.30b` Route `IArchivable` POU `*.xml.v3` files in
-        `fbs/folder.py` through `xml/export_bodies.py`.
-      - `CD3.30c` Add `src/open_co3/render/sfc_st.py` (`sfc_to_st(pou)`)
-        with `SFC | ST` toggle and `export.zip` `st/<sfc>.st` parity (split
-        `web/js/export_bundle.js` into `web/js/export_zip.js` first if
-        touched).
+      - `CD3.30b` Add `SFC | ST` toggle (`ui_st_views.js`, `app.js`,
+        `index.html`) and `export.zip` `st/<sfc>.st` + `dossier.html`
+        parity, filter IEC 61131-3 IL opcodes from `2D Flow` `Reads:`/
+        `Writes:` summaries (`ir/fbd_flow.py`), extract high-density
+        `web/styles/compact.css`, and fix `<= 760px` mobile stacking.
+        *(Completed on `feat/cd330-ld2-sfc-fbs`.)*
       Gate: all 133 `Samples/` pass `scripts/test_samples.py`, `LD2` POUs
       render `2D Flow`, `SFC` supports `SFC | ST` + `All ST`, all touched
       files `<= 400` LOC.

@@ -292,24 +292,6 @@ table.data tbody tr:hover td { background: var(--row-hover); }
 .warning-item { font-size: 13px; padding: var(--space-2) var(--space-3); border-left: 3px solid var(--accent-error); border-radius: var(--radius); background: var(--bg-elevated); font-family: var(--font-mono); }
 .warning-ok { border-left-color: var(--accent-ok); color: var(--ink-secondary); font-family: var(--font-ui); }
 
-/* ---------- Compact density ---------- */
-
-html[data-layout="compact"] .shell-header { height: 41px; padding: 0 8px; }
-html[data-layout="compact"] .subbar { min-height: 36px; padding: 4px 10px; }
-html[data-layout="compact"] .seg button { padding: 3px 7px; font-size: var(--text-tiny); }
-html[data-layout="compact"] .btn-outline { padding: 3px 8px; font-size: var(--text-tiny); }
-html[data-layout="compact"] .shell-select { height: 24px; font-size: var(--text-tiny); }
-html[data-layout="compact"] .drop-zone { padding: 3px 10px; font-size: var(--text-tiny); }
-html[data-layout="compact"] .dossier-header { padding: 6px 12px; gap: 8px; }
-html[data-layout="compact"] .dossier-title { font-size: 16px; }
-html[data-layout="compact"] .kpi-pill, html[data-layout="compact"] .sev-pill { height: 22px; padding: 0 7px; font-size: var(--text-tiny); }
-html[data-layout="compact"] .dossier-filter { height: 24px; width: 190px; font-size: var(--text-tiny); }
-html[data-layout="compact"] .tabs { padding: 0 10px; }
-html[data-layout="compact"] .tab { padding: 6px 10px; font-size: 12px; }
-html[data-layout="compact"] .workspace { grid-template-columns: 225px 1fr; padding: 8px 10px; gap: 8px; }
-html[data-layout="compact"] .tree-item { padding: 5px 8px; font-size: 12px; }
-html[data-layout="compact"] .tree-item.tree-child { padding-left: 20px; font-size: 11.5px; }
-
 /* ---------- Footer & Responsive ---------- */
 
 .shell-footer {
@@ -332,6 +314,24 @@ html[data-layout="compact"] .tree-item.tree-child { padding-left: 20px; font-siz
   .sfc-tables { grid-template-columns: 1fr; }
 }
 @media (max-width: 760px) {
-  .workspace { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .shell-header, html[data-layout="compact"] .shell-header {
+    height: auto; flex-wrap: wrap; gap: 6px; padding: 6px 8px;
+  }
+  .shell-brand { min-width: 0; flex-wrap: wrap; gap: 6px; }
+  .privacy-pill { display: none; }
+  .shell-controls { flex-wrap: wrap; gap: 4px; max-width: 100%; }
+  .subbar, html[data-layout="compact"] .subbar {
+    flex-wrap: wrap; gap: 6px; padding: 6px 8px;
+  }
+  .subbar-left, .subbar-right { min-width: 0; max-width: 100%; }
+  .drop-zone { flex: 1 1 100%; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tabs, html[data-layout="compact"] .tabs { flex-wrap: wrap; }
+  .dossier-filter, html[data-layout="compact"] .dossier-filter { width: 100%; max-width: 100%; }
+  .workspace, html[data-layout="compact"] .workspace {
+    grid-template-columns: 1fr; grid-template-rows: auto 1fr;
+  }
   .explorer-card { max-height: 32vh; }
+  .pane-header, html[data-layout="compact"] .pane-header { flex-wrap: wrap; gap: 6px; }
+  .pane-actions { justify-content: flex-start; width: 100%; }
+  .rung-head { flex-wrap: wrap; gap: 6px; }
 }

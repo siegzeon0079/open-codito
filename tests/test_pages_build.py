@@ -65,7 +65,8 @@ def test_build_pages_stamps_assets_and_manifest(tmp_path, monkeypatch) -> None:
 
     index = (out / "index.html").read_text(encoding="utf-8")
     assert f'href="styles/tokens.css?v={asset_hash}"' in index
-    assert index.count(f".css?v={asset_hash}") == 3
+    assert f'href="styles/compact.css?v={asset_hash}"' in index
+    assert index.count(f".css?v={asset_hash}") == 4
     assert f'src="js/app.js?v={asset_hash}"' in index
 
     app = (out / "js" / "app.js").read_text(encoding="utf-8")

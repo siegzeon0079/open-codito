@@ -6,7 +6,7 @@
  * rasterizer, and self-contained offline HTML dossier generator.
  */
 
-import { formatPouSourceText, getActiveStSvgText, isIlPou } from "./ui_st_views.js";
+import { formatPouSourceText, getActiveStSvgText, hasSfcSt, isIlPou } from "./ui_st_views.js";
 
 const _VAR_RE = /var\(\s*(--[a-zA-Z0-9-]+)\s*(?:,\s*([^)]+))?\)/g;
 const _ENC = new TextEncoder();
@@ -251,7 +251,7 @@ async function collectStSources(state, bridge) {
         const proj = projects[pi];
         const prefix = projects.length > 1 ? `${safeName(proj.source, `project_${pi}`)}/` : "";
         for (const pou of (proj.pous || [])) {
-            let code = isIlPou(pou) ? formatPouSourceText(pou) : ((pou.nwl || pou.cfc) ? "" : formatPouSourceText(pou));
+            let code = (isIlPou(pou) || hasSfcSt(pou)) ? formatPouSourceText(pou) : ((pou.nwl || pou.cfc) ? "" : formatPouSourceText(pou));
             if (!code && (pou.nwl || pou.cfc)) {
                 try { code = (await bridge.pouSt(pi, pou.name)) || ""; } catch (_) { code = ""; }
             }

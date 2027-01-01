@@ -6,6 +6,7 @@ const isNwlPou = (pou) => Boolean(pou && pou.nwl && pou.nwl.network_details && p
 const isCfcPou = (pou) => Boolean(pou && !isNwlPou(pou) && pou.cfc && ((pou.cfc.blocks || []).length || (pou.cfc.wires || []).length));
 
 export const isIlPou = (pou) => Boolean(pou && (pou.language || "").toUpperCase() === "IL");
+export const hasSfcSt = (pou) => Boolean(pou && !isNwlPou(pou) && pou.sfc && pou.sfc_st && pou.sfc_st.trim());
 
 export function formatPouIlText(pou) {
     if (!pou) return "";
@@ -28,7 +29,7 @@ export function formatPouStText(pou) {
     return body || decl || "";
 }
 
-export const formatPouSourceText = (pou) => (isIlPou(pou) ? formatPouIlText(pou) : formatPouStText(pou));
+export const formatPouSourceText = (pou) => (isIlPou(pou) ? formatPouIlText(pou) : hasSfcSt(pou) ? pou.sfc_st : formatPouStText(pou));
 
 export function isStPou(pou) {
     if (!pou || isNwlPou(pou) || pou.sfc || isCfcPou(pou)) return false;
@@ -41,13 +42,28 @@ export function effectiveStView(projectIndex, pou, pouOverrides) {
     return ST_MODES.has(ov) ? ov : "st";
 }
 
+export function effectiveSfcView(projectIndex, pou, pouOverrides, bulkView) {
+    const ov = pouOverrides && pouOverrides[`${projectIndex}:${pou.name}`];
+    if (ov === "sfc" || ov === "st") return ov;
+    return bulkView === "st" ? "st" : "sfc";
+}
+
+export function syncSfcViewButtons(pouViewSeg, mode) {
+    pouViewSeg.classList.remove("is-st-mode");
+    pouViewSeg.querySelectorAll("[data-pou-view]").forEach((b) => {
+        const v = b.dataset.pouView;
+        b.hidden = v !== "sfc" && v !== "st";
+        b.classList.toggle("active", v === mode);
+    });
+}
+
 export function syncNwlViewButtons(pouViewSeg, pou, mode, supportsFlow) {
     pouViewSeg.classList.remove("is-st-mode");
     const isIl = isIlPou(pou);
     const isCfc = isCfcPou(pou);
     pouViewSeg.querySelectorAll("[data-pou-view]").forEach((b) => {
         const v = b.dataset.pouView;
-        b.hidden = isCfc ? (v !== "cfc" && v !== "st") : (v === "cfc" || v === "cfg" || (v === "flow" && !supportsFlow) || (v === "il" && !isIl));
+        b.hidden = isCfc ? (v !== "cfc" && v !== "st") : (v === "cfc" || v === "sfc" || v === "cfg" || (v === "flow" && !supportsFlow) || (v === "il" && !isIl));
         b.classList.toggle("active", v === mode);
     });
 }
