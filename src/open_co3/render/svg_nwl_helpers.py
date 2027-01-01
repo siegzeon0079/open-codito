@@ -38,10 +38,11 @@ def _box_pins(rec: dict[str, Any]) -> tuple[list[tuple[str, str]], list[tuple[st
         inputs.insert(0, ("EN", en_op))
     if rec.get("eno") or is_exec or any(str(k).upper() == "ENO" for k, _ in raw_out):
         outputs.insert(0, ("ENO", eno_op))
-    if not outputs:
-        for pname in rec.get("output_pins") or []:
-            if str(pname).upper() != "ENO":
-                outputs.append((str(pname), ""))
+    existing_out = {p.upper() for p, _ in outputs}
+    for pname in rec.get("output_pins") or []:
+        if str(pname).upper() not in existing_out:
+            outputs.append((str(pname), ""))
+            existing_out.add(str(pname).upper())
     if not outputs:
         box_type = str(rec.get("box_type") or "").upper()
         if box_type in _Q_OUT_FBS:

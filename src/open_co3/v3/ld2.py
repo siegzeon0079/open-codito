@@ -211,7 +211,8 @@ def _decode_network(network: dict[str, Any], index: int) -> dict[str, Any]:
             seq_obj = item.get("Sequence") if isinstance(item, dict) else None
             node = None
             if isinstance(seq_obj, dict):
-                node_chain, _ = run(_records(seq_obj), None, [])
+                is_rail_pin = pname.upper() == "EN" or (not en and idx == 0)
+                node_chain, _ = run(_records(seq_obj), None, [], record_contacts=is_rail_pin)
                 node = node_chain
             ast_inputs.append({"pin": pname, "node": node, "negated": False, "edge": ""})
 
@@ -231,10 +232,14 @@ def _decode_network(network: dict[str, Any], index: int) -> dict[str, Any]:
                 slot["node"] = base_chain
 
         ast_outputs: list[dict[str, Any]] = []
+        declared_out_pins: list[str] = []
         for idx, item in enumerate(raw_outputs):
             if not isinstance(item, dict):
                 continue
-            pname = pin_name(item) or ("ENO" if eno and idx == 0 else "OUT")
+            raw_pname = pin_name(item)
+            if raw_pname:
+                declared_out_pins.append(raw_pname)
+            pname = raw_pname or ("ENO" if eno and idx == 0 else "OUT")
             ov = item.get("OutVariable")
             target = _op_expr(ov) if isinstance(ov, dict) else (ov.strip() if isinstance(ov, str) else "")
             if not target:
@@ -254,11 +259,13 @@ def _decode_network(network: dict[str, Any], index: int) -> dict[str, Any]:
             if _node_text(p.get("node"))
         }
         flat_outputs = {o["pin"]: o["target"] for o in ast_outputs if o.get("target")}
-        rec = {
+        rec: dict[str, Any] = {
             "box_type": box_type, "call_type": ctype, "instance": instance,
             "en": en, "eno": eno, "inputs": flat_inputs, "outputs": flat_outputs,
             "id": el.get("Id"),
         }
+        if declared_out_pins:
+            rec["output_pins"] = declared_out_pins
         detail["boxes"].append(rec)
         detail["fb_calls" if ctype.lower() == "functionblock" else "operations"].append(rec)
         return box_node
@@ -279,7 +286,11 @@ def _decode_network(network: dict[str, Any], index: int) -> dict[str, Any]:
         }
 
     def run(
-        items: list[Any], base: dict[str, Any] | None, roots: list[dict[str, Any]]
+        items: list[Any],
+        base: dict[str, Any] | None,
+        roots: list[dict[str, Any]],
+        *,
+        record_contacts: bool = True,
     ) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
         chain = base
         for el in items:
@@ -298,9 +309,10 @@ def _decode_network(network: dict[str, Any], index: int) -> dict[str, Any]:
             if "contact" in marker:
                 name, kind, neg, edge = _contact_info(el)
                 if name:
-                    detail["contacts"].append(
-                        {"operand": name, "type": "BOOL", "kind": kind, "id": el.get("Id")}
-                    )
+                    if record_contacts:
+                        detail["contacts"].append(
+                            {"operand": name, "type": "BOOL", "kind": kind, "id": el.get("Id")}
+                        )
                     node = _operand_node(name, neg, edge)
                     chain = node if chain is None else _gate("&", [chain, node])
                 continue
@@ -327,7 +339,7 @@ def _decode_network(network: dict[str, Any], index: int) -> dict[str, Any]:
                     branch_texts: list[str] = []
                     for branch in branches:
                         branch_roots: list[dict[str, Any]] = []
-                        br_chain, _ = run(_records(branch), chain, branch_roots)
+                        br_chain, _ = run(_records(branch), chain, branch_roots, record_contacts=record_contacts)
                         roots.extend(branch_roots)
                         text = " ; ".join(_node_text(r) for r in branch_roots if _node_text(r))
                         branch_texts.append(text or _node_text(br_chain))

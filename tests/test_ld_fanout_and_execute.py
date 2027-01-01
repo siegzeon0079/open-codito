@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import json
 import xml.etree.ElementTree as ET
 
 from open_co3.ir.models import PouInfo
 from open_co3.render.svg_nwl import render_nwl_svg
+from open_co3.v3.ld2 import summarize as summarize_ld2
 
 SVG_NS = "{http://www.w3.org/2000/svg}"
 SVG_TEXT = f"{SVG_NS}text"
@@ -200,3 +202,111 @@ def test_ld_combined_svg_aligns_right_power_rails_across_networks() -> None:
     assert len(right_rails) == 2
     assert abs(right_rails[0] - right_rails[1]) < 0.5
     assert right_rails[0] > 1000.0
+
+
+def test_ld2_non_en_pin_subrung_does_not_leak_onto_en_rail_and_preserves_output_pins() -> None:
+    model = {
+        "$type": "LadderDataModel",
+        "Networks": [
+            {
+                "Id": "n1",
+                "Sequence": {
+                    "Elements": [
+                        {
+                            "$type": "BoxElement",
+                            "Id": "b1",
+                            "BlockType": "TON",
+                            "CallType": "FunctionBlock",
+                            "Instance": "TONs[0]",
+                            "En": True,
+                            "Eno": True,
+                            "Inputs": [
+                                {
+                                    "Pin": {"Name": "IN"},
+                                    "Sequence": {
+                                        "Elements": [
+                                            {
+                                                "$type": "ContactElement",
+                                                "Id": "c1",
+                                                "Operand": {
+                                                    "Expression": "TONs[1].Q",
+                                                    "Modifier": {"Negated": True},
+                                                },
+                                            }
+                                        ]
+                                    },
+                                },
+                                {
+                                    "Pin": {"Name": "PT"},
+                                    "Sequence": {"Elements": [{"Expression": "T#1s"}]},
+                                },
+                            ],
+                            "Outputs": [
+                                {"Pin": {"Name": "Q"}},
+                                {"Pin": {"Name": "ET"}},
+                            ],
+                        }
+                    ]
+                },
+            }
+        ],
+    }
+    nwl = summarize_ld2({"ModelJson": json.dumps(model)})
+    net = nwl["network_details"][0]
+    assert net["contacts"] == []
+    fb = net["fb_calls"][0]
+    assert fb["inputs"] == {"IN": "NOT TONs[1].Q", "PT": "T#1s"}
+    assert fb["output_pins"] == ["Q", "ET"]
+
+    pou = PouInfo(name="p.Unity", pou_type="action", language="LD", nwl=nwl)
+    root = ET.fromstring(render_nwl_svg(pou))
+    tags = [el.attrib.get("data-sim-tag", "") for el in root.iter()]
+    assert not any(t.startswith("nwl.contact.") for t in tags)
+    labels = [el.text or "" for el in root.iter(SVG_TEXT)]
+    for expected in ("EN", "IN", "PT", "ENO", "Q", "ET", "NOT TONs[1].Q", "T#1s"):
+        assert expected in labels
+
+
+def test_ld2_box_without_en_keeps_first_pin_contact_on_main_rail() -> None:
+    model = {
+        "$type": "LadderDataModel",
+        "Networks": [
+            {
+                "Id": "n1",
+                "Sequence": {
+                    "Elements": [
+                        {
+                            "$type": "BoxElement",
+                            "Id": "b1",
+                            "BlockType": "TON",
+                            "CallType": "FunctionBlock",
+                            "Instance": "TON_0",
+                            "En": False,
+                            "Eno": False,
+                            "Inputs": [
+                                {
+                                    "Pin": {"Name": "IN"},
+                                    "Sequence": {
+                                        "Elements": [
+                                            {
+                                                "$type": "ContactElement",
+                                                "Id": "c1",
+                                                "Operand": {"Expression": "xRun"},
+                                            }
+                                        ]
+                                    },
+                                },
+                                {
+                                    "Pin": {"Name": "PT"},
+                                    "Sequence": {"Elements": [{"Expression": "T#1s"}]},
+                                },
+                            ],
+                            "Outputs": [{"Pin": {"Name": "Q"}}],
+                        }
+                    ]
+                },
+            }
+        ],
+    }
+    nwl = summarize_ld2({"ModelJson": json.dumps(model)})
+    assert [c["operand"] for c in nwl["network_details"][0]["contacts"]] == ["xRun"]
