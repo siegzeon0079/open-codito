@@ -128,7 +128,7 @@ def decode_cfc(cfc_el: ET.Element) -> dict[str, Any]:
                         conn.attrib.get("refLocalId", ""),
                         conn.attrib.get("formalParameter", ""),
                     )
-        elif tag == "inVariable":
+        elif tag in ("inVariable", "inOutVariable"):
             pos = find_first(child, "position")
             expr = find_first(child, "expression")
             in_vars[lid] = {
@@ -159,34 +159,44 @@ def decode_cfc(cfc_el: ET.Element) -> dict[str, Any]:
                 ct = find_first(d, "CallType")
                 if ct is not None and ct.text:
                     call_type = ct.text.strip()
-            inputs = []
-            iv_container = find_first(child, "inputVariables")
-            if iv_container is not None:
-                for iv in find_children(iv_container, "variable"):
+            inputs: list[str] = []
+            outputs: list[str] = []
+            for cont_name in ("inputVariables", "inOutVariables"):
+                container = find_first(child, cont_name)
+                if container is None:
+                    continue
+                for iv in find_children(container, "variable"):
                     pin = iv.attrib.get("formalParameter", "")
+                    if pin in inputs:
+                        continue
                     cpi = find_first(iv, "connectionPointIn")
-                    if cpi is not None:
-                        conn = find_first(cpi, "connection")
-                        if conn is not None:
-                            src_id, src_pin = resolve_src(
-                                conn.attrib.get("refLocalId", ""),
-                                conn.attrib.get("formalParameter", ""),
-                            )
-                            wires.append(
-                                {"from_id": src_id, "from_pin": src_pin, "to_id": lid, "to_pin": pin}
-                            )
-                            inputs.append(pin)
-            blocks.append(
-                {
-                    "localId": lid,
-                    "executionOrderId": int(child.attrib.get("executionOrderId", "0")),
-                    "typeName": child.attrib.get("typeName", ""),
-                    "instanceName": child.attrib.get("instanceName", ""),
-                    "callType": call_type,
-                    "pos": (int(pos.attrib["x"]), int(pos.attrib["y"])) if pos is not None else (0, 0),
-                    "inputs": inputs,
-                }
-            )
+                    conn = find_first(cpi, "connection") if cpi is not None else None
+                    if conn is None:
+                        continue
+                    src_id, src_pin = resolve_src(
+                        conn.attrib.get("refLocalId", ""),
+                        conn.attrib.get("formalParameter", ""),
+                    )
+                    wires.append({"from_id": src_id, "from_pin": src_pin, "to_id": lid, "to_pin": pin})
+                    inputs.append(pin)
+            ov_container = find_first(child, "outputVariables")
+            if ov_container is not None:
+                for ov in find_children(ov_container, "variable"):
+                    pin = ov.attrib.get("formalParameter", "")
+                    if pin and pin not in outputs:
+                        outputs.append(pin)
+            block = {
+                "localId": lid,
+                "executionOrderId": int(child.attrib.get("executionOrderId", "0")),
+                "typeName": child.attrib.get("typeName", ""),
+                "instanceName": child.attrib.get("instanceName", ""),
+                "callType": call_type,
+                "pos": (int(pos.attrib["x"]), int(pos.attrib["y"])) if pos is not None else (0, 0),
+                "inputs": inputs,
+            }
+            if outputs:
+                block["outputs"] = outputs
+            blocks.append(block)
         elif tag == "outVariable":
             pos = find_first(child, "position")
             expr = find_first(child, "expression")

@@ -8,7 +8,7 @@ import xml.etree.ElementTree as ET
 import pytest
 
 from open_co3.iec_decl import parse_iec_var_decls
-from open_co3.render import render_fbd_flow_svg, render_fbd_svg, render_st_cfg_svg
+from open_co3.render import render_cfc_svg, render_fbd_flow_svg, render_fbd_svg, render_st_cfg_svg
 from open_co3.st import build_st_cfg, parse_st, st_pou_to_flow_pou
 from open_co3.st.to_fbd_tree import _fmt_expr
 from open_co3.v3 import wire
@@ -265,3 +265,74 @@ def test_st_new_nodes_do_not_crash_renderers(kind: str) -> None:
     else:
         svg = render_fbd_svg(st_pou_to_flow_pou(pou))
     assert ET.fromstring(svg).tag == f"{SVG}svg"
+
+
+def test_plcopen_cfc_inout_variable_pins_and_wires() -> None:
+    xml = b"""<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://www.plcopen.org/xml/tc6_0201">
+  <fileHeader companyName="ACME" productName="PLC" productVersion="3.5.16.0" />
+  <types><pous>
+    <pou name="AxisCtrl" pouType="program">
+      <interface/>
+      <body>
+        <ST><xhtml xmlns="http://www.w3.org/1999/xhtml" /></ST>
+        <addData>
+          <data name="http://www.3s-software.com/plcopenxml/cfc">
+            <CFC>
+              <inVariable localId="1">
+                <position x="0" y="0" />
+                <connectionPointOut><expression /></connectionPointOut>
+                <expression>TRUE</expression>
+              </inVariable>
+              <inVariable localId="2">
+                <position x="0" y="2" />
+                <connectionPointOut><expression /></connectionPointOut>
+                <expression>FALSE</expression>
+              </inVariable>
+              <inOutVariable localId="3">
+                <position x="0" y="4" />
+                <connectionPointOut><expression /></connectionPointOut>
+                <expression>AxisX</expression>
+              </inOutVariable>
+              <block localId="10" executionOrderId="1" typeName="MC_Power" instanceName="pw">
+                <position x="12" y="0" />
+                <inputVariables>
+                  <variable formalParameter="Enable">
+                    <connectionPointIn><connection refLocalId="1" /></connectionPointIn>
+                  </variable>
+                  <variable formalParameter="bRegulatorOn">
+                    <connectionPointIn><connection refLocalId="2" /></connectionPointIn>
+                  </variable>
+                </inputVariables>
+                <inOutVariables>
+                  <variable formalParameter="Axis">
+                    <connectionPointIn><connection refLocalId="3" /></connectionPointIn>
+                  </variable>
+                </inOutVariables>
+                <outputVariables>
+                  <variable formalParameter="Status" />
+                </outputVariables>
+              </block>
+            </CFC>
+          </data>
+        </addData>
+      </body>
+    </pou>
+  </pous></types>
+  <instances><configurations><configuration name="Device">
+    <resource name="App" />
+  </configuration></configurations></instances>
+</project>"""
+    summary = parse_plcopen_xml(xml, "cfc_inout.xml")
+    pou = summary.pous[0]
+    assert pou.language == "CFC" and pou.cfc is not None
+    block = pou.cfc["blocks"][0]
+    assert block["inputs"] == ["Enable", "bRegulatorOn", "Axis"]
+    assert block["outputs"] == ["Status"]
+    assert [v["expression"] for v in pou.cfc["inVariables"]] == ["TRUE", "FALSE", "AxisX"]
+    assert {
+        "from_id": "3", "from_pin": "", "to_id": "10", "to_pin": "Axis",
+    } in pou.cfc["wires"]
+    svg = render_cfc_svg(pou)
+    assert ET.fromstring(svg).tag == f"{SVG}svg"
+    assert ">Axis<" in svg and ">AxisX<" in svg
