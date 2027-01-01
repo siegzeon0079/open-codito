@@ -6,6 +6,43 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-31
+
+### Added — OOP Child POUs, PLCopen LD/FBD, First-Class IL & LD2/SFC Parity (`CD3.27`–`CD3.30`)
+
+- **OOP & Action Child POUs (`CD3.27`):** Full `Interface`, `Method`,
+  `Property`, `Get`/`Set`, `InterfaceMethod`, `InterfaceProperty`, and
+  `Action` (ST/NWL/LD2/CFC) child POU decoding across V3 `.project`/
+  `.library`, V3 `.export`, PLCopen XML (`xml/plcopen_members.py`), and
+  FBS (`fbs/folder.py`); `THIS^.`/`SUPER^.` `xref.py` resolution; and
+  nested Block Explorer tree with kind badges and declaration-only guard.
+- **PLCopen TC6 `<LD>` & `<FBD>` Graphical Bodies (`CD3.28`):** Added
+  `src/open_co3/xml/plcopen_ld_fbd.py` (with `plcopen_ld_fbd_helpers.py`)
+  emitting full `nwl` + `fbd_tree` IR across `LAD | FBD | 2D Flow | ST`
+  (verified across 27 real bodies).
+- **First-Class Instruction List (`IL`) Support (`CD3.29`):** Added
+  `nwl_to_il()` (`render/il_format.py`), `fbd_tree`-backed `nwl_to_st()`
+  (`render/fbd_tree_st.py`), IL-aware `xref.py`, native `IL` view
+  (`IL | LAD | FBD | 2D Flow | ST`) with IL opcode highlighting,
+  `Download .il`, and `il/<name>.il` export parity.
+- **SP22 `LD2`, `sfc_to_st()` & FBS `.xml.v3` Fallback (`CD3.30`):** Added
+  SP22 `LD2` pin wiring + `fbd_tree` (`2D Flow` parity across 9 real
+  `LD2` POUs), `sfc_to_st()` (`render/sfc_st.py`, `SFC | ST` toggle +
+  `All ST`/`export.zip` parity), and FBS `*.xml.v3` graphical fallback
+  (`fbs/xml_v3.py`).
+
+### Changed & Fixed
+
+- **Compact View Sibling Parity & Mobile `430px` Layout:** Aligned
+  Compact View 1-to-1 with sibling repos (`220px` sticky left sidebar +
+  `1fr` viewer in `web/styles/compact.css`) and fixed `430px` mobile
+  stacking (`docOverflow: 0`).
+- **IL `2D Flow` Footer & V3 Binary Wire Decoding:** Filtered IEC 61131-3
+  IL opcodes from `2D Flow` `Reads:`/`Writes:` summaries (`ir/fbd_flow.py`),
+  and fixed V3 binary `v3/wire.py` IEEE-754 double (`0x06`) / float
+  (`0x07`) and null schema-0 sentinel decoding (166/168 real samples PASS,
+  0 FAIL across SoftMotion/CNC/Robotics/VisuDemo corpus).
+
 ## [0.4.0] - 2026-12-31
 
 ### Added — LOGO!Soft-style `2D Flow` view (`CD3.24`)
