@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from itertools import pairwise
 from typing import Any
 
 from ..ir.graphs import IdSequencer
@@ -23,6 +22,7 @@ from .svg_common import (
     svg_document,
     text,
 )
+from .svg_sfc_jumps import jump_glyph, route_iec_jumps
 
 STEP_W = 160.0
 STEP_H = 40.0
@@ -33,10 +33,10 @@ ACT_H = 22.0
 MAX_SHOWN_ACTIONS = 3
 TRANS_W = 32.0
 TRANS_H = 4.0
+TRANS_LABEL_LIMIT = 96
 GAP = 24.0
 ARM_GAP = 36.0
 MIN_SFC_W = 680.0
-LANE_STEP = 14.0
 _IEC_QUAL_MAP = {"E": "P1", "X": "P0"}
 
 
@@ -137,8 +137,9 @@ def _measure_seq(seq: list[dict[str, Any]]) -> tuple[float, float]:
             right = max(right, STEP_W / 2 + _actions_width(list(node.get("actions") or [])))
         elif kind == "transition":
             cond = str(node.get("condition") or node.get("name") or "")
+            shown_len = min(len(cond), TRANS_LABEL_LIMIT)
             left = max(left, TRANS_W / 2)
-            right = max(right, TRANS_W / 2 + 16.0 + len(cond) * 6.5)
+            right = max(right, TRANS_W / 2 + 16.0 + shown_len * 6.5)
         elif kind == "jump":
             tgt = str(node.get("target") or "")
             right = max(right, 22.0 + len(tgt) * 6.5)
@@ -154,15 +155,6 @@ def _measure_seq(seq: list[dict[str, Any]]) -> tuple[float, float]:
     return left, right
 
 
-def _jump_glyph(cx: float, y: float, target: str) -> list[str]:
-    """CODESYS / PLCopen jump arrow (``▷ TARGET``)."""
-    pts = f"{cx + 2:.1f},{y - 4.5:.1f} {cx + 11:.1f},{y:.1f} {cx + 2:.1f},{y + 4.5:.1f}"
-    return [
-        f'<polygon points="{pts}" fill="{BOX_BG}" stroke="{STRUCTURE}" stroke-width="1.4" class="sfc-jump"/>',
-        text(cx + 16.0, y + 4.0, target, size=10.5, extra=f' font-weight="600"{sim_attrs(tag=target)}'),
-    ]
-
-
 def _branch_bar(x0: float, x1: float, y: float, is_par: bool) -> tuple[list[str], float]:
     """Draw a single (alternative) or double (parallel) horizontal SFC branch bar."""
     extra = f' class="{"sfc-parallel-bar" if is_par else "sfc-alt-bar"}"'
@@ -171,116 +163,6 @@ def _branch_bar(x0: float, x1: float, y: float, is_par: bool) -> tuple[list[str]
         out.append(line(x0, y + 4.0, x1, y + 4.0, stroke=STRUCTURE, sw=1.8, extra=extra))
         return out, y + 4.0
     return out, y
-
-
-def _merge_x_intervals(intervals: list[tuple[float, float]]) -> list[tuple[float, float]]:
-    if not intervals:
-        return []
-    ordered = sorted(intervals)
-    merged = [ordered[0]]
-    for x0, x1 in ordered[1:]:
-        if x0 <= merged[-1][1] + 2.0:
-            merged[-1] = (merged[-1][0], max(merged[-1][1], x1))
-        else:
-            merged.append((x0, x1))
-    return merged
-
-
-def _h_crosses_box(y: float, x0: float, x1: float, boxes: list[tuple[float, float, float, float]]) -> int:
-    lo, hi = min(x0, x1), max(x0, x1)
-    return sum(1 for bx0, by0, bx1, by1 in boxes if by0 - 2 <= y <= by1 + 2 and bx1 > lo + 2 and bx0 < hi - 2)
-
-
-def _h_crosses_spine(y: float, x0: float, x1: float, spines: list[tuple[float, float, float]]) -> int:
-    lo, hi = min(x0, x1), max(x0, x1)
-    return sum(1 for sx, sy0, sy1 in spines if sy0 + 2 < y < sy1 - 2 and lo + 2 < sx < hi - 2)
-
-
-def _route_iec_jumps(
-    deferred: list[tuple[float, float, str]],
-    step_pos: dict[str, tuple[float, float]],
-    obstacles: list[tuple[float, float, float, float]],
-    spines: list[tuple[float, float, float]],
-    bounds: list[float],
-) -> list[str]:
-    """Route IEC 61131-3 loop-back arrows in nearest obstacle-free corridors."""
-    out: list[str] = []
-    placed_v: list[tuple[float, float, float]] = []
-    placed_h: list[tuple[float, float, float]] = []
-    used_xs: list[float] = []
-    seen_drop_ys: dict[int, int] = {}
-
-    def _span_key(item: tuple[float, float, str]) -> float:
-        _, jy, tgt = item
-        return abs(step_pos[tgt][1] - jy) if tgt in step_pos else 1e9
-
-    for jx, jy, target in sorted(deferred, key=_span_key):
-        if target not in step_pos:
-            out.append(line(jx, jy, jx + 2.0, jy, stroke=STRUCTURE, sw=1.5))
-            out.extend(_jump_glyph(jx, jy, target))
-            bounds[0] = max(bounds[0], jx + 28.0 + len(target) * 6.5)
-            continue
-
-        tx, ty = step_pos[target]
-        entry_y = ty - 14.0
-        yk = round(jy)
-        dup = seen_drop_ys.get(yk, 0)
-        seen_drop_ys[yk] = dup + 1
-        drop_y = jy + 4.0 + dup * 8.0
-        y_lo, y_hi = min(entry_y, drop_y), max(entry_y, drop_y)
-
-        span_obs = [(x0, x1) for x0, y0, x1, y1 in obstacles if y1 >= y_lo - 4 and y0 <= y_hi + 4]
-        merged = _merge_x_intervals(span_obs)
-        cands: list[float] = []
-        if merged:
-            lx = merged[0][0] - 18.0
-            while any(abs(lx - ux) < 10.0 for ux in used_xs):
-                lx -= LANE_STEP
-            if lx >= 10.0:
-                cands.append(lx)
-            rx = merged[-1][1] + 18.0
-            while any(abs(rx - ux) < 10.0 for ux in used_xs):
-                rx += LANE_STEP
-            cands.append(rx)
-            for (_, gx0), (gx1, _) in pairwise(merged):
-                if gx1 - gx0 >= 22.0:
-                    mid = gx1 - 14.0
-                    while any(abs(mid - ux) < 10.0 for ux in used_xs) and mid > gx0 + 10.0:
-                        mid -= LANE_STEP
-                    if gx0 + 8.0 <= mid <= gx1 - 8.0:
-                        cands.append(mid)
-        if not cands:
-            cands = [max(10.0, min(jx, tx) - STEP_W / 2 - 18.0)]
-
-        scored = []
-        for lx in cands:
-            sp = _h_crosses_spine(drop_y, jx, lx, spines) + _h_crosses_spine(entry_y, lx, tx, spines)
-            bx = _h_crosses_box(drop_y, jx, lx, obstacles) + _h_crosses_box(entry_y, lx, tx, obstacles)
-            vc = sum(1 for hx0, hx1, hy in placed_h if y_lo < hy < y_hi and min(hx0, hx1) < lx < max(hx0, hx1))
-            hc = sum(
-                1
-                for vx, vy0, vy1 in placed_v
-                if (vy0 < drop_y < vy1 and min(jx, lx) < vx < max(jx, lx))
-                or (vy0 < entry_y < vy1 and min(lx, tx) < vx < max(lx, tx))
-            )
-            scored.append(((sp, bx, vc + hc, abs(jx - lx) + abs(tx - lx)), lx))
-        lane_x = min(scored)[1]
-        used_xs.append(lane_x)
-        placed_v.append((lane_x, y_lo, y_hi))
-        placed_h.extend([(jx, lane_x, drop_y), (lane_x, tx, entry_y)])
-        end_x = tx - 2.0 if lane_x < tx else tx + 2.0
-        out.append(line(tx, entry_y, tx, ty, stroke=STRUCTURE, sw=1.5))
-        out.append(
-            polyline(
-                [(jx, jy), (jx, drop_y), (lane_x, drop_y), (lane_x, entry_y), (end_x, entry_y)],
-                stroke=STRUCTURE,
-                sw=1.5,
-                extra=f' marker-end="url(#sfc-arrow)" class="sfc-iec-jump"{sim_attrs(tag=target)}',
-            )
-        )
-        bounds[0] = max(bounds[0], lane_x + MARGIN)
-        bounds[1] = max(bounds[1], drop_y + 12.0)
-    return out
 
 
 def render_tree_sfc(
@@ -303,7 +185,8 @@ def render_tree_sfc(
     bounds = [MIN_SFC_W, 120.0]
     step_pos: dict[str, tuple[float, float]] = {}
     deferred_jumps: list[tuple[float, float, str]] = []
-    obstacles: list[tuple[float, float, float, float]] = []
+    boxes: list[tuple[float, float, float, float]] = []
+    bars: list[tuple[float, float, float, float]] = []
     spines: list[tuple[float, float, float]] = []
 
     def draw_seq(seq: list[dict[str, Any]], cx: float, start_y: float, connected_top: bool) -> tuple[float, bool]:
@@ -320,11 +203,11 @@ def render_tree_sfc(
                     spines.append((cx, prev_y, cur_y))
                 frag, name = draw_step(cx, cur_y, node, sidx, nid, tg)
                 step_pos[name] = (cx, cur_y)
-                obstacles.append((cx - STEP_W / 2, cur_y, cx + STEP_W / 2, cur_y + STEP_H))
+                boxes.append((cx - STEP_W / 2, cur_y, cx + STEP_W / 2, cur_y + STEP_H))
                 body.extend(frag)
                 act_frag, act_h, act_right = draw_actions(cx, cur_y, node, aseq, style=style)
                 if act_frag:
-                    obstacles.append((cx + STEP_W / 2, cur_y, act_right - MARGIN, cur_y + act_h))
+                    boxes.append((cx + STEP_W / 2, cur_y, act_right - MARGIN, cur_y + act_h))
                 body.extend(act_frag)
                 bounds[0] = max(bounds[0], act_right)
                 prev_y = cur_y + STEP_H
@@ -347,11 +230,12 @@ def render_tree_sfc(
                         cond,
                         size=10.5,
                         extra=f' font-weight="500"{sim_attrs(tag=cond)}',
+                        limit=TRANS_LABEL_LIMIT,
                     )
                 )
                 body.append("</g>")
-                tw = cx + TRANS_W / 2 + 16.0 + len(cond) * 6.5
-                obstacles.append((cx - TRANS_W / 2, cur_y - 4.0, tw, cur_y + 10.0))
+                tw = cx + TRANS_W / 2 + 16.0 + min(len(cond), TRANS_LABEL_LIMIT) * 6.5
+                boxes.append((cx - TRANS_W / 2, cur_y - 4.0, tw, cur_y + 10.0))
                 bounds[0] = max(bounds[0], tw + 8.0)
                 prev_y = cur_y + TRANS_H
                 cur_y += TRANS_H + GAP
@@ -370,7 +254,7 @@ def render_tree_sfc(
                 if has_prev and jy > prev_y:
                     body.append(line(cx, prev_y, cx, jy, stroke=STRUCTURE, sw=1.5))
                 body.append(line(cx, jy, cx + 2.0, jy, stroke=STRUCTURE, sw=1.5))
-                body.extend(_jump_glyph(cx, jy, target))
+                body.extend(jump_glyph(cx, jy, target))
                 bounds[0] = max(bounds[0], cx + 28.0 + len(target) * 6.5)
                 bounds[1] = max(bounds[1], jy + 16.0)
                 return jy + 16.0, True
@@ -389,7 +273,7 @@ def render_tree_sfc(
                     spines.append((cx, prev_y, div_y))
                 bar_frag, bar_bottom = _branch_bar(arm_cxs[0], arm_cxs[-1], div_y, is_par)
                 body.extend(bar_frag)
-                obstacles.append((arm_cxs[0], div_y - 2.0, arm_cxs[-1], bar_bottom + 2.0))
+                bars.append((arm_cxs[0], div_y - 2.0, arm_cxs[-1], bar_bottom + 2.0))
                 arm_start = bar_bottom + 18.0
                 continuing: list[tuple[float, float]] = []
                 max_end = arm_start
@@ -410,7 +294,7 @@ def render_tree_sfc(
                     bar_x1 = max(cx, continuing[-1][0])
                     conv_frag, prev_y = _branch_bar(bar_x0, bar_x1, conv_y, is_par)
                     body.extend(conv_frag)
-                    obstacles.append((bar_x0, conv_y - 2.0, bar_x1, prev_y + 2.0))
+                    bars.append((bar_x0, conv_y - 2.0, bar_x1, prev_y + 2.0))
                     cur_y = prev_y + GAP
                     has_prev = True
                 elif len(continuing) == 1:
@@ -430,7 +314,7 @@ def render_tree_sfc(
 
     draw_seq(tree, root_cx, 66.0, False)
     if deferred_jumps:
-        body.extend(_route_iec_jumps(deferred_jumps, step_pos, obstacles, spines, bounds))
+        body.extend(route_iec_jumps(deferred_jumps, step_pos, boxes, bars, spines, bounds))
     if div:
         body.append(text(bounds[0] - MARGIN, 28, f"branch points: {div}", size=11, fill=TEXT_MUTED, anchor="end"))
     return svg_document(f"{pou.name} SFC", int(bounds[0]), int(bounds[1] + 24), body)

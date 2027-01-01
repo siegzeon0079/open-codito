@@ -215,8 +215,19 @@ def decode_sfc(sfc_el: ET.Element) -> dict[str, Any]:
     for src, dst in edges:
         if src in nodes and dst in nodes and dst not in children.get(src, []):
             children.setdefault(src, []).append(dst)
+    def _effective_x(nid: str, seen: set[str] | None = None) -> float:
+        node = nodes[nid]
+        if node["kind"] not in {"sel_div", "sim_div"}:
+            return float(node["x"])
+        seen_ids = set() if seen is None else seen
+        if nid in seen_ids:
+            return float(node["x"])
+        seen_ids.add(nid)
+        sub = children.get(nid, [])
+        return min((_effective_x(c, seen_ids) for c in sub), default=float(node["x"]))
+
     for outs in children.values():
-        outs.sort(key=lambda nid: nodes[nid]["x"])
+        outs.sort(key=_effective_x)
 
     step_list = list(steps.values())
     tree = _build_tree(nodes, children, step_list)

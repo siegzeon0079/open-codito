@@ -68,11 +68,12 @@ def text(
     fill: str = TEXT_DARK,
     anchor: str = "start",
     extra: str = "",
+    limit: int = LABEL_LIMIT,
 ) -> str:
     """A monospace text element (content always escaped and clipped)."""
     return (
         f'<text x="{x:.0f}" y="{y:.0f}" font-family="{FONT_STACK}" font-size="{size}" '
-        f'fill="{fill}" text-anchor="{anchor}"{extra}>{esc(clip(s))}</text>'
+        f'fill="{fill}" text-anchor="{anchor}"{extra}>{esc(clip(s, limit))}</text>'
     )
 
 

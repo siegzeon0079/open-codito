@@ -275,3 +275,140 @@ def test_plcopen_xml_sfc_reconstructs_branch_tree_for_both_styles() -> None:
     assert len([el for el in iec_root.iter(f"{NS}line") if el.attrib.get("class") == "sfc-alt-bar"]) == 2
     assert len([el for el in iec_root.iter(f"{NS}polyline") if el.attrib.get("class") == "sfc-iec-jump"]) == 1
     assert len([el for el in cds_root.iter(f"{NS}polygon") if el.attrib.get("class") == "sfc-jump"]) == 1
+
+
+def test_plcopen_nested_branch_order_drop_down_jump_and_long_labels() -> None:
+    """Nested divergence with x=0 sorts by leftmost child, enclosed jump drops below loop, labels stay unclipped."""
+    from open_co3.xml.plcopen_sfc import decode_sfc as decode_xml_sfc
+
+    c1 = "GVL.SortingArray[WORD_TO_INT(Counter.StoreBlock)] = 1 AND GVL.ValveControl"
+    c2 = "GVL.SortingArray[WORD_TO_INT(Counter.StoreBlock)] = 2 AND GVL.ValveControl"
+    c3 = "GVL.SortingArray[WORD_TO_INT(Counter.StoreBlock)] = 3 AND GVL.ValveControl"
+    xml_str = f"""<SFC xmlns="http://www.plcopen.org/xml/tc6_0200">
+      <step localId="1" name="Init" initialStep="true"><position x="100" y="20"/></step>
+      <inVariable localId="10"><expression>bStart</expression></inVariable>
+      <transition localId="2">
+        <position x="100" y="60"/>
+        <connectionPointIn><connection refLocalId="1"/></connectionPointIn>
+        <condition><connectionPointIn><connection refLocalId="10"/></connectionPointIn></condition>
+      </transition>
+      <step localId="3" name="RepeatSort">
+        <position x="100" y="100"/>
+        <connectionPointIn><connection refLocalId="2"/></connectionPointIn>
+      </step>
+      <selectionDivergence localId="4">
+        <position x="0" y="0"/>
+        <connectionPointIn><connection refLocalId="3"/></connectionPointIn>
+      </selectionDivergence>
+      <inVariable localId="11"><expression>{c1}</expression></inVariable>
+      <transition localId="5">
+        <position x="100" y="160"/>
+        <connectionPointIn><connection refLocalId="4"/></connectionPointIn>
+        <condition><connectionPointIn><connection refLocalId="11"/></connectionPointIn></condition>
+      </transition>
+      <step localId="6" name="MoveBlue">
+        <position x="100" y="200"/>
+        <connectionPointIn><connection refLocalId="5"/></connectionPointIn>
+      </step>
+      <inVariable localId="12"><expression>bDone</expression></inVariable>
+      <transition localId="7">
+        <position x="100" y="240"/>
+        <connectionPointIn><connection refLocalId="6"/></connectionPointIn>
+        <condition><connectionPointIn><connection refLocalId="12"/></connectionPointIn></condition>
+      </transition>
+      <selectionDivergence localId="20">
+        <position x="0" y="0"/>
+        <connectionPointIn><connection refLocalId="4"/></connectionPointIn>
+      </selectionDivergence>
+      <inVariable localId="21"><expression>{c2}</expression></inVariable>
+      <transition localId="22">
+        <position x="300" y="160"/>
+        <connectionPointIn><connection refLocalId="20"/></connectionPointIn>
+        <condition><connectionPointIn><connection refLocalId="21"/></connectionPointIn></condition>
+      </transition>
+      <step localId="23" name="MoveGreen">
+        <position x="300" y="200"/>
+        <connectionPointIn><connection refLocalId="22"/></connectionPointIn>
+      </step>
+      <transition localId="24">
+        <position x="300" y="240"/>
+        <connectionPointIn><connection refLocalId="23"/></connectionPointIn>
+        <condition><connectionPointIn><connection refLocalId="12"/></connectionPointIn></condition>
+      </transition>
+      <inVariable localId="25"><expression>bReset</expression></inVariable>
+      <transition localId="26">
+        <position x="500" y="160"/>
+        <connectionPointIn><connection refLocalId="20"/></connectionPointIn>
+        <condition><connectionPointIn><connection refLocalId="25"/></connectionPointIn></condition>
+      </transition>
+      <step localId="27" name="CloseMotor4">
+        <position x="500" y="200"/>
+        <connectionPointIn><connection refLocalId="26"/></connectionPointIn>
+      </step>
+      <inVariable localId="28"><expression>TRUE</expression></inVariable>
+      <transition localId="29">
+        <position x="500" y="240"/>
+        <connectionPointIn><connection refLocalId="27"/></connectionPointIn>
+        <condition><connectionPointIn><connection refLocalId="28"/></connectionPointIn></condition>
+      </transition>
+      <jumpStep localId="30" targetName="Init">
+        <position x="500" y="280"/>
+        <connectionPointIn><connection refLocalId="29"/></connectionPointIn>
+      </jumpStep>
+      <inVariable localId="31"><expression>{c3}</expression></inVariable>
+      <transition localId="32">
+        <position x="700" y="160"/>
+        <connectionPointIn><connection refLocalId="20"/></connectionPointIn>
+        <condition><connectionPointIn><connection refLocalId="31"/></connectionPointIn></condition>
+      </transition>
+      <step localId="33" name="MoveRed">
+        <position x="700" y="200"/>
+        <connectionPointIn><connection refLocalId="32"/></connectionPointIn>
+      </step>
+      <transition localId="34">
+        <position x="700" y="240"/>
+        <connectionPointIn><connection refLocalId="33"/></connectionPointIn>
+        <condition><connectionPointIn><connection refLocalId="12"/></connectionPointIn></condition>
+      </transition>
+      <selectionConvergence localId="40">
+        <position x="0" y="0"/>
+        <connectionPointIn><connection refLocalId="24"/></connectionPointIn>
+        <connectionPointIn><connection refLocalId="34"/></connectionPointIn>
+      </selectionConvergence>
+      <selectionConvergence localId="41">
+        <position x="0" y="0"/>
+        <connectionPointIn><connection refLocalId="7"/></connectionPointIn>
+        <connectionPointIn><connection refLocalId="40"/></connectionPointIn>
+      </selectionConvergence>
+      <jumpStep localId="42" targetName="RepeatSort">
+        <position x="100" y="340"/>
+        <connectionPointIn><connection refLocalId="41"/></connectionPointIn>
+      </jumpStep>
+    </SFC>"""
+
+    decoded = decode_xml_sfc(ET.fromstring(xml_str))
+    pou = PouInfo(name="SortLogic", pou_type="program", language="SFC", sfc=decoded)
+    root = ET.fromstring(render_sfc_svg(pou, style="iec"))
+
+    step_xs = {
+        el.attrib["data-sim-tag"]: float(el.findall(f"{NS}rect")[-1].attrib["x"])
+        for el in root.iter(f"{NS}g")
+        if el.attrib.get("data-sim-tag", "").startswith("sfc.step.")
+    }
+    assert step_xs["sfc.step.MoveBlue"] < step_xs["sfc.step.MoveGreen"]
+    assert step_xs["sfc.step.MoveGreen"] < step_xs["sfc.step.CloseMotor4"]
+    assert step_xs["sfc.step.CloseMotor4"] < step_xs["sfc.step.MoveRed"]
+
+    texts = {el.text for el in root.iter(f"{NS}text")}
+    assert {c1, c2, c3} <= texts
+
+    jumps = {
+        el.attrib.get("data-sim-tag"): [tuple(map(float, pt.split(","))) for pt in el.attrib["points"].split()]
+        for el in root.iter(f"{NS}polyline")
+        if el.attrib.get("class") == "sfc-iec-jump"
+    }
+    assert "Init" in jumps and "RepeatSort" in jumps
+    init_drop_y = jumps["Init"][1][1]
+    repeat_drop_y = jumps["RepeatSort"][1][1]
+    assert init_drop_y > repeat_drop_y
+    assert jumps["Init"][2][0] < jumps["RepeatSort"][2][0]

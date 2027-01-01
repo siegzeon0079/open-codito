@@ -31,6 +31,7 @@ from .svg_sfc_tree import (
     STEP_W,
     STEP_X,
     TRANS_H,
+    TRANS_LABEL_LIMIT,
     TRANS_W,
     arrow_defs,
     draw_actions,
@@ -96,6 +97,7 @@ def render_sfc_svg(pou: PouInfo, *, style: str = "iec") -> str:
                     cond,
                     size=10.5,
                     extra=f' font-weight="500"{sim_attrs(tag=cond)}',
+                    limit=TRANS_LABEL_LIMIT,
                 )
             )
             body.append("</g>")
