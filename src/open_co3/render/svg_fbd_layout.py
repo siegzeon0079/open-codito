@@ -241,7 +241,11 @@ def _draw_box(node: dict[str, Any], x: float, y: float, ctx: _Ctx) -> tuple[floa
         py = by + BOX_HDR_H + 14.0 + i * PIN_H
         olbl = str(o.get("pin") or "")
         ctx.elems.append(text(bx + box_w - 6.0, py + 4.0, olbl, size=10.0, anchor="end", extra=_MED))
-        ctx.elems.append(line(bx + box_w, py, bx + box_w + STUB_W, py, stroke=STRUCTURE, sw=1.5))
+        neg_out = bool(o.get("negated"))
+        stub_x0 = bx + box_w + 7.0 if neg_out else bx + box_w
+        if neg_out:
+            ctx.elems.append(_bubble(bx + box_w + 3.5, py))
+        ctx.elems.append(line(stub_x0, py, bx + box_w + STUB_W, py, stroke=STRUCTURE, sw=1.5))
         tgt = str(o.get("target") or "")
         if tgt:
             ctx.elems.append(text(bx + box_w + STUB_W + 4.0, py + 4.0, tgt, size=10.5, extra=sim_attrs(tag=tgt)))
@@ -275,7 +279,8 @@ def _draw_box(node: dict[str, Any], x: float, y: float, ctx: _Ctx) -> tuple[floa
             ctx.wire(ox, oy, end_x, py, cid, nid, mid_x=bx - 14.0)
         if neg:
             ctx.elems.append(_bubble(bx - 3.5, py))
-    return bx + box_w + STUB_W, by + BOX_HDR_H + 14.0, nid
+    out_x = (bx + box_w + STUB_W) if out_pins else (bx + box_w)
+    return out_x, by + BOX_HDR_H + 14.0, nid
 
 
 def _draw_assign(node: dict[str, Any], x: float, y: float, ctx: _Ctx) -> tuple[float, float, str]:

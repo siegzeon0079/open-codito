@@ -262,15 +262,17 @@ def _build_node(node: Any, branch_defs: dict[int, dict[str, Any]]) -> dict[str, 
             inputs.append({"pin": pname, "node": built, "negated": neg, "edge": edge})
 
         outputs: list[dict[str, Any]] = []
-        for idx, oitem in enumerate(out_items):
-            if idx < len(out_names) and out_names[idx]:
-                pname = str(out_names[idx])
-            else:
-                pname = "ENO" if eno and idx == 0 else "OUT"
-            if isinstance(oitem, dict):
-                oname = str(oitem.get("Operand") or "").strip()
-                if oname:
-                    outputs.append({"pin": pname, "target": oname, "negated": bool(_flags(oitem) & 0x01)})
+        out_flags_list = node.get("OutputFlags") or []
+        for idx in range(max(len(out_names), len(out_items))):
+            oitem = out_items[idx] if idx < len(out_items) else None
+            has_name = idx < len(out_names) and bool(out_names[idx])
+            pname = str(out_names[idx]) if has_name else ("ENO" if eno and idx == 0 else "OUT")
+            oname = str(oitem.get("Operand") or "").strip() if isinstance(oitem, dict) else ""
+            if not oname and not has_name:
+                continue
+            of_d = out_flags_list[idx] if idx < len(out_flags_list) else None
+            ofbits = int(of_d.get("Flags") or 0) if isinstance(of_d, dict) else 0
+            outputs.append({"pin": pname, "target": oname, "negated": bool((_flags(oitem) | ofbits) & 0x01)})
 
         return {
             "kind": "box",

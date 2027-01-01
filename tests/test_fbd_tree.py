@@ -222,3 +222,56 @@ def test_flat_fallback_without_fbd_tree():
     svg = render_fbd_svg(pou)
     ET.fromstring(svg)
     assert "Start" in svg and "Motor" in svg and ">=1" not in svg
+
+
+def test_fbd_box_preserves_primary_output_pin_and_negated_side_outputs():
+    """Primary named output pin stays on row 0 (no wire slash through row 1) and negated outputs draw a bubble."""
+    box = _box(
+        "LoadPalett",
+        "FunctionBlock",
+        [_op_ref("gKisten[ucKiste].bEndPosi")],
+        in_names=["bReady"],
+        out_names=["bGo", "bVoll", "ucKiste"],
+        out_items=[
+            _op_item("", "BOOL"),
+            _op_item("bLogoOff", "BOOL", flags=0x01),
+            _op_item("ucKiste", "BYTE"),
+        ],
+    )
+    asg = _assign("bVor", box)
+    net = decode_network({"Id": 5, "Title": "Robo", "NetworkItems": [asg]}, 1)
+    card = render_fbd_network(net, iter([]), IdSequencer("R"), "N5")
+    svg = card["svg"]
+    ET.fromstring(svg)
+    assert ">bGo<" in svg and ">bVoll<" in svg and ">ucKiste<" in svg
+    # bGo (row 0) is above bVoll (row 1), so bVor wire on row 0 does not cross bLogoOff on row 1
+    y_vor = float(re.search(r'y="([^"]+)"[^>]*>bVor</text>', svg).group(1))
+    y_logo = float(re.search(r'y="([^"]+)"[^>]*>bLogoOff</text>', svg).group(1))
+    assert y_logo > y_vor + 18.0
+    # Negated output bVoll draws an inversion bubble (r="3.5")
+    assert 'r="3.5"' in svg
+
+
+def test_fbd_chained_operator_box_wires_flush_to_next_box():
+    """Chained operator box (ADD with no named outputs) connects flush to downstream box without a stub gap."""
+    add_box = _box("ADD", "Operator", [_op_ref("ucKiste"), _op_ref("1")])
+    disp_box = _box(
+        "allDisplay",
+        "FunctionBlock",
+        [add_box, _op_ref("24")],
+        in_names=["ucKiste", "ucMaxAnzahl"],
+    )
+    net = decode_network({"Id": 6, "Title": "Chain", "NetworkItems": [disp_box]}, 1)
+    card = render_fbd_network(net, iter([]), IdSequencer("R"), "N6")
+    svg = card["svg"]
+    root = ET.fromstring(svg)
+    ns = {"s": "http://www.w3.org/2000/svg"}
+    # Find ADD box rect right edge and verify a wire starts flush at that exact x
+    box_rects = [
+        (float(r.attrib["x"]), float(r.attrib["width"]))
+        for r in root.findall(".//s:g/s:rect", ns)
+        if float(r.attrib["height"]) > 30.0
+    ]
+    add_right = min(x + w for x, w in box_rects)
+    wire_x1s = [float(ln.attrib["x1"]) for ln in root.findall(".//s:line", ns) if "data-sim-wire-id" in ln.attrib]
+    assert any(abs(x1 - add_right) < 0.5 for x1 in wire_x1s)
