@@ -15,6 +15,7 @@ from typing import Any
 
 from ..ir.graphs import IdSequencer, iter_pou_nodes
 from ..ir.models import PouInfo
+from .il_format import fbd_tree_to_st
 from .svg_common import (
     BOX_BG,
     BOX_HDR,
@@ -322,6 +323,12 @@ def nwl_to_st(pou: PouInfo) -> str:
     nets = list((pou.nwl or {}).get("network_details") or [])
     lines: list[str] = []
     for i, net in enumerate(nets):
+        if isinstance(net, dict) and net.get("fbd_tree"):
+            chunk = fbd_tree_to_st({"network_details": [net]})
+            if chunk:
+                lines.extend(chunk.splitlines())
+            lines.append("")
+            continue
         idx = net.get("index", i + 1)
         title = str(net.get("title") or "")
         lines.append(f"(* Network {idx}" + (f": {title}" if title else "") + " *)")

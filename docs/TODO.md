@@ -219,8 +219,10 @@ Status legend: [x] done · [~] in progress · [ ] not started
       (P2):
       - `CD3.29a` Parsers: preserve `_IL_BODY` text in `v23/exp_parser.py`,
         scan IL opcode operands in `xref.py`, and add
-        `src/open_co3/ir/il_format.py` (`nwl_to_il(pou)`) for V3 NWL POUs
-        with `language == "IL"` (`DefaultViewMode="Il"`).
+        `src/open_co3/render/il_format.py` (`nwl_to_il(nwl)` +
+        `fbd_tree_to_st(nwl)`) for V3 NWL POUs with `language == "IL"`
+        (`DefaultViewMode="Il"`). *(Completed on
+        `feat/cd329-il-first-class`; `il_code` serialized for IL POUs.)*
       - `CD3.29b` Web UI: require `(pou.language || "ST") === "ST"` in
         `web/js/ui_st_views.js`, show `"Instruction List (IL)"` /
         `"Lista de Instrucciones (IL)"` with opcode highlighting in

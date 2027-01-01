@@ -27,15 +27,39 @@ PAYLOAD_SCHEMA_V01: dict[str, str] = {
     "projects[].format_kind": "Detection label (plcopen_xml, v3_zip_project, ...).",
     "projects[].duts[]": "Objects: {name, declaration} (tuple-free form).",
     "projects[].pous[].nwl.network_details[]": "Decoded LD/FBD/IL networks.",
+    "projects[].pous[].il_code": "Synthesized or raw IL text for IL POUs.",
     "projects[].warnings[]": "Human-readable non-fatal notices.",
     "xref (optional)": "Only present with --xref: {stats, symbols} cross-reference index.",
 }
+
+
+def _raw_il_text(st_code: str) -> str:
+    lines = [line for line in str(st_code or "").splitlines() if line.strip() != "_IL_BODY"]
+    return "\n".join(lines).strip()
+
+
+def _il_code_for(pou: Any) -> str | None:
+    """Return synthesized or raw IL text for IL POUs, else ``None``."""
+    if str(getattr(pou, "language", "") or "").upper() != "IL":
+        return None
+    nwl = getattr(pou, "nwl", None)
+    if isinstance(nwl, dict):
+        from importlib import import_module
+
+        module = import_module("open_co3.render.il_format")
+        return str(module.nwl_to_il(nwl))
+    st_code = str(getattr(pou, "st_code", "") or "")
+    return _raw_il_text(st_code) if st_code.strip() else None
 
 
 def summary_to_dict(summary: ProjectSummary) -> dict[str, Any]:
     """Convert one summary to a JSON-safe dict (DUT tuples become objects)."""
     d = dataclasses.asdict(summary)
     d["duts"] = [{"name": name, "declaration": decl} for name, decl in summary.duts]
+    for p_dict, pou in zip(d.get("pous") or [], summary.pous, strict=False):
+        il_code = _il_code_for(pou)
+        if il_code is not None:
+            p_dict["il_code"] = il_code
     return d
 
 

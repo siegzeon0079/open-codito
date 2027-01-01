@@ -103,6 +103,78 @@ def _scan_st(refs: dict[tuple[str, str, str], int], st_code: str, location: str)
 
 _TOKEN_SRC = r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*"
 _ASSIGN_TARGET_RE = re.compile(r"\s*(FOR\s+)?([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)\s*$")
+_IL_READ_OPS = frozenset({
+    "LD", "LDN", "AND", "ANDN", "OR", "ORN", "XOR", "XORN", "NOT",
+    "ADD", "SUB", "MUL", "DIV", "MOD", "GT", "GE", "EQ", "NE", "LE", "LT",
+    "JMP", "JMPC", "JMPCN", "RET", "RETC", "RETCN",
+})
+_IL_WRITE_OPS = frozenset({"ST", "STN", "S", "R"})
+_IL_CAL_OPS = frozenset({"CAL", "CALC", "CALCN"})
+_IL_OPS = _IL_READ_OPS | _IL_WRITE_OPS | _IL_CAL_OPS
+_IL_LABEL_RE = re.compile(r"^(?:[A-Za-z_]\w*\s*:\s*(?!=))+")
+_IL_OPCODE_RE = re.compile(r"^([A-Za-z_]+)\b")
+_IL_CAL_INST_RE = re.compile(r"^\s*([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)")
+
+
+def _strip_il_comments(text: str) -> str:
+    cleaned = re.sub(r"\(\*.*?\*\)", " ", text, flags=re.DOTALL)
+    return re.sub(r"//.*", " ", cleaned)
+
+
+def _il_line(text: str) -> tuple[str, str]:
+    line = _IL_LABEL_RE.sub("", _strip_il_comments(text).strip()).strip()
+    match = _IL_OPCODE_RE.match(line)
+    if not match:
+        return "", ""
+    return match.group(1).upper(), line[match.end():].strip()
+
+
+def _looks_like_il(text: str) -> bool:
+    for raw in _strip_il_comments(text).splitlines():
+        op, _ = _il_line(raw)
+        if op:
+            return op in _IL_OPS
+    return False
+
+
+def _scan_il_args(refs: dict[tuple[str, str, str], int], rest: str, location: str) -> None:
+    open_i, close_i = rest.find("("), rest.rfind(")")
+    if open_i < 0 or close_i <= open_i:
+        return
+    for arg in rest[open_i + 1:close_i].split(","):
+        if "=>" in arg:
+            _, _, rhs = arg.partition("=>")
+            for tok in _tokens_of(rhs):
+                _record(refs, tok, "write", location)
+        elif ":=" in arg:
+            _, _, rhs = arg.partition(":=")
+            for tok in _tokens_of(rhs):
+                _record(refs, tok, "read", location)
+        else:
+            for tok in _tokens_of(arg):
+                _record(refs, tok, "read", location)
+
+
+def _scan_il(refs: dict[tuple[str, str, str], int], il_code: str, location: str) -> None:
+    """Classify raw IL lines without indexing opcode mnemonics as symbols."""
+    if not il_code.strip():
+        return
+    for raw in _strip_il_comments(il_code).splitlines():
+        op, rest = _il_line(raw)
+        if not op:
+            continue
+        if op in _IL_WRITE_OPS:
+            tokens = _tokens_of(rest)
+            if tokens:
+                _record(refs, tokens[0], "write", location)
+        elif op in _IL_CAL_OPS:
+            match = _IL_CAL_INST_RE.match(rest)
+            if match:
+                _record(refs, match.group(1), "call", location)
+            _scan_il_args(refs, rest, location)
+        elif op in _IL_READ_OPS:
+            for tok in _tokens_of(rest):
+                _record(refs, tok, "read", location)
 
 
 def _scan_graphs(refs: dict[tuple[str, str, str], int], pou: Any) -> None:
@@ -118,7 +190,10 @@ def _scan_graphs(refs: dict[tuple[str, str, str], int], pou: Any) -> None:
                 _record(refs, str(fb.get("instance") or ""), "call", loc)
                 snippet = str(fb.get("st_snippet") or "")
                 if snippet:
-                    _scan_st(refs, snippet, loc)
+                    if str(getattr(pou, "language", "") or "").upper() == "IL" or _looks_like_il(snippet):
+                        _scan_il(refs, snippet, loc)
+                    else:
+                        _scan_st(refs, snippet, loc)
                 for val in (fb.get("inputs") or {}).values():
                     for tok in _tokens_of(str(val)):
                         _record(refs, tok, "read", loc)
@@ -158,7 +233,11 @@ def build_xref(projects: list[ProjectSummary]) -> dict[str, Any]:
         for pou in summary.pous:
             for v in pou.variables:
                 declared[v.name].add(f"POU:{pou.name}")
-            _scan_st(refs, pou.st_code, str(pou.name))
+            if (str(getattr(pou, "language", "") or "").upper() == "IL"
+                    and str(pou.st_code or "").strip() and not pou.nwl):
+                _scan_il(refs, pou.st_code, str(pou.name))
+            else:
+                _scan_st(refs, pou.st_code, str(pou.name))
             _scan_graphs(refs, pou)
 
     by_symbol: dict[str, dict[tuple[str, str], int]] = defaultdict(dict)
