@@ -6,6 +6,45 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.0] - 2027-01-01
+
+### Added — CD3.32 CI & Snapshot Lock and CD3.33 Deep Language Parity
+
+- **Windows CI Matrix & Deterministic Golden Snapshots (`2ddd779`):** Expanded
+  `.github/workflows/ci.yml` to `ubuntu-latest` + `windows-latest` across Python
+  3.11–3.13, added explicit UTF-8 test reads, and locked 24 CRLF-normalized
+  SHA-256 golden demo snapshots across all 4 built-in demos in
+  `tests/test_golden_snapshots.py`.
+- **CLI `--nwl` CFC & SFC Deep-Dive (`2ddd779`, `177724d`):** Extended
+  `cli/formatters.py` with `print_cfc_details()` and `print_sfc_details()`
+  (respecting `--nwl-pou`) showing CFC block/wire topology, SFC steps/actions,
+  transitions, jumps, and linked `ActionBody`/`TransBody` summaries.
+- **SFC Step/Action/Transition Body Linking & `.export` Branch-Tree Parity (`3318835`, `177724d`):**
+  Added Layer-0 `ir/sfc_link.py` (`link_sfc_bodies()`) wired across V3 ZIP
+  `.project`, native `.export`, PLCopen `.xml`, and FBS folder parsers (including
+  sibling `parent_pou` lookup for nested SFC actions like `Main.MotionControl`
+  and `.xml.v3^` parent resolution), extracted PLCopen `<transitions>` in
+  `xml/plcopen_members.py`, inlined linked ST action/transition bodies in
+  `render/sfc_st.py`, and verified alternative + parallel `SFC_TYPE_BRANCH`
+  parity on native `.export` files.
+- **Full IEC 61131-3:2013 IL Operand Semantics (`3c0d1ba`, `177724d`):** Added
+  `v3/il_ops.py` covering full Table 52 operators, `N`/`C`/`CN`/`(` modifiers,
+  multi-line `CAL` parameter lists, deferred parenthesis groups, typed/float
+  literal masking, and `nwl["il_ops"]` extraction for `DefaultViewMode == "Il"`
+  POUs; unified `xref._scan_il()` onto `parse_il_instructions()` and aligned
+  `render/il_format.py` and `render/fbd_tree_st.py` for `EN`, `BranchVar`
+  fan-out substitution, `JMP` coils (`JMPC`), and network labels.
+- **V2.3 `.exp` Declaration/Body Round-Trip (`3c0d1ba`):** Added `dump_v23_exp()`
+  and `format_v23_exp_bytes()` in `v23/exp_parser.py` (with `VAR_GLOBAL`
+  qualifier sub-block merging, `END_VAR` fallback splitting, and initializer
+  capture in `iec_decl.extract_exp_vars()`).
+
+### Changed
+
+- **Root Documentation Tidy (`619cabe`):** Moved `CODESYS_LADDER_FBD_SPEC.md`
+  into `docs/CODESYS_LADDER_FBD_SPEC.md`, removed the legacy root
+  `CODESYS_ST_AGENT_GUIDE.md` redirect stub, and synced all cross-references.
+
 ## [0.5.2] - 2027-01-01
 
 ### Fixed — CODESYS IDE Side-by-Side Visual & Parser Parity
