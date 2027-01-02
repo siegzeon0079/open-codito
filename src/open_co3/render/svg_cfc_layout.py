@@ -36,10 +36,11 @@ def var_w(label: str) -> float:
 
 
 def block_w(type_name: str, inputs: list[Any], outputs: list[Any]) -> float:
-    max_in = max((len(str(p)) for p in inputs), default=0)
-    max_out = max((len(str(p)) for p in outputs), default=0)
+    max_in = max((len(str(p).strip()) for p in inputs), default=0)
+    max_out = max((len(str(p).strip()) for p in outputs), default=0)
+    min_w = 68.0 if (max_in == 0 and max_out == 0) else 116.0
     needed = max(len(type_name) * 7.6 + 22.0, (max_in + max_out) * 6.4 + 28.0)
-    return max(116.0, min(220.0, needed))
+    return max(min_w, min(220.0, needed))
 
 
 def block_h(inputs: list[Any], outputs: list[Any]) -> float:

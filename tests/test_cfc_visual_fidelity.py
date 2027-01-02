@@ -508,3 +508,60 @@ def test_cfc_forward_vertical_wire_clears_intermediate_var_box() -> None:
         for (x1, y1), (x2, y2) in pairwise(pts):
             if abs(x1 - x2) < 0.5 and max(y1, y2) > my0 and min(y1, y2) < my1:
                 assert not (mx0 - 2.0 <= x1 <= mx1 + 2.0), f"Vertical wire x={x1} crosses MaxBlock [{mx0}, {mx1}]"
+
+
+def test_anonymous_operator_width_clears_four_grid_pitch() -> None:
+    """Short anonymous operators (OR/NOT/AND) stay 3-grid-compact so 4-grid neighbors never overlap."""
+    from open_co3.render.svg_cfc_layout import block_w
+
+    assert block_w("OR", ["", ""], [""]) == 68.0
+    assert block_w("NOT", [""], [""]) == 68.0
+    assert block_w("SMC_GroupPower", ["AxisGroup", "Enable"], ["Status"]) >= 116.0
+
+    cfc = {
+        "inVariables": [
+            {"localId": "10", "expression": "PowerOn", "pos": (2, 7)},
+            {"localId": "11", "expression": "GlobalPower", "pos": (2, 8)},
+        ],
+        "outVariables": [],
+        "blocks": [
+            {
+                "localId": "1",
+                "typeName": "SMC_GroupPower",
+                "instanceName": "PowerGrp",
+                "pos": (14, 1),
+                "inputs": ["AxisGroup", "Enable", "bRegulatorOn", "bDriveStart"],
+                "outputs": ["Status", "Busy", "Error", "ErrorID"],
+            },
+            {
+                "localId": "2",
+                "typeName": "OR",
+                "instanceName": "",
+                "callType": "operator",
+                "pos": (10, 6),
+                "inputs": ["", ""],
+                "outputs": [""],
+            },
+        ],
+        "wires": [
+            {"wire_id": "w1", "from_id": "10", "from_pin": "", "to_id": "2", "to_pin": "IN1"},
+            {"wire_id": "w2", "from_id": "11", "from_pin": "", "to_id": "2", "to_pin": "IN2"},
+            {"wire_id": "w3", "from_id": "2", "from_pin": "OUT1", "to_id": "1", "to_pin": "bDriveStart"},
+        ],
+        "comments": [],
+    }
+    svg = render_cfc_svg(PouInfo(name="ActPower", pou_type="program", language="CFC", cfc=cfc))
+    ns = "{http://www.w3.org/2000/svg}"
+    root = ET.fromstring(svg)
+    block_rects: dict[str, tuple[float, float, float, float]] = {}
+    for g in root.iter(f"{ns}g"):
+        nid = g.attrib.get("data-sim-node-id", "")
+        if "cfc.block:" not in nid:
+            continue
+        r = g.find(f"{ns}rect")
+        assert r is not None
+        x, y, w, h = float(r.attrib["x"]), float(r.attrib["y"]), float(r.attrib["width"]), float(r.attrib["height"])
+        block_rects[nid] = (x, y, x + w, y + h)
+    assert len(block_rects) == 2
+    b_power, b_or = sorted(block_rects.values(), key=lambda b: b[0], reverse=True)
+    assert b_or[2] < b_power[0] - 20.0, f"OR right edge {b_or[2]} overlaps PowerGrp left edge {b_power[0]}"
