@@ -22,6 +22,7 @@ def _split_networks(body: ET.Element) -> list[dict[str, Any]]:
         nets: list[dict[str, Any]] = []
         cur: dict[str, Any] | None = None
         pending = ""
+        pending_label = ""
         for c in children:
             tag = local_name(c.tag)
             if tag == "comment":
@@ -29,19 +30,26 @@ def _split_networks(body: ET.Element) -> list[dict[str, Any]]:
                 if txt:
                     pending = txt
                 continue
+            if tag == "label":
+                lbl = c.attrib.get("label", "").strip()
+                if lbl:
+                    pending_label = lbl
+                continue
             if tag == "vendorElement":
                 title = hp.network_title(c)
                 if title is not None:
                     if cur is not None and cur["elements"]:
                         nets.append(cur)
-                    cur = {"title": title, "comment": pending, "elements": []}
+                    cur = {"title": title, "comment": pending, "label": pending_label, "elements": []}
                     pending = ""
+                    pending_label = ""
                 continue
             if tag not in hp.ELEM_TAGS:
                 continue
             if cur is None:
-                cur = {"title": "", "comment": pending, "elements": []}
+                cur = {"title": "", "comment": pending, "label": pending_label, "elements": []}
                 pending = ""
+                pending_label = ""
             cur["elements"].append(c)
         if cur is not None and cur["elements"]:
             nets.append(cur)
@@ -69,29 +77,38 @@ def _split_networks(body: ET.Element) -> list[dict[str, Any]]:
     groups: dict[int, list[ET.Element]] = {}
     for i, c in enumerate(items):
         groups.setdefault(find(i), []).append(c)
-    return [{"title": "", "comment": "", "elements": els} for _, els in sorted(groups.items())]
+    return [{"title": "", "comment": "", "label": "", "elements": els} for _, els in sorted(groups.items())]
 
 
 def _parse_network(
-    elements: list[ET.Element], index: int, title: str, comment: str
+    elements: list[ET.Element], index: int, title: str, comment: str, label: str = ""
 ) -> dict[str, Any]:
     by_id = {c.attrib.get("localId", ""): c for c in elements if c.attrib.get("localId")}
     block_ids = {lid for lid, c in by_id.items() if local_name(c.tag) == "block"}
     consumers: dict[str, set[str]] = {}
+    non_en_block_consumers: dict[str, set[str]] = {}
+    other_consumers: dict[str, set[str]] = {}
     terminal_targets: dict[tuple[str, str], list[str]] = {}
     for lid, c in by_id.items():
         tag = local_name(c.tag)
         if tag == "block":
+            is_gate = c.attrib.get("typeName", "").upper() in hp.GATES and not c.attrib.get("instanceName", "")
             for cont_name in ("inputVariables", "inOutVariables"):
                 cont = find_first(c, cont_name)
                 if cont is None:
                     continue
                 for v in find_children(cont, "variable"):
+                    pin_upper = v.attrib.get("formalParameter", "").strip().upper()
                     for ref, _ in hp.connections(v):
                         consumers.setdefault(ref, set()).add(lid)
+                        if pin_upper == "EN" or is_gate:
+                            other_consumers.setdefault(ref, set()).add(lid)
+                        else:
+                            non_en_block_consumers.setdefault(ref, set()).add(lid)
         else:
             for ref, rpin in hp.connections(c):
                 consumers.setdefault(ref, set()).add(lid)
+                other_consumers.setdefault(ref, set()).add(lid)
                 if tag in ("coil", "outVariable") and ref in block_ids:
                     target = hp.text(c, "variable") if tag == "coil" else hp.text(c, "expression")
                     vals = terminal_targets.setdefault((ref, rpin), [])
@@ -197,10 +214,13 @@ def _parse_network(
                 "en": en, "eno": eno, "inputs": inputs, "outputs": outputs,
                 "eno_targets": [], "st_snippet": snippet,
             }
+            output_pins = [p for p in pin_names if p.upper() != "ENO"]
             flat: dict[str, Any] = {
                 "box_type": type_name, "instance": inst, "call_type": call_type,
                 "inputs": flat_inputs, "outputs": flat_outputs,
             }
+            if output_pins:
+                flat["output_pins"] = output_pins
             if snippet:
                 flat["st_snippet"] = snippet
             block_flat[lid] = flat
@@ -240,14 +260,21 @@ def _parse_network(
     roots: list[dict[str, Any]] = []
     for c in elements:
         tag = local_name(c.tag)
+        lid = c.attrib.get("localId", "")
         if tag == "contact":
-            contacts.append({"operand": hp.text(c, "variable"), "negated": hp.flag(c, "negated"),
-                             "edge": hp.edge_of(c)})
+            has_upstream_elem = any(ref in by_id for ref, _ in hp.connections(c))
+            pin_only = (
+                bool(non_en_block_consumers.get(lid))
+                and not other_consumers.get(lid)
+                and not has_upstream_elem
+            )
+            if not pin_only:
+                contacts.append({"operand": hp.text(c, "variable"), "negated": hp.flag(c, "negated"),
+                                 "edge": hp.edge_of(c)})
         elif tag == "coil":
             storage, edge = hp.storage_of(c), hp.edge_of(c)
             coils.append({"operand": hp.text(c, "variable"), "negated": hp.flag(c, "negated"),
                           "op": storage if storage in ("S", "R") else edge})
-        lid = c.attrib.get("localId", "")
         if tag == "coil":
             roots.append({
                 "kind": "assign", "target": hp.text(c, "variable"), "op": hp.storage_of(c),
@@ -297,14 +324,14 @@ def _parse_network(
         "index": index, "title": title or "", "comment": comment or "",
         "is_commented": False, "out_commented": False, "contacts": contacts, "coils": coils,
         "fb_calls": fb_calls, "operations": operations, "parallel_branches": [], "rungs": [],
-        "label": "", "box_count": len(fb_calls) + len(operations), "fbd_tree": roots,
+        "label": label or "", "box_count": len(fb_calls) + len(operations), "fbd_tree": roots,
     }
 
 
 def parse_plcopen_ld_fbd(body_elem: ET.Element, lang: str) -> dict[str, Any]:
     """Decode a PLCopen ``<LD>`` or ``<FBD>`` body into the NWL IR dict."""
     details = [
-        _parse_network(net["elements"], i, net["title"], net["comment"])
+        _parse_network(net["elements"], i, net["title"], net["comment"], net.get("label", ""))
         for i, net in enumerate(_split_networks(body_elem), 1)
     ]
     titles = [d["title"] for d in details if d["title"]]

@@ -313,6 +313,71 @@ def test_child_pou_bodies_get_nwl() -> None:
         assert pou.nwl["network_details"][0]["fbd_tree"]
 
 
+def test_ld_pin_only_contacts_unconnected_output_pins_and_label() -> None:
+    body = f"""<LD>
+      <leftPowerRail localId="0"><position x="0" y="0"/><connectionPointOut formalParameter="none"/></leftPowerRail>
+      <label localId="1" label="LBL_DRIVE_ENABLE"><position x="0" y="0"/></label>
+      {_network_title(2, "Drive Enable")}
+      <inVariable localId="4"><expression>AxisA</expression></inVariable>
+      <contact localId="5" negated="false" edge="none">
+        <connectionPointIn><connection refLocalId="0"/></connectionPointIn>
+        <variable>DriveCmd.Enable</variable>
+      </contact>
+      <contact localId="6" negated="false" edge="none">
+        <connectionPointIn><connection refLocalId="0"/></connectionPointIn>
+        <variable>DriveCmd.RegulatorOn</variable>
+      </contact>
+      <block localId="3" typeName="MC_Power" instanceName="AxisA_P">
+        <inputVariables>
+          <variable formalParameter="Enable">
+            <connectionPointIn><connection refLocalId="5"/></connectionPointIn>
+          </variable>
+          <variable formalParameter="bRegulatorOn">
+            <connectionPointIn><connection refLocalId="6"/></connectionPointIn>
+          </variable>
+        </inputVariables>
+        <inOutVariables>
+          <variable formalParameter="Axis">
+            <connectionPointIn><connection refLocalId="4"/></connectionPointIn>
+            <connectionPointOut/>
+          </variable>
+        </inOutVariables>
+        <outputVariables>
+          <variable formalParameter="Status"><connectionPointOut/></variable>
+          <variable formalParameter="Busy"><connectionPointOut/></variable>
+          <variable formalParameter="Error"><connectionPointOut/></variable>
+          <variable formalParameter="ErrorID"><connectionPointOut/></variable>
+          <variable formalParameter="ENO"><connectionPointOut/></variable>
+        </outputVariables>
+        <addData><data name="{NS_CALL}"><CallType>functionblock</CallType></data></addData>
+      </block>
+      <rightPowerRail localId="99"><connectionPointIn/></rightPowerRail>
+    </LD>"""
+    pou = parse_plcopen_xml(_project(NS20, body), "drive_enable.xml").pous[0]
+    assert pou.language == "LD" and pou.nwl is not None
+    net = pou.nwl["network_details"][0]
+    assert net["label"] == "LBL_DRIVE_ENABLE"
+    assert net["contacts"] == []
+    assert len(net["fb_calls"]) == 1
+    box = net["fb_calls"][0]
+    assert box["inputs"] == {
+        "Enable": "DriveCmd.Enable",
+        "bRegulatorOn": "DriveCmd.RegulatorOn",
+        "Axis": "AxisA",
+    }
+    assert box["outputs"] == {}
+    assert box["output_pins"] == ["Status", "Busy", "Error", "ErrorID"]
+
+    svg = render_nwl_svg(pou)
+    root = ET.fromstring(svg)
+    texts = [el.text for el in root.iter() if el.tag.endswith("text") and el.text]
+    for expected in ("LBL_DRIVE_ENABLE:", "Status", "Busy", "Error", "ErrorID"):
+        assert expected in texts
+    # Direct pin-only contacts must not be duplicated as rung contacts before the FB box.
+    assert texts.count("DriveCmd.Enable") == 1
+    assert texts.count("DriveCmd.RegulatorOn") == 1
+
+
 def _corpus_pous() -> list[object]:
     root = pathlib.Path("Samples")
     marker = re.compile(rb"<(?:[A-Za-z0-9_]+:)?(?:LD|FBD)\b")
