@@ -24,6 +24,7 @@ from collections.abc import Iterable
 
 from ..iec_decl import parse_iec_var_decls
 from ..ir.models import PouInfo, ProjectSummary, TaskInfo
+from ..ir.sfc_link import link_sfc_bodies
 from ..safe_io import SafeZipFile
 from ..xml.helpers import reject_unsafe_xml
 from . import xml_v3
@@ -34,6 +35,10 @@ FBS_ARCHIVE_SUFFIXES = (".fbsproj", ".fbslib", ".fbslibpack")
 
 _ST_CLASS_RE = re.compile(
     r"^(?P<name>.+)\.(?P<cls>prg|fb|fun|fn|meth|act|gvl|dut|prop|itf|trans)\.st\^?$",
+    re.IGNORECASE,
+)
+_OBJ_FOLDER_RE = re.compile(
+    r"^(?P<name>.+)\.(?P<cls>prg|fb|fun|fn|meth|act|gvl|dut|prop|itf|trans)\.(?:st|xml\.v3)\^?$",
     re.IGNORECASE,
 )
 _XMLV3_RE = re.compile(r"^(?P<stem>.+)\.xml\.v3\^?$", re.IGNORECASE)
@@ -80,18 +85,14 @@ def _split_st_object(text: str) -> tuple[str, str]:
 
 
 def _parent_folder(parts: list[str]) -> tuple[str, str]:
-    """Owner ``(name, class)`` from the parent ``<Name>.<class>.st^`` folder."""
+    """Owner ``(name, class)`` from the parent ``<Name>.<class>.<lang>^`` folder."""
     if len(parts) < 2:
         return "", ""
-    folder = parts[-2]
-    m = _ST_CLASS_RE.match(folder)
-    if m:
-        return m.group("name"), m.group("cls").lower()
-    return folder.rstrip("^").rsplit(".", 2)[0], ""
+    m = _OBJ_FOLDER_RE.match(parts[-2])
+    return (m.group("name"), m.group("cls").lower()) if m else (parts[-2].rstrip("^").rsplit(".", 2)[0], "")
 
 
 def _parent_of(parts: list[str]) -> str:
-    """Owner object name from the parent ``<Name>.<class>.st^`` folder."""
     return _parent_folder(parts)[0]
 
 
@@ -244,38 +245,24 @@ def parse_fbs_files(files: list[tuple[str, bytes]], source: str, format_kind: st
                     ),
                 )
                 record_oop(name, "method", _parent_of(parts))
-            elif cls == "act":
+            elif cls in ("act", "trans"):
                 decl, body = _split_member_st(text, cls)
+                is_trans = cls == "trans"
+                ptype = "transition" if is_trans else "action"
                 add_child(
                     parent_name,
                     PouInfo(
                         name=qualified,
-                        pou_type="action",
+                        pou_type=ptype,
                         language="ST",
                         variables=parse_iec_var_decls(decl),
                         st_code=body,
                         raw_decl=decl,
                         parent_pou=parent_name,
-                        member_kind="Action",
+                        member_kind="Transition" if is_trans else "Action",
                     ),
                 )
-                record_oop(name, "action", _parent_of(parts))
-            elif cls == "trans":
-                decl, body = _split_member_st(text, cls)
-                add_child(
-                    parent_name,
-                    PouInfo(
-                        name=qualified,
-                        pou_type="transition",
-                        language="ST",
-                        variables=parse_iec_var_decls(decl),
-                        st_code=body,
-                        raw_decl=decl,
-                        parent_pou=parent_name,
-                        member_kind="Transition",
-                    ),
-                )
-                record_oop(name, "transition", _parent_of(parts))
+                record_oop(name, ptype, _parent_of(parts))
             elif cls == "prop":
                 decl, body = _split_member_st(text, cls)
                 is_itf = parent_cls == "itf"
@@ -322,7 +309,15 @@ def parse_fbs_files(files: list[tuple[str, bytes]], source: str, format_kind: st
             elif kind_tok == "taskconfig":
                 summary.tasks.append(_decode_taskconfig(data, stem.rsplit(".", 1)[0]))
             elif (pou := xml_v3.decode_pou_xml_v3(data, stem, rel)) is not None:
-                top_pous.append(pou)
+                parent_name, _ = _parent_folder(parts)
+                if parent_name and pou.pou_type in ("action", "transition", "method"):
+                    short = pou.name
+                    pou.name = _qualify(parent_name, short)
+                    pou.parent_pou = parent_name
+                    add_child(parent_name, pou)
+                    record_oop(short, pou.pou_type, parent_name)
+                else:
+                    top_pous.append(pou)
                 continue
             fallback_xml += 1
             continue
@@ -343,6 +338,7 @@ def parse_fbs_files(files: list[tuple[str, bytes]], source: str, format_kind: st
         for pou in children:
             add_tree(pou)
     summary.pous = result
+    link_sfc_bodies(summary.pous)
     if fallback_xml:
         summary.meta["xml_v3_fallback_objects"] = fallback_xml
     return summary

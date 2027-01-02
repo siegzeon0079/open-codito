@@ -16,6 +16,10 @@ def _inputs(node: dict[str, Any]) -> list[dict[str, Any]]:
     return [it for it in node.get("inputs") or [] if isinstance(it, dict) and it.get("node") is not None]
 
 
+def _data_inputs(node: dict[str, Any]) -> list[dict[str, Any]]:
+    return [it for it in _inputs(node) if str(it.get("pin") or "").upper() != "EN"]
+
+
 def _pin_node(item: Any) -> Any:
     return item.get("node") if isinstance(item, dict) else item
 
@@ -30,6 +34,18 @@ def _effective_node(item: Any) -> Any:
     if (isinstance(item, dict) and item.get("negated") and isinstance(node, dict)
             and node.get("kind") == "operand"):
         return {**node, "negated": not bool(node.get("negated"))}
+    return node
+
+
+def _sub_branch_ref(node: Any, vid: int, repl: Any) -> Any:
+    if isinstance(node, dict):
+        if node.get("kind") == "branch_ref" and node.get("var_id") == vid:
+            return repl
+        if node.get("kind") == "branch" and node.get("var_id") == vid:
+            return {**node, "input": _sub_branch_ref(node.get("input"), vid, repl)}
+        return {k: _sub_branch_ref(v, vid, repl) for k, v in node.items()}
+    if isinstance(node, list):
+        return [_sub_branch_ref(x, vid, repl) for x in node]
     return node
 
 
@@ -55,16 +71,19 @@ def _pin_expr(item: Any, parent_prec: int = 0) -> str:
 
 
 def _st_box_expr(node: dict[str, Any], parent_prec: int = 0) -> str:
-    name, items = str(node.get("name") or "").upper(), _inputs(node)
+    name, items = str(node.get("name") or "").upper(), _data_inputs(node)
     if name in _BOX_OP:
         op = _BOX_OP[name]
         prec = _OP_PREC.get(op, 0)
         if len(items) >= 2:
-            left_item, right_item = items[0], items[1]
-            left, right = _pin_expr(left_item, prec), _pin_expr(right_item, prec)
-            if _prec_of(_pin_node(right_item)) == prec and op in ("-", "/", "MOD"):
-                right = f"({right})"
-            expr = f"{left} {op} {right}".strip()
+            if op in ("AND", "OR", "XOR", "+", "*") and len(items) > 2:
+                expr = f" {op} ".join(_pin_expr(it, prec) for it in items)
+            else:
+                left_item, right_item = items[0], items[1]
+                left, right = _pin_expr(left_item, prec), _pin_expr(right_item, prec)
+                if _prec_of(_pin_node(right_item)) == prec and op in ("-", "/", "MOD"):
+                    right = f"({right})"
+                expr = f"{left} {op} {right}".strip()
         elif items:
             expr = _pin_expr(items[0], 0)
         else:
@@ -106,29 +125,41 @@ def _st_expr(node: Any, parent_prec: int = 0) -> str:
     return ""
 
 
+def _unwrap_en_chain(en_item: dict[str, Any] | None) -> tuple[list[str], str]:
+    if en_item is None or _pin_node(en_item) is None:
+        return [], ""
+    en_node = _pin_node(en_item)
+    if isinstance(en_node, dict) and en_node.get("kind") == "box" and en_node.get("outputs"):
+        pre = _st_box_statements(en_node)
+        sub_en = _find_pin(en_node, "EN")
+        _, cond = _unwrap_en_chain(sub_en) if en_node.get("en") else ([], "")
+        if en_item.get("negated") and cond:
+            cond = _negate_text(cond)
+        return pre, cond
+    return [], _pin_expr(en_item, 0)
+
+
 def _st_box_statements(node: dict[str, Any]) -> list[str]:
     name = str(node.get("name") or "").upper()
+    en_item = _find_pin(node, "EN") if node.get("en") else None
+    pre_lines, en_cond = _unwrap_en_chain(en_item)
     if name == "EXECUTE":
         snippet = str(node.get("st_snippet") or "").strip()
-        return snippet.splitlines() if snippet else []
+        body = snippet.splitlines() if snippet else []
+        if en_cond and body:
+            return [*pre_lines, f"IF {en_cond} THEN", *(f"    {ln}" for ln in body), "END_IF;"]
+        return [*pre_lines, *body]
     outputs = [o for o in node.get("outputs") or [] if isinstance(o, dict) and str(o.get("target") or "").strip()]
-    inst, items = str(node.get("instance") or "").strip(), _inputs(node)
+    inst, items = str(node.get("instance") or "").strip(), _data_inputs(node)
     if name in _BOX_OP or name in ("MOVE", "NEG", "NOT"):
-        if name == "MOVE":
-            en_item = _find_pin(node, "EN")
-            in_item = _find_pin(node, "IN") or (items[-1] if items else None)
-            if in_item is not None:
-                val, out_lines = _pin_expr(in_item, 0), []
-                for out in outputs:
-                    target = str(out.get("target"))
-                    if en_item is not None and node.get("en") and _pin_node(en_item) is not None:
-                        out_lines.append(f"IF {_pin_expr(en_item, 0)} THEN {target} := {val}; END_IF;")
-                    else:
-                        out_lines.append(f"{target} := {val};")
-                if out_lines:
-                    return out_lines
         expr = _st_box_expr(node, 0)
-        return [f"{out['target']} := {expr};" for out in outputs] if outputs else []
+        stmts = [
+            f"IF {en_cond} THEN {out['target']} := {_negate_text(expr) if out.get('negated') else expr}; END_IF;"
+            if en_cond
+            else f"{out['target']} := {_negate_text(expr) if out.get('negated') else expr};"
+            for out in outputs
+        ]
+        return [*pre_lines, *stmts] if outputs else pre_lines
     args = []
     for item in items:
         pin = str(item.get("pin") or "")
@@ -136,11 +167,13 @@ def _st_box_statements(node: dict[str, Any]) -> list[str]:
         if val and pin.upper() not in ("EN", "ENO"):
             args.append(f"{pin} := {val}" if pin else val)
     call_name = inst or str(node.get("name") or "FB")
-    lines = [f"{call_name}({', '.join(args)});"]
+    call_stmt = f"{call_name}({', '.join(args)});"
+    lines = [f"IF {en_cond} THEN {call_stmt} END_IF;" if en_cond else call_stmt]
     for out in outputs:
         pin, target = str(out.get("pin") or ""), str(out.get("target"))
-        lines.append(f"{target} := {f'{call_name}.{pin}' if pin else call_name};")
-    return lines
+        rhs = f"{call_name}.{pin}" if pin else call_name
+        lines.append(f"{target} := {_negate_text(rhs) if out.get('negated') else rhs};")
+    return [*pre_lines, *lines]
 
 
 def _st_root(root: Any) -> list[str]:
@@ -157,26 +190,18 @@ def _st_root(root: Any) -> list[str]:
         if op in ("R", "RESET"):
             return [f"IF {cond} THEN {target} := FALSE; END_IF;"]
         if op == "JMP":
-            return [f"IF {cond} THEN JMP {target}; END_IF;"]
+            jmp_cond = _negate_text(cond) if root.get("negated") else cond
+            return [f"IF {jmp_cond} THEN JMP {target}; END_IF;"]
         return [f"{target} := {_negate_text(cond) if root.get('negated') else cond};"]
     if kind == "branch":
-        cond, out = _st_expr(root.get("input"), 0), []
+        src, vid, out = root.get("input"), root.get("var_id", -1), []
         for target in root.get("targets") or []:
-            if isinstance(target, dict) and target.get("kind") == "assign":
-                name = str(target.get("target") or "").strip()
-                if not name:
-                    continue
-                op = str(target.get("op") or "").upper()
-                if op in ("S", "SET"):
-                    out.append(f"IF {cond} THEN {name} := TRUE; END_IF;")
-                elif op in ("R", "RESET"):
-                    out.append(f"IF {cond} THEN {name} := FALSE; END_IF;")
-                elif op == "JMP":
-                    out.append(f"IF {cond} THEN JMP {name}; END_IF;")
-                else:
-                    out.append(f"{name} := {_negate_text(cond) if target.get('negated') else cond};")
-            else:
-                out.extend(_st_root(target))
+            if not isinstance(target, dict):
+                continue
+            resolved = _sub_branch_ref(target, vid, src) if isinstance(vid, int) else target
+            if resolved is target and target.get("kind") == "assign" and target.get("input") is None:
+                resolved = {**target, "input": src}
+            out.extend(_st_root(resolved))
         return out
     return _st_box_statements(root) if kind == "box" else []
 

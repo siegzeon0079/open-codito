@@ -16,8 +16,56 @@ def _step_label(name: Any, index: int) -> str:
     return label
 
 
+def _strip_st_comments(text: str) -> str:
+    out: list[str] = []
+    i, n = 0, len(text)
+    in_str: str | None = None
+    while i < n:
+        ch = text[i]
+        if in_str:
+            out.append(ch)
+            if ch == "$" and i + 1 < n:
+                out.append(text[i + 1])
+                i += 2
+                continue
+            if ch == in_str:
+                in_str = None
+            i += 1
+        elif ch in ("'", '"'):
+            in_str = ch
+            out.append(ch)
+            i += 1
+        elif ch == "(" and i + 1 < n and text[i + 1] == "*":
+            end = text.find("*)", i + 2)
+            if end < 0:
+                break
+            out.append(" ")
+            i = end + 2
+        elif ch == "/" and i + 1 < n and text[i + 1] == "/":
+            nl = text.find("\n", i + 2)
+            if nl < 0:
+                break
+            i = nl
+        else:
+            out.append(ch)
+            i += 1
+    return "".join(out)
+
+
+def _lookup_ci(mapping: dict[str, Any] | None, key: str) -> tuple[str, dict[str, Any] | None]:
+    if not isinstance(mapping, dict) or not key:
+        return key, None
+    direct = mapping.get(key)
+    if isinstance(direct, dict):
+        return key, direct
+    low = key.lower()
+    for k, v in mapping.items():
+        if k.lower() == low and isinstance(v, dict):
+            return k, v
+    return key, None
+
+
 def _action_lines(actions: Any, action_bodies: dict[str, Any] | None = None) -> list[str]:
-    bodies = action_bodies or {}
     lines: list[str] = []
     for act in actions or []:
         if not isinstance(act, dict):
@@ -28,28 +76,38 @@ def _action_lines(actions: Any, action_bodies: dict[str, Any] | None = None) -> 
         qualifier = str(act.get("qualifier") or "N").strip() or "N"
         duration = str(act.get("duration") or "").strip()
         suffix = f" [{duration}]" if duration else ""
-        body = bodies.get(target) if isinstance(bodies.get(target), dict) else None
-        st_body = str(body.get("st_code") or "").strip() if body else ""
+        _, body = _lookup_ci(action_bodies, target)
+        lang = str((body or {}).get("language") or "").strip()
+        is_st = not lang or lang.upper() == "ST"
+        st_body = str(body.get("st_code") or "").strip() if (body and is_st) else ""
         if st_body:
             lines.append(f"        (* {qualifier}{suffix}: {target} [ST] *)")
             for bline in st_body.splitlines():
                 lines.append(f"        {bline}")
         else:
-            lang_note = f" [{body.get('language')}]" if body and body.get("language") else ""
+            lang_note = f" [{lang}]" if lang else ""
             lines.append(f"        (* {qualifier}{suffix}: {target}{lang_note} *)")
             lines.append(f"        {target}();")
     return lines
 
 
 def _resolve_transition_cond(cond: str, trans_bodies: dict[str, Any]) -> tuple[str, str]:
-    body = trans_bodies.get(cond) if isinstance(trans_bodies.get(cond), dict) else None
-    st_body = str(body.get("st_code") or "").strip() if body else ""
+    matched_key, body = _lookup_ci(trans_bodies, cond)
+    if body is None:
+        return cond, ""
+    lang = str(body.get("language") or "ST").strip()
+    if lang.upper() != "ST":
+        return cond, f"{cond} [{lang}]"
+    st_body = _strip_st_comments(str(body.get("st_code") or "")).strip()
     if not st_body:
         return cond, ""
-    expr = " ".join(ln.strip() for ln in st_body.splitlines() if ln.strip()).rstrip(";")
-    prefix = f"{cond} :="
-    if expr.lower().startswith(prefix.lower()):
-        expr = expr[len(prefix) :].strip()
+    expr = " ".join(ln.strip() for ln in st_body.splitlines() if ln.strip()).rstrip(";").strip()
+    short = str(body.get("pou") or "").rsplit(".", 1)[-1].strip()
+    for cand in dict.fromkeys(c for c in (cond, matched_key, short) if c):
+        m = re.match(rf"^{re.escape(cand)}\s*:=\s*", expr, flags=re.IGNORECASE)
+        if m:
+            expr = expr[m.end() :].strip()
+            break
     return (expr or cond), cond
 
 

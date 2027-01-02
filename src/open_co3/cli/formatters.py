@@ -77,7 +77,11 @@ def print_sfc_details(pou: PouInfo) -> None:
     for st in steps:
         init = " [INIT]" if (st.get("initial") or st.get("init")) else ""
         acts = st.get("actions") or []
-        astr = ", ".join(f"{a.get('qualifier') or 'N'}:{a.get('name')}" for a in acts) if acts else ""
+        astr = (
+            ", ".join(f"{a.get('qualifier') or 'N'}:{a.get('target') or a.get('name')}" for a in acts)
+            if acts
+            else ""
+        )
         tail = f" Actions({astr})" if astr else ""
         print(f"         Step {st.get('name')}{init}{tail}")
     for tr in trans:

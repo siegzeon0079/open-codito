@@ -136,6 +136,142 @@ def test_extract_il_semantics_and_nwl_to_il_handle_jumps_and_labels() -> None:
     assert "JMPC FaultExit" in il_text
 
 
+def test_il_inline_parens_multiline_cal_xref_and_en_fanout_lowering() -> None:
+    """Single-line AND( xA ), compact AND(xA, multi-line CAL, xref parity, and EN/BranchVar lowering."""
+    from open_co3.render.fbd_tree_st import fbd_tree_to_st
+    from open_co3.xref import build_xref
+
+    src = """
+        LD   xInit
+        AND( xA )
+        OR(xB
+        &    xC
+        ))
+        CAL  fbLatch(
+            IN := xInit,
+            S := xSetPin,
+            PT := T#1s,
+            GAIN := 1.5e-3,
+            MSG := STRING#'ok // fine',
+            Q => xLatched
+        )
+        S1   xHold
+        JMPCN SkipLbl
+    SkipLbl:
+        RET
+    """
+    insts = parse_il_instructions(src)
+    ops = [i["op"] for i in insts]
+    assert ops == ["LD", "AND(", ")", "OR(", "&", ")", ")", "CAL", "S1", "JMPCN", "RET"]
+    assert insts[1]["operand"] == "xA" and insts[1]["reads"] == ["xA"]
+    assert insts[3]["modifier"] == "(" and insts[3]["reads"] == ["xB"]
+    cal = insts[7]
+    assert cal["calls"] == ["fbLatch"]
+    assert cal["reads"] == ["xInit", "xSetPin"]
+    assert cal["writes"] == ["xLatched"]
+
+    proj = ProjectSummary(
+        source="audit.project",
+        format_kind="v3_zip_project",
+        pous=[PouInfo(name="AuditIl", pou_type="program", language="IL", st_code=src)],
+    )
+    syms = build_xref([proj])["symbols"]
+    for rd in ("xInit", "xA", "xB", "xC", "xSetPin"):
+        assert any(r["kind"] == "read" for r in syms[rd]["refs"]), rd
+    for wr in ("xLatched", "xHold"):
+        assert any(r["kind"] == "write" for r in syms[wr]["refs"]), wr
+    assert any(r["kind"] == "call" for r in syms["fbLatch"]["refs"])
+    for non_sym in ("SkipLbl", "e", "STRING", "S", "S1", "JMPCN", "RET"):
+        assert non_sym not in syms
+
+    # EN-gated ADD + NOT box + BranchVar fan-out + out_commented network
+    nets = [
+        {
+            "index": 1,
+            "label": "",
+            "out_commented": False,
+            "fbd_tree": [
+                {
+                    "kind": "box",
+                    "name": "ADD",
+                    "instance": "",
+                    "en": True,
+                    "eno": False,
+                    "inputs": [
+                        {"pin": "EN", "node": {"kind": "operand", "name": "xEn", "negated": False}},
+                        {"pin": "IN1", "node": {"kind": "operand", "name": "iA", "negated": False}},
+                        {"pin": "IN2", "node": {"kind": "operand", "name": "iB", "negated": False}},
+                    ],
+                    "outputs": [{"pin": "OUT", "target": "iSum", "negated": False}],
+                },
+                {
+                    "kind": "box",
+                    "name": "NOT",
+                    "instance": "",
+                    "en": False,
+                    "eno": False,
+                    "inputs": [{"pin": "IN", "node": {"kind": "operand", "name": "xRaw", "negated": False}}],
+                    "outputs": [{"pin": "OUT", "target": "xInv", "negated": False}],
+                },
+                {
+                    "kind": "branch",
+                    "var_id": 0,
+                    "input": {"kind": "operand", "name": "xReady", "negated": False},
+                    "targets": [
+                        {
+                            "kind": "assign",
+                            "target": "y0",
+                            "op": "",
+                            "negated": False,
+                            "input": {
+                                "kind": "gate",
+                                "op": "&",
+                                "negated": False,
+                                "inputs": [
+                                    {"kind": "branch_ref", "var_id": 0},
+                                    {"kind": "operand", "name": "xCmd0", "negated": False},
+                                ],
+                            },
+                        },
+                        {
+                            "kind": "assign",
+                            "target": "y1",
+                            "op": "S",
+                            "negated": False,
+                            "input": {"kind": "branch_ref", "var_id": 0},
+                        },
+                    ],
+                },
+            ],
+        },
+        {
+            "index": 2,
+            "label": "MutedLbl",
+            "out_commented": True,
+            "fbd_tree": [
+                {
+                    "kind": "assign",
+                    "target": "yGhost",
+                    "op": "",
+                    "negated": False,
+                    "input": {"kind": "operand", "name": "xGhost", "negated": False},
+                }
+            ],
+        },
+    ]
+    sem = extract_il_semantics(nets)
+    assert sem["reads"] == ["xEn", "iA", "iB", "xRaw", "xReady", "xCmd0"]
+    assert sem["writes"] == ["iSum", "xInv", "y0", "y1"]
+    assert sem["calls"] == []
+    assert "MutedLbl" not in sem["labels"]
+
+    il_out = nwl_to_il({"network_details": nets})
+    assert "ADD iB" in il_out and "NOT\nST xInv" in il_out and "AND xCmd0\nST y0" in il_out
+    st_out = fbd_tree_to_st({"network_details": nets})
+    assert "IF xEn THEN iSum := iA + iB; END_IF;" in st_out
+    assert "y0 := xReady AND xCmd0;" in st_out
+
+
 def test_v23_exp_round_trip_pump_station_demo_is_idempotent() -> None:
     """Parsing, dumping, and re-parsing pump_station.exp preserves GVLs, DUTs, and POUs."""
     orig = parse_v23_exp((DEMOS_DIR / "pump_station.exp").read_bytes(), "pump_station.exp")

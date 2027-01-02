@@ -243,9 +243,10 @@ def test_native_export_sfc_branch_tree_and_linked_bodies(capsys: pytest.CaptureF
     assert "rSpeed := 100.0;" in st
     assert "IF xStart AND NOT xFault THEN (* TrReady *)" in st
 
-    # CLI --nwl prints ActionBody and TransBody summaries
+    # CLI --nwl prints step action targets plus ActionBody and TransBody summaries
     print_report([summary], dump_nwl=True, nwl_filter="BatchSfc")
     out = capsys.readouterr().out
+    assert "Step RunFast Actions(N:DoFast)" in out
     assert "ActionBody DoFast [ST]: rSpeed := 100.0;" in out
     assert "TransBody TrReady [ST]: TrReady := xStart AND NOT xFault;" in out
 
@@ -337,3 +338,93 @@ def test_link_sfc_bodies_handles_graphical_actions() -> None:
     st = sfc_to_st(parent.sfc, parent.name)
     assert "(* N: LdAct [LD] *)" in st
     assert "LdAct();" in st
+
+
+def test_child_sfc_action_links_sibling_actions_and_transitions_only() -> None:
+    """An SFC-implemented child Action (e.g. Main.MotionControl) resolves sibling Main.* actions/transitions."""
+    from open_co3.fbs.folder import parse_fbs_files
+
+    main_pou = PouInfo(name="Main", pou_type="program", language="ST", st_code="MotionControl();")
+    motion_sfc = PouInfo(
+        name="Main.MotionControl",
+        pou_type="action",
+        language="SFC",
+        parent_pou="Main",
+        member_kind="Action",
+        sfc={
+            "steps": [
+                {
+                    "localId": "1",
+                    "name": "SetPosition",
+                    "initial": True,
+                    "actions": [
+                        {"qualifier": "N", "target": "setposition_action"},
+                        {"qualifier": "X", "target": "SetPosition_Exit"},
+                    ],
+                }
+            ],
+            "transitions": [{"localId": "2", "name": "SetPosition__to__Reset", "condition": "powered"}],
+            "jumps": [],
+        },
+    )
+    act_main = PouInfo(
+        name="Main.SetPosition_Action",
+        pou_type="action",
+        language="ST",
+        parent_pou="Main",
+        member_kind="Action",
+        st_code="xPosReq := TRUE;",
+    )
+    act_exit = PouInfo(
+        name="Main.SetPosition_Exit",
+        pou_type="action",
+        language="IL",
+        parent_pou="Main",
+        member_kind="Action",
+        st_code="LD FALSE\nST xPosReq",
+    )
+    unrelated_sib = PouInfo(
+        name="Main.VisuSwitching",
+        pou_type="action",
+        language="ST",
+        parent_pou="Main",
+        member_kind="Action",
+        st_code="iPage := 1;",
+    )
+    trn_powered = PouInfo(
+        name="Main.Powered",
+        pou_type="transition",
+        language="ST",
+        parent_pou="Main",
+        member_kind="Transition",
+        st_code="// axis ready check\nPowered:= xDrive1Ok\nAND xDrive2Ok;",
+    )
+    link_sfc_bodies([main_pou, motion_sfc, act_main, act_exit, unrelated_sib, trn_powered])
+    assert motion_sfc.sfc is not None
+    assert set(motion_sfc.sfc["action_bodies"]) == {"setposition_action", "SetPosition_Exit"}
+    assert set(motion_sfc.sfc["transition_bodies"]) == {"powered"}
+
+    lowered = sfc_to_st(motion_sfc.sfc, motion_sfc.name)
+    assert "xPosReq := TRUE;" in lowered
+    # Raw IL child action is NOT mislabeled or pasted as ST statements
+    assert "(* X: SetPosition_Exit [IL] *)" in lowered
+    assert "SetPosition_Exit();" in lowered
+    assert "LD FALSE" not in lowered
+    # Multi-line ST transition with // comment and no-space := lowers cleanly
+    assert "IF xDrive1Ok AND xDrive2Ok THEN (* powered *)" in lowered
+
+    # FBS project with XML-backed SFC parent folder links child .act.st and .trans.st bodies
+    sfc_export = _build_branched_sfc_export()
+    fbs_summary = parse_fbs_files(
+        [
+            ("BatchSfc.prg.xml.v3", sfc_export),
+            ("BatchSfc.prg.xml.v3^/RunSlowAct.act.st", b"rSpeed := 25.0;"),
+            ("BatchSfc.prg.xml.v3^/xSlow.trans.st", b"xSlow := xEcoMode;"),
+        ],
+        "demo.fbsproj",
+        "fbs_project",
+    )
+    fbs_sfc = next(p for p in fbs_summary.pous if p.name == "BatchSfc")
+    assert fbs_sfc.sfc is not None
+    assert fbs_sfc.sfc["action_bodies"]["RunSlowAct"]["st_code"] == "rSpeed := 25.0;"
+    assert fbs_sfc.sfc["transition_bodies"]["xSlow"]["st_code"] == "xSlow := xEcoMode;"

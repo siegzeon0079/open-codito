@@ -7,7 +7,7 @@ import xml.etree.ElementTree as ET
 
 from ..iec_decl import parse_iec_var_decls, pou_type_from_decl
 from ..ir.models import PouInfo
-from ..v3.guids import V3_TYPE_ACTION, V3_TYPE_METHOD, V3_TYPE_POU
+from ..v3.guids import V3_TYPE_ACTION, V3_TYPE_METHOD, V3_TYPE_POU, V3_TYPE_TRANSITION
 from ..xml.helpers import local_name, reject_unsafe_xml
 from ..xml.native_export import _decode_impl, export_extract_textdoc, parse_codesys_v3_export
 
@@ -72,7 +72,7 @@ def _decode_direct(root: ET.Element, stem: str) -> PouInfo | None:
     if impl is None:
         return None
     tguid = _field_text(meta, "TypeGuid").strip("{}").lower()
-    if tguid and tguid not in (V3_TYPE_POU, V3_TYPE_ACTION, V3_TYPE_METHOD):
+    if tguid and tguid not in (V3_TYPE_POU, V3_TYPE_ACTION, V3_TYPE_METHOD, V3_TYPE_TRANSITION):
         return None
     impl_type = (impl.get("Type") or "").strip("{}").lower()
     if not tguid and not impl_type:
@@ -85,16 +85,15 @@ def _decode_direct(root: ET.Element, stem: str) -> PouInfo | None:
         interface = _find_named(root, "Interface")
     raw_decl = export_extract_textdoc(interface)
     lang, st_code, sfc, cfc, nwl = _decode_impl(impl, _embedded_guids(meta))
-    if tguid == V3_TYPE_ACTION:
+    if tguid == V3_TYPE_ACTION or class_kind == "action":
         default_kind, member_kind = "action", "Action"
-    elif tguid == V3_TYPE_METHOD:
+    elif tguid == V3_TYPE_TRANSITION or class_kind == "transition":
+        default_kind, member_kind = "transition", "Transition"
+    elif tguid == V3_TYPE_METHOD or class_kind == "method":
         default_kind, member_kind = "method", "Method"
     else:
         default_kind, member_kind = class_kind or "program", ""
-    if tguid in (V3_TYPE_ACTION, V3_TYPE_METHOD) or class_kind in ("action", "method"):
-        pou_type = class_kind if class_kind in ("action", "method") else default_kind
-    else:
-        pou_type = pou_type_from_decl(raw_decl, default=default_kind)
+    pou_type = default_kind if member_kind else pou_type_from_decl(raw_decl, default=default_kind)
     return PouInfo(
         name=name,
         pou_type=pou_type,

@@ -6,10 +6,13 @@ from typing import Any
 
 from .fbd_tree_st import (
     _BOX_OP,
+    _data_inputs,
     _effective_node,
-    _inputs,
+    _find_pin,
     _pin_expr,
+    _pin_node,
     _st_expr,
+    _sub_branch_ref,
     fbd_tree_to_st,
 )
 
@@ -18,14 +21,15 @@ __all__ = ["fbd_tree_to_st", "nwl_to_il"]
 _GATE_IL = {"&": ("AND", "ANDN"), ">=1": ("OR", "ORN"), "=1": ("XOR", "XORN")}
 _IL_ARITH = {"+": "ADD", "-": "SUB", "*": "MUL", "/": "DIV", "MOD": "MOD", "=": "EQ",
              "<>": "NE", ">": "GT", ">=": "GE", "<": "LT", "<=": "LE"}
-_IL_READ_OPS = {"LD", "LDN", "AND", "ANDN", "OR", "ORN", "XOR", "XORN", "NOT", "ADD", "SUB",
-                "MUL", "DIV", "MOD", "GT", "GE", "EQ", "NE", "LE", "LT", "JMP", "JMPC",
+_IL_READ_OPS = {"LD", "LDN", "AND", "ANDN", "&", "&N", "OR", "ORN", "XOR", "XORN", "NOT", "ADD",
+                "SUB", "MUL", "DIV", "MOD", "GT", "GE", "EQ", "NE", "LE", "LT", "JMP", "JMPC",
                 "JMPCN", "RET", "RETC", "RETCN"}
-_IL_WRITE_OPS = {"ST", "STN", "S", "R"}
+_IL_WRITE_OPS = {"ST", "STN", "S", "R", "S1", "R1"}
 _IL_CAL_OPS = {"CAL", "CALC", "CALCN"}
 _IL_OPCODES = _IL_READ_OPS | _IL_WRITE_OPS | _IL_CAL_OPS
-_LABEL_RE = re.compile(r"^(?:[A-Za-z_]\w*\s*:\s*)+")
-_OPCODE_RE = re.compile(r"^([A-Za-z_]+)\b")
+_LABEL_RE = re.compile(r"^(?:[A-Za-z_]\w*\s*:\s*(?!=))+")
+_OPCODE_RE = re.compile(r"^(&N?|[A-Za-z_][A-Za-z0-9_]*)\(?(?=\s|$|\()")
+
 
 def _is_il_snippet(snippet: str) -> bool:
     cleaned = re.sub(r"\(\*.*?\*\)", " ", snippet, flags=re.DOTALL)
@@ -91,14 +95,29 @@ def _il_emit(node: Any, lines: list[str], lead: tuple[str, str] | None = None) -
         _il_box_expr(node, lines, lead)
 
 
-def _il_cal(node: dict[str, Any], lines: list[str]) -> None:
+def _il_emit_en(node: dict[str, Any], lines: list[str]) -> bool:
+    en_item = _find_pin(node, "EN")
+    if en_item is None or _pin_node(en_item) is None:
+        return False
+    en_node = _effective_node(en_item)
+    if isinstance(en_node, dict) and en_node.get("kind") == "box" and en_node.get("outputs"):
+        _il_root_box(en_node, lines)
+    else:
+        raw_en = _pin_node(en_item)
+        _il_emit(en_node, lines, None)
+        if en_item.get("negated") and not (isinstance(raw_en, dict) and raw_en.get("kind") == "operand"):
+            lines.append("NOT")
+    return True
+
+
+def _il_cal(node: dict[str, Any], lines: list[str], *, has_en: bool = False) -> None:
     inst = str(node.get("instance") or node.get("name") or "FB").strip()
     args = []
-    for item in _inputs(node):
+    for item in _data_inputs(node):
         pin, val = str(item.get("pin") or ""), _pin_expr(item, 0)
         if val and pin.upper() not in ("EN", "ENO"):
             args.append(f"{pin} := {val}" if pin else val)
-    lines.append(f"CAL {inst}({', '.join(args)})")
+    lines.append(f"{'CALC' if has_en else 'CAL'} {inst}({', '.join(args)})")
     for out in node.get("outputs") or []:
         if not isinstance(out, dict):
             continue
@@ -118,12 +137,21 @@ def _il_value_text(item: Any) -> str:
 
 
 def _il_box_expr(node: dict[str, Any], lines: list[str], lead: tuple[str, str] | None) -> None:
-    name, items = str(node.get("name") or "").upper(), _inputs(node)
+    name, items = str(node.get("name") or "").upper(), _data_inputs(node)
+    has_en = _il_emit_en(node, lines)
     if name == "EXECUTE":
         _il_execute(node, lines)
     elif name == "MOVE":
-        val = _il_value_text(items[-1]) if items else ""
-        lines.append(f"MOVE {val}" if val else "MOVE")
+        if items:
+            _il_emit(_effective_node(items[-1]), lines, lead)
+    elif name == "NOT":
+        if items:
+            _il_emit(_effective_node(items[0]), lines, lead)
+        lines.append("NOT")
+    elif name == "NEG":
+        if items:
+            _il_emit(_effective_node(items[0]), lines, lead)
+            lines.append("MUL -1")
     elif name in _BOX_OP:
         op = _BOX_OP[name]
         if op in ("AND", "OR", "XOR"):
@@ -139,22 +167,28 @@ def _il_box_expr(node: dict[str, Any], lines: list[str], lead: tuple[str, str] |
                         _il_emit(child, lines, None)
                         lines.append(")")
         elif len(items) >= 2:
-            second = _effective_node(items[1])
             _il_emit(_effective_node(items[0]), lines, lead)
-            val = (_il_value_text(items[1]) if isinstance(second, dict) and second.get("kind") == "operand"
-                   else _st_expr(second, 0))
             mnemonic = _IL_ARITH.get(op, name)
-            lines.append(f"{mnemonic} {val}" if val else mnemonic)
+            for item in items[1:]:
+                rhs = _effective_node(item)
+                if isinstance(rhs, dict) and rhs.get("kind") == "operand" and not rhs.get("negated"):
+                    val = _il_value_text(item)
+                    lines.append(f"{mnemonic} {val}" if val else mnemonic)
+                else:
+                    lines.append(f"{mnemonic}(")
+                    _il_emit(rhs, lines, None)
+                    lines.append(")")
         elif items:
             _il_emit(_effective_node(items[0]), lines, lead)
             lines.append(_IL_ARITH.get(op, name))
     else:
-        _il_cal(node, lines)
+        _il_cal(node, lines, has_en=has_en)
 
 
 def _il_root_box(node: dict[str, Any], lines: list[str]) -> None:
     name = str(node.get("name") or "").upper()
     if name == "EXECUTE":
+        _il_emit_en(node, lines)
         _il_execute(node, lines)
     elif name in _BOX_OP or name in ("MOVE", "NEG", "NOT"):
         _il_box_expr(node, lines, None)
@@ -163,7 +197,8 @@ def _il_root_box(node: dict[str, Any], lines: list[str]) -> None:
             if target:
                 lines.append(f"{'STN' if out.get('negated') else 'ST'} {target}")
     else:
-        _il_cal(node, lines)
+        has_en = _il_emit_en(node, lines)
+        _il_cal(node, lines, has_en=has_en)
 
 
 def _il_assign(input_node: Any, target: str, op: str, negated: bool, lines: list[str]) -> None:
@@ -176,7 +211,7 @@ def _il_assign(input_node: Any, target: str, op: str, negated: bool, lines: list
     elif op_up in ("R", "RESET"):
         lines.append(f"R {target}")
     elif op_up == "JMP":
-        lines.append(f"JMPC {target}")
+        lines.append(f"{'JMPCN' if negated else 'JMPC'} {target}")
     else:
         lines.append(f"{'STN' if negated else 'ST'} {target}")
 
@@ -189,13 +224,14 @@ def _il_root(root: Any, lines: list[str]) -> None:
         _il_assign(root.get("input"), str(root.get("target") or "").strip(),
                    str(root.get("op") or ""), bool(root.get("negated")), lines)
     elif kind == "branch":
-        source = root.get("input")
+        source, vid = root.get("input"), root.get("var_id", -1)
         for target in root.get("targets") or []:
-            if isinstance(target, dict) and target.get("kind") == "assign":
-                _il_assign(source, str(target.get("target") or "").strip(),
-                           str(target.get("op") or ""), bool(target.get("negated")), lines)
-            else:
-                _il_root(target, lines)
+            if not isinstance(target, dict):
+                continue
+            resolved = _sub_branch_ref(target, vid, source) if isinstance(vid, int) else target
+            if resolved is target and target.get("kind") == "assign" and target.get("input") is None:
+                resolved = {**target, "input": source}
+            _il_root(resolved, lines)
     elif kind == "box":
         _il_root_box(root, lines)
 

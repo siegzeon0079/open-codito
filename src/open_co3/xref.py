@@ -18,13 +18,15 @@ from collections import defaultdict
 from typing import Any
 
 from .ir.models import ProjectSummary
+from .v3.il_ops import parse_il_instructions
 
 TOKEN_RE = re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*")
 
 #: ST string literals ('...' with '' escapes, or "..." with "" escapes).
 _ST_STRING_RE = re.compile(r"'(?:[^']|'')*'|\"(?:[^\"]|\"\")*\"")
-#: IEC typed literals (T#5s, TIME#1m, 16#FF, INT#42, etc.).
+#: IEC typed literals (T#5s, TIME#1m, 16#FF, INT#42, etc.) and scientific-notation floats.
 _IEC_LIT_RE = re.compile(r"\b(?:[A-Za-z_]\w*|[0-9]+)#[\w.:+-]+")
+_SCI_FLOAT_RE = re.compile(r"(?<![A-Za-z0-9_])\d+(?:\.\d+)?e[+-]?\d+\b", re.IGNORECASE)
 #: CODESYS ``THIS^`` / ``SUPER^`` member dereference prefixes.
 _THIS_SUPER_RE = re.compile(r"\b(?:THIS|SUPER)\s*\^\s*\.\s*", re.IGNORECASE)
 
@@ -57,6 +59,7 @@ def _tokens_of(text: str) -> list[str]:
     cleaned = re.sub(r"//.*", " ", cleaned)
     cleaned = _ST_STRING_RE.sub(" ", cleaned)
     cleaned = _IEC_LIT_RE.sub(" ", cleaned)
+    cleaned = _SCI_FLOAT_RE.sub(" ", cleaned)
     cleaned = _THIS_SUPER_RE.sub("", cleaned)
     return TOKEN_RE.findall(cleaned)
 
@@ -103,78 +106,30 @@ def _scan_st(refs: dict[tuple[str, str, str], int], st_code: str, location: str)
 
 _TOKEN_SRC = r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*"
 _ASSIGN_TARGET_RE = re.compile(r"\s*(FOR\s+)?([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)\s*$")
-_IL_READ_OPS = frozenset({
-    "LD", "LDN", "AND", "ANDN", "OR", "ORN", "XOR", "XORN", "NOT",
-    "ADD", "SUB", "MUL", "DIV", "MOD", "GT", "GE", "EQ", "NE", "LE", "LT",
-    "JMP", "JMPC", "JMPCN", "RET", "RETC", "RETCN",
-})
-_IL_WRITE_OPS = frozenset({"ST", "STN", "S", "R"})
-_IL_CAL_OPS = frozenset({"CAL", "CALC", "CALCN"})
-_IL_OPS = _IL_READ_OPS | _IL_WRITE_OPS | _IL_CAL_OPS
-_IL_LABEL_RE = re.compile(r"^(?:[A-Za-z_]\w*\s*:\s*(?!=))+")
-_IL_OPCODE_RE = re.compile(r"^([A-Za-z_]+)\b")
-_IL_CAL_INST_RE = re.compile(r"^\s*([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)")
-
-
-def _strip_il_comments(text: str) -> str:
-    cleaned = re.sub(r"\(\*.*?\*\)", " ", text, flags=re.DOTALL)
-    return re.sub(r"//.*", " ", cleaned)
-
-
-def _il_line(text: str) -> tuple[str, str]:
-    line = _IL_LABEL_RE.sub("", _strip_il_comments(text).strip()).strip()
-    match = _IL_OPCODE_RE.match(line)
-    if not match:
-        return "", ""
-    return match.group(1).upper(), line[match.end():].strip()
+_DIRECT_ADDR_RE = re.compile(r"^%[IQM]", re.IGNORECASE)
 
 
 def _looks_like_il(text: str) -> bool:
-    for raw in _strip_il_comments(text).splitlines():
-        op, _ = _il_line(raw)
-        if op:
-            return op in _IL_OPS
+    for raw in text.splitlines():
+        if raw.strip():
+            return bool(parse_il_instructions(text))
     return False
 
 
-def _scan_il_args(refs: dict[tuple[str, str, str], int], rest: str, location: str) -> None:
-    open_i, close_i = rest.find("("), rest.rfind(")")
-    if open_i < 0 or close_i <= open_i:
-        return
-    for arg in rest[open_i + 1:close_i].split(","):
-        if "=>" in arg:
-            _, _, rhs = arg.partition("=>")
-            for tok in _tokens_of(rhs):
-                _record(refs, tok, "write", location)
-        elif ":=" in arg:
-            _, _, rhs = arg.partition(":=")
-            for tok in _tokens_of(rhs):
-                _record(refs, tok, "read", location)
-        else:
-            for tok in _tokens_of(arg):
-                _record(refs, tok, "read", location)
-
-
 def _scan_il(refs: dict[tuple[str, str, str], int], il_code: str, location: str) -> None:
-    """Classify raw IL lines without indexing opcode mnemonics as symbols."""
+    """Classify raw IL instructions via ``parse_il_instructions`` (no opcode/label leaks)."""
     if not il_code.strip():
         return
-    for raw in _strip_il_comments(il_code).splitlines():
-        op, rest = _il_line(raw)
-        if not op:
-            continue
-        if op in _IL_WRITE_OPS:
-            tokens = _tokens_of(rest)
-            if tokens:
-                _record(refs, tokens[0], "write", location)
-        elif op in _IL_CAL_OPS:
-            match = _IL_CAL_INST_RE.match(rest)
-            if match:
-                _record(refs, match.group(1), "call", location)
-            _scan_il_args(refs, rest, location)
-        elif op in _IL_READ_OPS:
-            for tok in _tokens_of(rest):
+    for ins in parse_il_instructions(il_code):
+        for tok in ins.get("calls") or ():
+            if not _DIRECT_ADDR_RE.match(tok):
+                _record(refs, tok, "call", location)
+        for tok in ins.get("reads") or ():
+            if not _DIRECT_ADDR_RE.match(tok):
                 _record(refs, tok, "read", location)
+        for tok in ins.get("writes") or ():
+            if not _DIRECT_ADDR_RE.match(tok):
+                _record(refs, tok, "write", location)
 
 
 def _scan_graphs(refs: dict[tuple[str, str, str], int], pou: Any) -> None:
@@ -185,7 +140,8 @@ def _scan_graphs(refs: dict[tuple[str, str, str], int], pou: Any) -> None:
             for c in net.get("contacts", []):
                 _record(refs, str(c.get("operand") or ""), "read", loc)
             for c in net.get("coils", []):
-                _record(refs, str(c.get("operand") or ""), "write", loc)
+                if str(c.get("kind") or "").upper() != "JMP":
+                    _record(refs, str(c.get("operand") or ""), "write", loc)
             for fb in net.get("fb_calls", []) + net.get("operations", []):
                 _record(refs, str(fb.get("instance") or ""), "call", loc)
                 snippet = str(fb.get("st_snippet") or "")

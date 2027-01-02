@@ -50,8 +50,12 @@ def link_sfc_bodies(pous: list[PouInfo]) -> None:
     for pou in pous:
         if not isinstance(pou.sfc, dict):
             continue
-        act_map = actions_by_parent.get(pou.name) or {}
-        trn_map = trans_by_parent.get(pou.name) or {}
+        own_acts = actions_by_parent.get(pou.name) or {}
+        own_trns = trans_by_parent.get(pou.name) or {}
+        sib_acts = (actions_by_parent.get(pou.parent_pou) or {}) if pou.parent_pou else {}
+        sib_trns = (trans_by_parent.get(pou.parent_pou) or {}) if pou.parent_pou else {}
+        act_map = {**{k: v for k, v in sib_acts.items() if v is not pou}, **own_acts}
+        trn_map = {**{k: v for k, v in sib_trns.items() if v is not pou}, **own_trns}
         act_ci = {k.lower(): v for k, v in act_map.items()}
         trn_ci = {k.lower(): v for k, v in trn_map.items()}
 
@@ -68,7 +72,7 @@ def link_sfc_bodies(pous: list[PouInfo]) -> None:
                 child = act_map.get(target) or act_ci.get(target.lower())
                 if child is not None:
                     action_bodies[target] = _body_record(child)
-        for short, child in act_map.items():
+        for short, child in own_acts.items():
             if short not in action_bodies and not any(k.lower() == short.lower() for k in action_bodies):
                 action_bodies[short] = _body_record(child)
 
@@ -82,7 +86,7 @@ def link_sfc_bodies(pous: list[PouInfo]) -> None:
                 child = trn_map.get(key) or trn_ci.get(key.lower())
                 if child is not None:
                     transition_bodies[key] = _body_record(child)
-        for short, child in trn_map.items():
+        for short, child in own_trns.items():
             if short not in transition_bodies and not any(k.lower() == short.lower() for k in transition_bodies):
                 transition_bodies[short] = _body_record(child)
 
