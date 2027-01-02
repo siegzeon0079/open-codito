@@ -146,7 +146,7 @@ enforces:
   gap (`.wire-crossing-gap` / `.wire-crossing-over`) rather than a dot.
 - **Pin modifiers & anonymous operators:** Negated CFC pins render
   tangent `.pin-negation` circles (and lower as `NOT <expr>` in
-  `cfc_to_st()`), PLCopen `<inOutVariables>` pins show a `↔` marker, and
+  `cfc_to_st()`), both PLCopen `<inOutVariables>` and V3 binary `CFC_TYPE_INOUT_PIN` (`1570565e-...`) pins show a `↔` marker, multiline CFC comments split cleanly on `\r\n`/`\n` (`limit=120`), and
   anonymous operator pins (`IN1`/`IN2`/`OUT1`) resolve by 1-based index
   with compact operator width (`68.0px` when all pin names are blank vs.
   `116.0px` for named-pin blocks).

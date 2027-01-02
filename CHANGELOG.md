@@ -6,6 +6,8 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.5.2] - 2027-01-01
+
 ### Fixed — CODESYS IDE Side-by-Side Visual & Parser Parity
 
 - **PLCopen `<CFC>` `VAR_IN_OUT` pins (`d4284f0`):** Preserved `<inOutVariables>`,
@@ -108,6 +110,13 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   `52px` below-arm clearance) before downstream boxes — dropping `Main_prg`
   `parallel:` footnotes from `22 -> 0` with `0` overlaps across all 52 audited
   NWL POUs.
+- **V3 CFC `VAR_IN_OUT` Pin GUID & Multiline Comments (`13a02f7`):** Added
+  `CFC_TYPE_INOUT_PIN` (`1570565e-4cd5-490e-9211-f9985790d5db`) in
+  `v3/guids.py` and populated `inout_inputs` in `v3/cfc.py` so V3 binary CFC
+  blocks render `↔` indicators (9 pins in `OpenWeather Client SL Example.zip`,
+  13 in `EtherCAT_Cycle_Time_Monitoring.zip`); split multiline CFC comments on
+  `\r\n`/`\n` (`limit=120`) in `render/svg_cfc.py` with automatic sheet
+  width/height expansion.
 
 ## [0.5.1] - 2026-12-31
 
