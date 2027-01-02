@@ -1,17 +1,18 @@
-"""Shared display helpers for NWL/FBD box, contact, coil, and fan-out rendering."""
+"""Shared display helpers for NWL/FBD box, contact, and coil rendering."""
 
 from __future__ import annotations
 
 import re
 from typing import Any
 
-from ..ir.graphs import IdSequencer
-from .svg_common import COIL_MOD, STRUCTURE, clip, line, sim_attrs, text
+from .svg_common import BOX_BG, BOX_HDR, COIL_MOD, STRUCTURE, TEXT_MUTED, clip, line, rect, sim_attrs, text
 
 TAG_CLIP = 34
 MIN_LAD_WIDTH = 920.0
 RAIL_L = 32.0
 FANOUT_ROW_H = 48.0
+BOX_HDR_H = 24
+PIN_H = 20
 _Q_OUT_FBS = {"TON", "TOF", "TP", "CTU", "CTD", "R_TRIG", "F_TRIG"}
 _Q1_OUT_FBS = {"SR", "RS"}
 _COIL_MODS = {
@@ -105,6 +106,62 @@ def _st_snippet_elements(rec: dict[str, Any], x: float, y: float) -> list[str]:
 def _st_snippet_height(rec: dict[str, Any]) -> int:
     lines = _st_snippet_lines(rec)
     return len(lines) * 14 + 6 if lines else 0
+
+
+def _box_extents(rec: dict[str, Any]) -> tuple[float, float]:
+    """Return ``(above_ry, below_ry)`` vertical extents for an IEC box."""
+    inputs, outputs = _box_pins(rec)
+    rows = max(1, max(len(inputs), len(outputs)))
+    bh = BOX_HDR_H + rows * PIN_H + 8 + _st_snippet_height(rec)
+    above = float(BOX_HDR_H + 12 + (14 if rec.get("instance") else 0))
+    below = float(bh - (BOX_HDR_H + 12))
+    return above, max(below, 18.0)
+
+
+def _box(
+    bx: float, ry: float, box_w: float, rec: dict[str, Any], nid: str, tg: str,
+    in0_wired: bool = True, out0_wired: bool = True, prev_nid: str = "rail",
+) -> list[str]:
+    """IEC 61131-3 FB/operator box with shaded header and external operand tags."""
+    inputs, outputs = _box_pins(rec)
+    rows = max(1, max(len(inputs), len(outputs)))
+    bh = BOX_HDR_H + rows * PIN_H + 8 + _st_snippet_height(rec)
+    by = ry - BOX_HDR_H - 12  # Align EN/ENO (row 0) dead flush with rung wire ry.
+    box_type = str(rec.get("box_type") or "FB")
+    hdr_limit = max(8, int((box_w - 16.0) / 7.2))
+    out = [f"<g{sim_attrs(node_id=nid, tag=tg)}>"]
+    if rec.get("instance"):
+        out.append(text(bx + box_w / 2, by - 6, str(rec["instance"]), size=10, fill=TEXT_MUTED, anchor="middle"))
+    out.append(rect(bx, by, box_w, bh, fill=BOX_BG, rx=0, sw=1.5))
+    out.append(rect(bx, by, box_w, BOX_HDR_H, fill=BOX_HDR, rx=0, sw=1.0))
+    out.append(line(bx, by + BOX_HDR_H, bx + box_w, by + BOX_HDR_H, sw=1))
+    hdr_lbl = clip(box_type, hdr_limit)
+    out.append(text(bx + box_w / 2, by + 16, hdr_lbl, size=12, anchor="middle", extra=' font-weight="700"'))
+    for i, (pin, operand) in enumerate(inputs):
+        py = by + BOX_HDR_H + 12 + i * PIN_H
+        out.append(line(bx, py, bx - 10, py, sw=1.5))
+        out.append(text(bx + 7, py + 4, pin, size=10))
+        if not operand or _skip_pin_operand(pin, operand):
+            continue
+        if i == 0 and in0_wired and (prev_nid != "rail" or operand.upper() == "RAIL" or pin.upper() == "EN"):
+            continue
+        iy = py - 6 if (i == 0 and in0_wired) else py + 4
+        out.append(text(bx - 14, iy, clip(operand, TAG_CLIP), size=10, anchor="end", extra=sim_attrs(tag=operand)))
+    for i, (pin, operand) in enumerate(outputs):
+        py = by + BOX_HDR_H + 12 + i * PIN_H
+        out.append(line(bx + box_w, py, bx + box_w + 10, py, sw=1.5))
+        out.append(text(bx + box_w - 7, py + 4, pin, size=10, anchor="end"))
+        if operand and not _skip_pin_operand(pin, operand):
+            oy = py - 6 if (i == 0 and out0_wired) else py + 4
+            out.append(
+                text(
+                    bx + box_w + 14, oy, clip(operand, TAG_CLIP),
+                    size=10, anchor="start", extra=sim_attrs(tag=operand),
+                )
+            )
+    out.extend(_st_snippet_elements(rec, bx + 8, by + BOX_HDR_H + rows * PIN_H + 2))
+    out.append("</g>")
+    return out
 
 
 def _branch_inputs(net: dict[str, Any]) -> list[tuple[str, str]]:
@@ -227,176 +284,3 @@ def _group_parallel_contacts(
             i += 1
     remaining = [br for bi, br in enumerate(parallel_branches) if bi not in used]
     return groups, remaining
-
-
-def _collect_and_operands(node: Any, skip_vid: int | None) -> list[str] | None:
-    """Flatten a series AND expression tree into operand names, stripping ``skip_vid``."""
-    if node is None:
-        return []
-    if not isinstance(node, dict):
-        return None
-    kind = node.get("kind")
-    if kind == "branch_ref":
-        return [] if skip_vid is not None and node.get("var_id") == skip_vid else None
-    if kind == "operand":
-        name = str(node.get("name") or "").strip()
-        return [name] if name else None
-    if kind == "gate" and node.get("op") == "&" and not node.get("negated"):
-        out: list[str] = []
-        for child in node.get("inputs") or []:
-            sub = _collect_and_operands(child, skip_vid)
-            if sub is None:
-                return None
-            out.extend(sub)
-        return out
-    return None
-
-
-def _pop_by_operand(
-    pool: list[tuple[str, str, dict[str, Any]]], operand: str
-) -> tuple[str, str, dict[str, Any]] | None:
-    for idx, item in enumerate(pool):
-        if str(item[2].get("operand") or "").strip() == operand:
-            return pool.pop(idx)
-    return None
-
-
-def _fanout_specs_from_tree(tree: list[Any]) -> tuple[list[str], list[tuple[list[str], str]], int] | None:
-    """Extract ``(trunk_names, [(arm_names, coil_name), ...], var_id)`` from NWL or LD2 ``fbd_tree``."""
-    if len(tree) == 1 and isinstance(tree[0], dict) and tree[0].get("kind") == "branch":
-        branch = tree[0]
-        vid = branch.get("var_id")
-        targets = branch.get("targets") or []
-        if not isinstance(vid, int) or len(targets) < 2:
-            return None
-        trunk_names = _collect_and_operands(branch.get("input"), None)
-        if trunk_names is None:
-            return None
-        arm_specs: list[tuple[list[str], str]] = []
-        for tgt in targets:
-            if not isinstance(tgt, dict) or tgt.get("kind") != "assign":
-                return None
-            arm_names = _collect_and_operands(tgt.get("input"), vid)
-            coil_name = str(tgt.get("target") or "").strip()
-            if arm_names is None or not coil_name:
-                return None
-            arm_specs.append((arm_names, coil_name))
-        return trunk_names, arm_specs, vid
-
-    if len(tree) >= 2 and all(isinstance(t, dict) and t.get("kind") == "assign" for t in tree):
-        raw_arms: list[tuple[list[str], str]] = []
-        for tgt in tree:
-            ops = _collect_and_operands(tgt.get("input"), None)
-            coil_name = str(tgt.get("target") or "").strip()
-            if ops is None or not coil_name:
-                return None
-            raw_arms.append((ops, coil_name))
-        prefix = list(raw_arms[0][0])
-        for ops, _ in raw_arms[1:]:
-            cut = 0
-            while cut < len(prefix) and cut < len(ops) and prefix[cut] == ops[cut]:
-                cut += 1
-            prefix = prefix[:cut]
-        arm_specs = [(ops[len(prefix) :], coil) for ops, coil in raw_arms]
-        return prefix, arm_specs, -1
-    return None
-
-
-def _extract_fanout_plan(
-    net: dict[str, Any],
-    net_ids: dict[str, list[tuple[str, str, dict[str, Any]]]],
-) -> dict[str, Any] | None:
-    """Extract a verified 1-to-1 LD fan-out branch tree (trunk -> parallel arms)."""
-    if net_ids["boxes"] or len(net_ids["coils"]) < 2:
-        return None
-    specs = _fanout_specs_from_tree(list(net.get("fbd_tree") or []))
-    if specs is None:
-        return None
-    trunk_names, arm_specs, vid = specs
-    if not any(arm_names for arm_names, _ in arm_specs):
-        return None
-
-    rem_contacts = list(net_ids["contacts"])
-    rem_coils = list(net_ids["coils"])
-    trunk: list[tuple[str, str, dict[str, Any]]] = []
-    for name in trunk_names:
-        found = _pop_by_operand(rem_contacts, name)
-        if found is None:
-            return None
-        trunk.append(found)
-    arms: list[tuple[list[tuple[str, str, dict[str, Any]]], tuple[str, str, dict[str, Any]]]] = []
-    for arm_names, coil_name in arm_specs:
-        arm_contacts: list[tuple[str, str, dict[str, Any]]] = []
-        for name in arm_names:
-            found = _pop_by_operand(rem_contacts, name)
-            if found is None:
-                return None
-            arm_contacts.append(found)
-        coil = _pop_by_operand(rem_coils, coil_name)
-        if coil is None:
-            return None
-        arms.append((arm_contacts, coil))
-    if rem_contacts or rem_coils:
-        return None
-    return {"trunk": trunk, "arms": arms, "var_id": vid}
-
-
-def _render_fanout_body(
-    plan: dict[str, Any],
-    ry: float,
-    wires: IdSequencer,
-    min_width: float = MIN_LAD_WIDTH,
-) -> tuple[list[str], float, float]:
-    """Render a shared LD trunk splitting into parallel arms with per-arm contacts."""
-    out: list[str] = []
-    prev_x, prev_nid, prev_label_r, prev_clear = RAIL_L, "rail", RAIL_L + 8.0, RAIL_L + 12.0
-    for nid, tg, rec in plan["trunk"]:
-        hw = max(34.0, len(clip(str(rec.get("operand") or ""), TAG_CLIP)) * 3.5 + 8.0)
-        cx = max(prev_x + 56.0, prev_label_r + hw)
-        out.append(_segment(prev_x, ry, cx - 12, ry, wires.next_wire_id(prev_nid, nid)))
-        out.extend(_contact(cx, ry, rec, nid, tg))
-        prev_x, prev_nid, prev_label_r = cx + 12, nid, cx + hw
-        prev_clear = max(prev_clear, prev_label_r + 6.0)
-
-    arms = plan["arms"]
-    last_y = ry + (len(arms) - 1) * FANOUT_ROW_H
-    split_x = RAIL_L if not plan["trunk"] else max(prev_x + 24.0, prev_clear + 16.0)
-    if plan["trunk"]:
-        out.append(_segment(prev_x, ry, split_x, ry, wires.next_wire_id(prev_nid, "branch-split")))
-        out.append(_segment(split_x, ry, split_x, last_y, wires.next_wire_id("branch-split", "branch-split-end")))
-
-    arm_ends: list[tuple[float, float, str, float, tuple[str, str, dict[str, Any]]]] = []
-    for idx, (arm_contacts, coil) in enumerate(arms):
-        row_y = ry + idx * FANOUT_ROW_H
-        ax, anid, alabel_r, aclear = split_x, "branch-split", split_x + 10.0, split_x + 14.0
-        for nid, tg, rec in arm_contacts:
-            hw = max(34.0, len(clip(str(rec.get("operand") or ""), TAG_CLIP)) * 3.5 + 8.0)
-            cx = max(ax + 56.0, alabel_r + hw)
-            out.append(_segment(ax, row_y, cx - 12, row_y, wires.next_wire_id(anid, nid)))
-            out.extend(_contact(cx, row_y, rec, nid, tg))
-            ax, anid, alabel_r = cx + 12, nid, cx + hw
-            aclear = max(aclear, alabel_r + 6.0)
-        arm_ends.append((row_y, ax, anid, aclear, coil))
-
-    max_arm_clear = max(item[3] for item in arm_ends)
-    coil_hws = [
-        max(34.0, len(clip(str(c[2].get("operand") or ""), TAG_CLIP)) * 3.5 + 8.0)
-        for _, c in arms if str(c[2].get("kind") or "").upper() != "JMP"
-    ]
-    jump_ws = [
-        len(clip(str(c[2].get("operand") or ""), TAG_CLIP)) * 6.6 + 24.0
-        for _, c in arms if str(c[2].get("kind") or "").upper() == "JMP"
-    ]
-    max_coil_hw, max_jump_w = max(coil_hws, default=34.0), max(jump_ws, default=0.0)
-    coil_x = max(max_arm_clear + max_coil_hw + 12.0, min_width - 32.0 - max(44.0, max_coil_hw + 8.0))
-    rail_r = max(min_width - 32.0, coil_x + max(32.0, max_coil_hw + 8.0), max_arm_clear + 28.0 + max_jump_w + 16.0)
-    for row_y, ax, anid, _, (cnid, ctg, crec) in arm_ends:
-        if str(crec.get("kind") or "").upper() == "JMP":
-            jx = max(ax + 28.0, max_arm_clear + 20.0)
-            out.append(_segment(ax, row_y, jx - 10, row_y, wires.next_wire_id(anid, cnid)))
-            out.extend(_jump_coil(jx, row_y, crec, cnid, ctg))
-        else:
-            out.append(_segment(ax, row_y, coil_x - 14, row_y, wires.next_wire_id(anid, cnid)))
-            out.extend(_coil(coil_x, row_y, crec, cnid, ctg))
-            out.append(_segment(coil_x + 14, row_y, rail_r, row_y, wires.next_wire_id(cnid, "end")))
-    return out, rail_r + 32.0, rail_r

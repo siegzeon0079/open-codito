@@ -15,23 +15,21 @@ from typing import Any
 from ..ir.graphs import IdSequencer, iter_pou_nodes
 from ..ir.models import PouInfo
 from .svg_common import (
-    BOX_BG,
-    BOX_HDR,
     MARGIN,
     TEXT_MUTED,
     clip,
     line,
-    rect,
     section_label,
-    sim_attrs,
     svg_document,
     text,
 )
+from .svg_nwl_fanout import extract_fanout_plan, fanout_vertical_bounds, render_fanout_body
 from .svg_nwl_helpers import (
-    FANOUT_ROW_H,
     MIN_LAD_WIDTH,
+    PIN_H,
     RAIL_L,
     TAG_CLIP,
+    _box,
     _box_pins,
     _box_width,
     _branch_contact,
@@ -39,24 +37,18 @@ from .svg_nwl_helpers import (
     _coil,
     _condition_operand,
     _contact,
-    _extract_fanout_plan,
     _group_parallel_contacts,
     _jump_coil,
     _operand_width,
-    _render_fanout_body,
     _segment,
-    _skip_pin_operand,
-    _st_snippet_elements,
     _st_snippet_height,
 )
 
-BOX_HDR_H = 24
-PIN_H = 20
 BRANCH_ROW_H = 44.0
 
 
-def _net_height(net: dict[str, Any], *, fanout_rows: int = 0) -> int:
-    """Vertical space for one network band (rails, labels, boxes, branches)."""
+def _net_height(net: dict[str, Any]) -> int:
+    """Vertical space for one non-fanout network band (rails, labels, boxes, branches)."""
     boxes = list(net.get("fb_calls") or []) + list(net.get("operations") or [])
     coils = list(net.get("coils") or [])
     has_graphics = bool(boxes or net.get("contacts") or coils or net.get("parallel_branches"))
@@ -68,8 +60,6 @@ def _net_height(net: dict[str, Any], *, fanout_rows: int = 0) -> int:
     max_par_rows = max((len(g) for g in contact_groups), default=1)
     if max_par_rows > 1:
         below_ry = max(below_ry, (max_par_rows - 1) * int(BRANCH_ROW_H) + 48)
-    if fanout_rows > 1:
-        below_ry = max(below_ry, (fanout_rows - 1) * int(FANOUT_ROW_H) + 48)
     elif len(coils) > 1:
         below_ry = max(below_ry, (len(coils) - 1) * int(BRANCH_ROW_H) + 48)
     branch_inputs = _branch_inputs(net) if not net.get("contacts") else []
@@ -77,55 +67,9 @@ def _net_height(net: dict[str, Any], *, fanout_rows: int = 0) -> int:
     height = max(72 + label_pad + below_ry + snippet_height, 90 + label_pad + max(0, len(branch_inputs) - 1) * 36)
     if net.get("rungs") and not has_graphics:
         height += 20
-    if not branch_inputs and not fanout_rows and rem_branches:
+    if not branch_inputs and rem_branches:
         height += 16 * max(0, len(rem_branches) - 1)
     return height
-
-
-def _box(
-    bx: float, ry: float, box_w: float, rec: dict[str, Any], nid: str, tg: str,
-    in0_wired: bool = True, out0_wired: bool = True, prev_nid: str = "rail",
-) -> list[str]:
-    """IEC 61131-3 FB/operator box with shaded header and external operand tags."""
-    inputs, outputs = _box_pins(rec)
-    rows = max(1, max(len(inputs), len(outputs)))
-    bh = BOX_HDR_H + rows * PIN_H + 8 + _st_snippet_height(rec)
-    by = ry - BOX_HDR_H - 12  # Align EN/ENO (row 0) dead flush with rung wire ry.
-    box_type = str(rec.get("box_type") or "FB")
-    hdr_limit = max(8, int((box_w - 16.0) / 7.2))
-    out = [f"<g{sim_attrs(node_id=nid, tag=tg)}>"]
-    if rec.get("instance"):
-        out.append(text(bx + box_w / 2, by - 6, str(rec["instance"]), size=10, fill=TEXT_MUTED, anchor="middle"))
-    out.append(rect(bx, by, box_w, bh, fill=BOX_BG, rx=0, sw=1.5))
-    out.append(rect(bx, by, box_w, BOX_HDR_H, fill=BOX_HDR, rx=0, sw=1.0))
-    out.append(line(bx, by + BOX_HDR_H, bx + box_w, by + BOX_HDR_H, sw=1))
-    hdr_lbl = clip(box_type, hdr_limit)
-    out.append(text(bx + box_w / 2, by + 16, hdr_lbl, size=12, anchor="middle", extra=' font-weight="700"'))
-    for i, (pin, operand) in enumerate(inputs):
-        py = by + BOX_HDR_H + 12 + i * PIN_H
-        out.append(line(bx, py, bx - 10, py, sw=1.5))
-        out.append(text(bx + 7, py + 4, pin, size=10))
-        if not operand or _skip_pin_operand(pin, operand):
-            continue
-        if i == 0 and in0_wired and (prev_nid != "rail" or operand.upper() == "RAIL" or pin.upper() == "EN"):
-            continue
-        iy = py - 6 if (i == 0 and in0_wired) else py + 4
-        out.append(text(bx - 14, iy, clip(operand, TAG_CLIP), size=10, anchor="end", extra=sim_attrs(tag=operand)))
-    for i, (pin, operand) in enumerate(outputs):
-        py = by + BOX_HDR_H + 12 + i * PIN_H
-        out.append(line(bx + box_w, py, bx + box_w + 10, py, sw=1.5))
-        out.append(text(bx + box_w - 7, py + 4, pin, size=10, anchor="end"))
-        if operand and not _skip_pin_operand(pin, operand):
-            oy = py - 6 if (i == 0 and out0_wired) else py + 4
-            out.append(
-                text(
-                    bx + box_w + 14, oy, clip(operand, TAG_CLIP),
-                    size=10, anchor="start", extra=sim_attrs(tag=operand),
-                )
-            )
-    out.extend(_st_snippet_elements(rec, bx + 8, by + BOX_HDR_H + rows * PIN_H + 2))
-    out.append("</g>")
-    return out
 
 
 def _net_ids(
@@ -235,20 +179,20 @@ def _render_network_body(
     if net.get("out_commented"):
         return [text(MARGIN, top_y + 28, "network commented out", size=11, fill=TEXT_MUTED)], min_width, 52
 
-    fanout_plan = _extract_fanout_plan(net, net_ids)
-    height = _net_height(net, fanout_rows=len(fanout_plan["arms"]) if fanout_plan else 0)
     net_label = str(net.get("label") or "").strip()
     label_pad = 18.0 if net_label else 0.0
-    branch_inputs = _branch_inputs(net) if not net_ids["contacts"] else []
-    ry = top_y + 68.0 + label_pad + max(0, len(branch_inputs) - 1) * 18.0
     body: list[str] = []
     if net_label:
         body.append(
             text(RAIL_L + 10, top_y + 20, f"{net_label}:", size=11.5, extra=' font-weight="600" class="ld-label"')
         )
 
+    fanout_plan = extract_fanout_plan(net, net_ids)
     if fanout_plan is not None:
-        fan_elems, width, rail_r = _render_fanout_body(fanout_plan, ry, wires, min_width=min_width)
+        above_ry, below_ry = fanout_vertical_bounds(fanout_plan)
+        ry = top_y + max(68.0, above_ry + 20.0) + label_pad
+        height = int((ry - top_y) + max(48.0, below_ry + 28.0))
+        fan_elems, width, rail_r = render_fanout_body(fanout_plan, ry, wires, min_width=min_width)
         body.extend(fan_elems)
         rails = [
             line(RAIL_L, top_y + 8, RAIL_L, top_y + height - 8, sw=2.5),
@@ -256,6 +200,9 @@ def _render_network_body(
         ]
         return rails + body, width, height
 
+    height = _net_height(net)
+    branch_inputs = _branch_inputs(net) if not net_ids["contacts"] else []
+    ry = top_y + 68.0 + label_pad + max(0, len(branch_inputs) - 1) * 18.0
     prev_x, prev_nid = RAIL_L, "rail"
     prev_right_clear = RAIL_L + 12.0
     prev_label_right = RAIL_L + 8.0

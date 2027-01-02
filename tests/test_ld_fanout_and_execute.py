@@ -34,28 +34,32 @@ def _fanout_pou(*, ld2_flat: bool) -> PouInfo:
             if ld2_flat
             else {"kind": "branch_ref", "var_id": 0}
         )
-        targets.append({
-            "kind": "assign",
-            "target": coil,
-            "op": "",
-            "negated": False,
-            "edge": "",
-            "input": {
-                "kind": "gate",
-                "op": "&",
+        targets.append(
+            {
+                "kind": "assign",
+                "target": coil,
+                "op": "",
                 "negated": False,
-                "inputs": [first_in, {"kind": "operand", "name": bit, "negated": False, "edge": ""}],
-            },
-        })
+                "edge": "",
+                "input": {
+                    "kind": "gate",
+                    "op": "&",
+                    "negated": False,
+                    "inputs": [first_in, {"kind": "operand", "name": bit, "negated": False, "edge": ""}],
+                },
+            }
+        )
     fbd_tree = (
         targets
         if ld2_flat
-        else [{
-            "kind": "branch",
-            "var_id": 0,
-            "input": {"kind": "operand", "name": "_IOPortOK[0]", "negated": False, "edge": ""},
-            "targets": targets,
-        }]
+        else [
+            {
+                "kind": "branch",
+                "var_id": 0,
+                "input": {"kind": "operand", "name": "_IOPortOK[0]", "negated": False, "edge": ""},
+                "targets": targets,
+            }
+        ]
     )
     net = {
         "index": 7,
@@ -80,11 +84,7 @@ def _fanout_pou(*, ld2_flat: bool) -> PouInfo:
 
 def _assert_fanout_layout(svg: str) -> None:
     root = ET.fromstring(svg)
-    texts = {
-        el.text: (float(el.attrib["x"]), float(el.attrib["y"]))
-        for el in root.iter(SVG_TEXT)
-        if el.text
-    }
+    texts = {el.text: (float(el.attrib["x"]), float(el.attrib["y"])) for el in root.iter(SVG_TEXT) if el.text}
     assert not any((el.text or "").startswith("parallel:") for el in root.iter(SVG_TEXT))
 
     trunk_x, trunk_y = texts["_IOPortOK[0]"]
@@ -310,3 +310,253 @@ def test_ld2_box_without_en_keeps_first_pin_contact_on_main_rail() -> None:
     }
     nwl = summarize_ld2({"ModelJson": json.dumps(model)})
     assert [c["operand"] for c in nwl["network_details"][0]["contacts"]] == ["xRun"]
+
+
+def _box_rects(root: ET.Element) -> list[tuple[float, float, float, float]]:
+    out: list[tuple[float, float, float, float]] = []
+    for el in root.iter(SVG_RECT):
+        if el.attrib.get("stroke-width") == "1.5":
+            x, y = float(el.attrib["x"]), float(el.attrib["y"])
+            out.append((x, y, x + float(el.attrib["width"]), y + float(el.attrib["height"])))
+    return out
+
+
+def _assert_no_box_overlap(rects: list[tuple[float, float, float, float]]) -> None:
+    for i, a in enumerate(rects):
+        for b in rects[i + 1 :]:
+            assert not (a[0] < b[2] and a[2] > b[0] and a[1] < b[3] and a[3] > b[1]), f"Overlap: {a} vs {b}"
+
+
+def test_nwl_box_chain_fanout_stacks_arms_without_overlap() -> None:
+    """Box trunk fanning out to parallel box chains stacks arms vertically with zero overlap."""
+    net = {
+        "index": 6,
+        "title": "State 12",
+        "out_commented": False,
+        "branch_defs": {34: "(State = 12)"},
+        "contacts": [{"operand": "CmdOn.Q", "kind": "NO", "type": "BOOL"}],
+        "coils": [],
+        "fb_calls": [],
+        "operations": [
+            {
+                "box_type": "EQ",
+                "instance": "",
+                "en": True,
+                "eno": False,
+                "inputs": {"IN1": "State", "IN2": "12"},
+                "outputs": {},
+            },
+            {
+                "box_type": "MOVE",
+                "instance": "",
+                "en": True,
+                "eno": True,
+                "inputs": {"IN": "16#4856"},
+                "outputs": {"OUT": "Out[9]"},
+            },
+            {
+                "box_type": "MOVE",
+                "instance": "",
+                "en": True,
+                "eno": True,
+                "inputs": {"IN": "13"},
+                "outputs": {"OUT": "State"},
+            },
+        ],
+        "parallel_branches": [{"mode": "FanOut", "input": "(State = 12)", "branches": ["arm1", "arm2"], "var_id": 34}],
+        "fbd_tree": [
+            {
+                "kind": "branch",
+                "var_id": 34,
+                "input": {
+                    "kind": "box",
+                    "name": "EQ",
+                    "instance": "",
+                    "en": True,
+                    "eno": False,
+                    "inputs": [
+                        {"pin": "EN", "node": None},
+                        {"pin": "IN1", "node": {"kind": "operand", "name": "State"}},
+                    ],
+                    "outputs": [],
+                },
+                "targets": [
+                    {
+                        "kind": "box",
+                        "name": "MOVE",
+                        "instance": "",
+                        "en": True,
+                        "eno": True,
+                        "inputs": [
+                            {"pin": "EN", "node": {"kind": "branch_ref", "var_id": 34}},
+                            {"pin": "IN", "node": {"kind": "operand", "name": "16#4856"}},
+                        ],
+                        "outputs": [{"pin": "OUT", "target": "Out[9]"}],
+                    },
+                    {
+                        "kind": "box",
+                        "name": "MOVE",
+                        "instance": "",
+                        "en": True,
+                        "eno": True,
+                        "inputs": [
+                            {
+                                "pin": "EN",
+                                "node": {
+                                    "kind": "gate",
+                                    "op": "&",
+                                    "negated": False,
+                                    "inputs": [
+                                        {"kind": "branch_ref", "var_id": 34},
+                                        {"kind": "operand", "name": "CmdOn.Q", "negated": False},
+                                    ],
+                                },
+                            },
+                            {"pin": "IN", "node": {"kind": "operand", "name": "13"}},
+                        ],
+                        "outputs": [{"pin": "OUT", "target": "State"}],
+                    },
+                ],
+            }
+        ],
+    }
+    pou = PouInfo(name="Homing", pou_type="function_block", language="LD", nwl={"mode": "Ld", "network_details": [net]})
+    svg = render_nwl_svg(pou)
+    root = ET.fromstring(svg)
+    assert not any((el.text or "").startswith("parallel:") for el in root.iter(SVG_TEXT))
+    rects = _box_rects(root)
+    assert len(rects) == 3
+    _assert_no_box_overlap(rects)
+    # Arm 2 MOVE sits cleanly below Arm 1 MOVE rather than chained horizontally.
+    assert rects[2][1] > rects[1][3]
+
+
+def test_nwl_nested_two_root_fanout_and_or_subbranch() -> None:
+    """Nested 2-root NWL fan-out renders shared trunk once and stacks all 3 MOVE arms."""
+    rtrig_ast = {
+        "kind": "box",
+        "name": "R_TRIG",
+        "instance": "R_TRIG_0",
+        "en": False,
+        "eno": False,
+        "inputs": [{"pin": "CLK", "node": {"kind": "operand", "name": "Start", "negated": False}}],
+        "outputs": [{"pin": "Q", "target": ""}],
+    }
+    net = {
+        "index": 4,
+        "title": "Trigger",
+        "out_commented": False,
+        "branch_defs": {11: "R_TRIG_0:R_TRIG(CLK:=Start)", 12: "(B11 AND NOT Ready)"},
+        "contacts": [
+            {"operand": "Start", "kind": "NO", "type": "BOOL"},
+            {"operand": "Ready", "kind": "NC", "type": "BOOL"},
+            {"operand": "Ready", "kind": "NO", "type": "BOOL"},
+        ],
+        "coils": [],
+        "fb_calls": [
+            {
+                "box_type": "R_TRIG",
+                "instance": "R_TRIG_0",
+                "en": False,
+                "eno": False,
+                "inputs": {"CLK": "Start"},
+                "outputs": {},
+            }
+        ],
+        "operations": [
+            {
+                "box_type": "MOVE",
+                "instance": "",
+                "en": True,
+                "eno": True,
+                "inputs": {"IN": "0"},
+                "outputs": {"OUT": "Out[0]"},
+            },
+            {
+                "box_type": "MOVE",
+                "instance": "",
+                "en": True,
+                "eno": True,
+                "inputs": {"IN": "11"},
+                "outputs": {"OUT": "State"},
+            },
+            {
+                "box_type": "MOVE",
+                "instance": "",
+                "en": True,
+                "eno": True,
+                "inputs": {"IN": "10"},
+                "outputs": {"OUT": "State"},
+            },
+        ],
+        "parallel_branches": [{"mode": "FanOut", "input": "R_TRIG_0", "branches": ["a", "b"], "var_id": 11}],
+        "fbd_tree": [
+            {
+                "kind": "branch",
+                "var_id": 12,
+                "input": {
+                    "kind": "gate",
+                    "op": "&",
+                    "negated": False,
+                    "inputs": [
+                        {"kind": "branch_ref", "var_id": 11},
+                        {"kind": "operand", "name": "Ready", "negated": True},
+                    ],
+                },
+                "targets": [
+                    {
+                        "kind": "box",
+                        "name": "MOVE",
+                        "instance": "",
+                        "en": True,
+                        "eno": True,
+                        "inputs": [
+                            {"pin": "EN", "node": {"kind": "branch_ref", "var_id": 12}},
+                            {"pin": "IN", "node": {"kind": "operand", "name": "0"}},
+                        ],
+                        "outputs": [{"pin": "OUT", "target": "Out[0]"}],
+                    },
+                    {
+                        "kind": "box",
+                        "name": "MOVE",
+                        "instance": "",
+                        "en": True,
+                        "eno": True,
+                        "inputs": [
+                            {"pin": "EN", "node": {"kind": "branch_ref", "var_id": 12}},
+                            {"pin": "IN", "node": {"kind": "operand", "name": "11"}},
+                        ],
+                        "outputs": [{"pin": "OUT", "target": "State"}],
+                    },
+                ],
+            },
+            {
+                "kind": "box",
+                "name": "MOVE",
+                "instance": "",
+                "en": True,
+                "eno": True,
+                "inputs": [
+                    {
+                        "pin": "EN",
+                        "node": {
+                            "kind": "gate",
+                            "op": "&",
+                            "negated": False,
+                            "inputs": [rtrig_ast, {"kind": "operand", "name": "Ready", "negated": False}],
+                        },
+                    },
+                    {"pin": "IN", "node": {"kind": "operand", "name": "10"}},
+                ],
+                "outputs": [{"pin": "OUT", "target": "State"}],
+            },
+        ],
+    }
+    pou = PouInfo(name="Homing", pou_type="function_block", language="LD", nwl={"mode": "Ld", "network_details": [net]})
+    root = ET.fromstring(render_nwl_svg(pou))
+    rects = _box_rects(root)
+    assert len(rects) == 4
+    _assert_no_box_overlap(rects)
+    # The 3 MOVE boxes occupy 3 distinct vertical rows.
+    move_ys = sorted({round(r[1], 1) for r in rects[1:]})
+    assert len(move_ys) == 3
