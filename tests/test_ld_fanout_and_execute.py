@@ -788,8 +788,11 @@ def test_ld_nested_branchvar_and_inline_mid_rung_coil() -> None:
     svg = render_nwl_svg(pou)
     assert "parallel:" not in svg
     root = ET.fromstring(svg)
-    texts = [(el.text, float(el.attrib["x"])) for el in root.iter(SVG_TEXT) if el.text]
-    reset_x = next(x for t, x in texts if t == "StepDone")
-    move_xs = [x for t, x in texts if t == "MOVE"]
+    texts = [(el.text, float(el.attrib["x"]), float(el.attrib["y"])) for el in root.iter(SVG_TEXT) if el.text]
+    reset_x, reset_y = next((x, y) for t, x, y in texts if t == "StepDone")
+    ack_y = next(y for t, _, y in texts if t == "Ack")
+    move_xs = [x for t, x, _ in texts if t == "MOVE"]
     assert len(move_xs) == 3
     assert any(mx > reset_x for mx in move_xs)
+    assert reset_y > ack_y + 20.0
+    assert "-tap" in svg and "-drop" in svg

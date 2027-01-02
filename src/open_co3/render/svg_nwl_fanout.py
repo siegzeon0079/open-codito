@@ -297,13 +297,15 @@ def extract_fanout_plan(net: dict[str, Any], net_ids: dict[str, list[ItemTuple]]
 
 def _chain_extents(steps: list[ChainStep]) -> tuple[float, float]:
     above, below = 34.0, 18.0
-    for kind, payload in steps:
+    for idx, (kind, payload) in enumerate(steps):
         if kind == "box":
             ba, bb = h._box_extents(payload[2])
             above, below = max(above, ba), max(below, bb)
         elif kind == "or":
             _, oa, ob = _stack_offsets([{"kind": "chain", "steps": ch} for ch in payload], OR_GAP)
             above, below = max(above, oa), max(below, ob)
+        elif kind == "coil" and idx < len(steps) - 1:
+            below = max(below, 52.0)
     return above, below
 
 
@@ -340,11 +342,13 @@ def _render_chain_steps(
                 terminal_coil = payload
                 break
             nid, tg, rec = payload
-            hw = _tag_hw(rec.get("operand"))
-            cx = max(px + 56.0, label_r + hw)
-            out.append(h._segment(px, ry, cx - 14, ry, wires.next_wire_id(pnid, nid)))
-            out.extend(h._coil(cx, ry, rec, nid, tg))
-            px, pnid, label_r, clear_r = cx + 14, nid, cx + hw, max(clear_r, cx + hw + 6.0)
+            hw, tap_x = _tag_hw(rec.get("operand")), max(px + 20.0, label_r + 6.0)
+            cx, cy = tap_x + max(26.0, hw), ry + 34.0
+            out.append(h._segment(px, ry, tap_x, ry, wires.next_wire_id(pnid, f"{nid}-tap")))
+            out.append(h._segment(tap_x, ry, tap_x, cy, wires.next_wire_id(f"{nid}-tap", f"{nid}-drop")))
+            out.append(h._segment(tap_x, cy, cx - 14, cy, wires.next_wire_id(f"{nid}-drop", nid)))
+            out.extend(h._coil(cx, cy, rec, nid, tg))
+            px, label_r, clear_r = tap_x, max(label_r, cx + hw), max(clear_r, cx + hw + 8.0)
             continue
         if kind == "contact":
             nid, tg, rec = payload
