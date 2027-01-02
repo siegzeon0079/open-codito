@@ -679,3 +679,117 @@ def test_ld_single_root_or_of_boxes_stacks_vertically_into_coil() -> None:
     _assert_no_box_overlap(rects)
     assert abs(rects[0][0] - rects[1][0]) < 0.5
     assert rects[1][1] > rects[0][3]
+
+
+
+def test_ld_nested_branchvar_and_inline_mid_rung_coil() -> None:
+    """Multi-level BranchVars group iteratively into one tree, and mid-rung coils render inline before MOVE."""
+    from open_co3.v3.guids import (
+        NWL_TYPE_ASSIGN,
+        NWL_TYPE_BOX,
+        NWL_TYPE_BRANCH_VAR,
+        NWL_TYPE_OPERAND,
+        NWL_TYPE_OPERAND_REF,
+    )
+    from open_co3.v3.nwl import summarize
+
+    def op(name: str, *, flags: int = 0, boolean: bool = True, lval: bool = False, oid: int = 1) -> dict:
+        return {
+            "_type": NWL_TYPE_OPERAND,
+            "Operand": name,
+            "Type": "BOOL" if boolean or lval else "INT",
+            "Flags": {"Flags": flags},
+            "LValue": lval,
+            "Boolean": boolean,
+            "IsInstance": False,
+            "Id": oid,
+        }
+
+    def opref(name: str, *, flags: int = 0, boolean: bool = True, oid: int = 1) -> dict:
+        return {"_type": NWL_TYPE_OPERAND_REF, "Operand": op(name, flags=flags, boolean=boolean, oid=oid), "Id": oid}
+
+    def bdef(vid: int, inp: dict) -> dict:
+        return {"_type": NWL_TYPE_BRANCH_VAR, "VarId": vid, "Input": inp, "Id": 900 + vid}
+
+    def bref(vid: int) -> dict:
+        return {"_type": NWL_TYPE_BRANCH_VAR, "VarId": vid, "Input": None, "Id": 950 + vid}
+
+    def box(
+        btype: str,
+        ctype: str,
+        ins: list[dict],
+        *,
+        in_names: list[str] = (),
+        out_names: list[str] = (),
+        out_items: list[dict | None] = (),
+        en: bool = True,
+        eno: bool = True,
+        bid: int = 10,
+    ) -> dict:
+        return {
+            "_type": NWL_TYPE_BOX,
+            "BoxType": btype,
+            "CallType": ctype,
+            "Instance": {"Operand": None},
+            "InputParam": {"Names": list(in_names)},
+            "InputItems": ins,
+            "OutputParam": {"Names": list(out_names)},
+            "OutputItems": {"OutputItems": list(out_items)},
+            "Flags": {"Flags": 0},
+            "EN": en,
+            "ENO": eno,
+            "Id": bid,
+        }
+
+    eq_box = box(
+        "EQ", "Eq",
+        [opref("SeqRun", oid=1), opref("Step", boolean=False, oid=2), opref("1", boolean=False, oid=3)],
+        in_names=["EN", "IN1", "IN2"], eno=False, bid=10,
+    )
+    move_a = box(
+        "MOVE", "Move", [bref(2), opref("10", boolean=False, oid=11)],
+        in_names=["EN", "IN"], out_names=["ENO", "OUT"],
+        out_items=[None, op("OutX", boolean=False, lval=True, oid=12)], bid=20,
+    )
+    move_b = box(
+        "MOVE", "Move", [bref(2), opref("20", boolean=False, oid=13)],
+        in_names=["EN", "IN"], out_names=["ENO", "OUT"],
+        out_items=[None, op("OutY", boolean=False, lval=True, oid=14)], bid=21,
+    )
+    mid_reset = {
+        "_type": NWL_TYPE_ASSIGN,
+        "OutputItems": {"OutputItems": [op("StepDone", flags=3, boolean=True, lval=True, oid=30)]},
+        "Flags": {"Flags": 0},
+        "RValue": box("AND", "And", [bref(1), opref("Ack", oid=31)], en=False, eno=False, bid=22),
+    }
+    move_next = box(
+        "MOVE", "Move", [mid_reset, opref("2", boolean=False, oid=32)],
+        in_names=["EN", "IN"], out_names=["ENO", "OUT"],
+        out_items=[None, op("Step", boolean=False, lval=True, oid=33)], bid=23,
+    )
+
+    raw_net = {
+        "Id": 7,
+        "Label": "",
+        "NetworkItems": [
+            bdef(1, eq_box),
+            bdef(2, box("AND", "And", [bref(1), opref("Ready", oid=40)], en=False, eno=False, bid=24)),
+            move_a,
+            move_b,
+            move_next,
+        ],
+    }
+    nwl = summarize({"DefaultViewMode": "Ld", "NetworkList": [raw_net]})
+    net = nwl["network_details"][0]
+    assert len(net["fbd_tree"]) == 1 and net["fbd_tree"][0]["kind"] == "branch"
+    assert net["fbd_tree"][0]["var_id"] == 1
+
+    pou = PouInfo(name="Seq", pou_type="program", language="LD", nwl=nwl)
+    svg = render_nwl_svg(pou)
+    assert "parallel:" not in svg
+    root = ET.fromstring(svg)
+    texts = [(el.text, float(el.attrib["x"])) for el in root.iter(SVG_TEXT) if el.text]
+    reset_x = next(x for t, x in texts if t == "StepDone")
+    move_xs = [x for t, x in texts if t == "MOVE"]
+    assert len(move_xs) == 3
+    assert any(mx > reset_x for mx in move_xs)

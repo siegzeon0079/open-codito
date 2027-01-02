@@ -334,10 +334,18 @@ def _render_chain_steps(
 ) -> tuple[list[str], float, str, float, ItemTuple | None]:
     out: list[str] = []
     px, pnid, label_r, clear_r, terminal_coil = start_x, start_nid, start_x + 8.0, start_x + 12.0, None
-    for kind, payload in steps:
+    for idx, (kind, payload) in enumerate(steps):
         if kind == "coil":
-            terminal_coil = payload
-            break
+            if idx == len(steps) - 1:
+                terminal_coil = payload
+                break
+            nid, tg, rec = payload
+            hw = _tag_hw(rec.get("operand"))
+            cx = max(px + 56.0, label_r + hw)
+            out.append(h._segment(px, ry, cx - 14, ry, wires.next_wire_id(pnid, nid)))
+            out.extend(h._coil(cx, ry, rec, nid, tg))
+            px, pnid, label_r, clear_r = cx + 14, nid, cx + hw, max(clear_r, cx + hw + 6.0)
+            continue
         if kind == "contact":
             nid, tg, rec = payload
             hw = _tag_hw(rec.get("operand"))

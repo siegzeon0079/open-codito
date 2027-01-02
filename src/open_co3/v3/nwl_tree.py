@@ -88,26 +88,35 @@ def _apply_input_flags(node: dict[str, Any] | None, fbits: int) -> tuple[dict[st
     return node, neg, edge
 
 
-def _collect_branch_refs(node: Any, out: list[int]) -> None:
+def _collect_branch_refs(node: Any, out: list[int], bound: set[int] | None = None) -> None:
+    bound_ids = bound or set()
     if isinstance(node, dict):
         kind = node.get("kind")
         if kind == "branch_ref":
             vid = node.get("var_id")
-            if isinstance(vid, int) and vid not in out:
+            if isinstance(vid, int) and vid not in bound_ids and vid not in out:
                 out.append(vid)
+            return
+        if kind == "branch":
+            _collect_branch_refs(node.get("input"), out, bound_ids)
+            vid = node.get("var_id")
+            inner = bound_ids | ({vid} if isinstance(vid, int) else set())
+            _collect_branch_refs(node.get("targets"), out, inner)
             return
         for k, v in node.items():
             if k in ("input", "inputs", "targets", "eno_targets", "node"):
-                _collect_branch_refs(v, out)
+                _collect_branch_refs(v, out, bound_ids)
     elif isinstance(node, list):
         for item in node:
-            _collect_branch_refs(item, out)
+            _collect_branch_refs(item, out, bound_ids)
 
 
 def _inline_branch_ref(node: Any, defs: dict[int, dict[str, Any]], target_vid: int) -> Any:
     if isinstance(node, dict):
         if node.get("kind") == "branch_ref" and node.get("var_id") == target_vid:
             return defs.get(target_vid, node)
+        if node.get("kind") == "branch" and node.get("var_id") == target_vid:
+            return {**node, "input": _inline_branch_ref(node.get("input"), defs, target_vid)}
         return {k: _inline_branch_ref(v, defs, target_vid) for k, v in node.items()}
     if isinstance(node, list):
         return [_inline_branch_ref(item, defs, target_vid) for item in node]
@@ -303,39 +312,53 @@ def build_fbd_tree(net: dict[str, Any]) -> list[dict[str, Any]]:
     if not branch_defs:
         return roots
 
-    # Group roots that consume the same BranchVar into explicit fan-out branch nodes.
-    ref_map: dict[int, list[int]] = {}
-    for ri, root in enumerate(roots):
-        refs: list[int] = []
-        _collect_branch_refs(root, refs)
-        for vid in refs:
-            if vid in branch_defs:
-                ref_map.setdefault(vid, []).append(ri)
-
-    consumed: set[int] = set()
-    final_roots: list[dict[str, Any]] = []
-    for ri, root in enumerate(roots):
-        if ri in consumed:
-            continue
-        refs: list[int] = []
-        _collect_branch_refs(root, refs)
-        grouped = False
-        for vid in refs:
-            users = [u for u in ref_map.get(vid, []) if u not in consumed]
-            if vid in branch_defs and len(users) > 1:
-                consumed.update(users)
-                final_roots.append({
-                    "kind": "branch",
-                    "var_id": vid,
-                    "input": branch_defs[vid],
-                    "targets": [roots[u] for u in users],
-                })
-                grouped = True
-                break
-        if not grouped:
-            inlined = root
+    # Iteratively group roots sharing a BranchVar (innermost first) into nested branch trees.
+    cur = roots
+    for _ in range(len(branch_defs) + 1):
+        ref_map: dict[int, list[int]] = {}
+        for ri, root in enumerate(cur):
+            refs: list[int] = []
+            _collect_branch_refs(root, refs)
             for vid in refs:
                 if vid in branch_defs:
-                    inlined = _inline_branch_ref(inlined, branch_defs, vid)
-            final_roots.append(inlined)
+                    ref_map.setdefault(vid, []).append(ri)
+        shared = {vid for vid, users in ref_map.items() if len(users) > 1}
+        if not shared:
+            break
+        consumed: set[int] = set()
+        nxt: list[dict[str, Any]] = []
+        for ri, root in enumerate(cur):
+            if ri in consumed:
+                continue
+            refs = []
+            _collect_branch_refs(root, refs)
+            pick = next((v for v in reversed(refs) if v in shared), None)
+            if pick is not None:
+                users = [u for u in ref_map[pick] if u not in consumed]
+                if len(users) > 1:
+                    consumed.update(users)
+                    nxt.append({
+                        "kind": "branch",
+                        "var_id": pick,
+                        "input": branch_defs[pick],
+                        "targets": [cur[u] for u in users],
+                    })
+                    continue
+            nxt.append(root)
+        if len(nxt) == len(cur):
+            break
+        cur = nxt
+
+    final_roots: list[dict[str, Any]] = []
+    for root in cur:
+        inlined = root
+        for _ in range(len(branch_defs) + 1):
+            refs = []
+            _collect_branch_refs(inlined, refs)
+            pending = [v for v in refs if v in branch_defs]
+            if not pending:
+                break
+            for vid in pending:
+                inlined = _inline_branch_ref(inlined, branch_defs, vid)
+        final_roots.append(inlined)
     return final_roots
