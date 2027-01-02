@@ -16,7 +16,8 @@ def _step_label(name: Any, index: int) -> str:
     return label
 
 
-def _action_lines(actions: Any) -> list[str]:
+def _action_lines(actions: Any, action_bodies: dict[str, Any] | None = None) -> list[str]:
+    bodies = action_bodies or {}
     lines: list[str] = []
     for act in actions or []:
         if not isinstance(act, dict):
@@ -27,9 +28,29 @@ def _action_lines(actions: Any) -> list[str]:
         qualifier = str(act.get("qualifier") or "N").strip() or "N"
         duration = str(act.get("duration") or "").strip()
         suffix = f" [{duration}]" if duration else ""
-        lines.append(f"        (* {qualifier}{suffix}: {target} *)")
-        lines.append(f"        {target}();")
+        body = bodies.get(target) if isinstance(bodies.get(target), dict) else None
+        st_body = str(body.get("st_code") or "").strip() if body else ""
+        if st_body:
+            lines.append(f"        (* {qualifier}{suffix}: {target} [ST] *)")
+            for bline in st_body.splitlines():
+                lines.append(f"        {bline}")
+        else:
+            lang_note = f" [{body.get('language')}]" if body and body.get("language") else ""
+            lines.append(f"        (* {qualifier}{suffix}: {target}{lang_note} *)")
+            lines.append(f"        {target}();")
     return lines
+
+
+def _resolve_transition_cond(cond: str, trans_bodies: dict[str, Any]) -> tuple[str, str]:
+    body = trans_bodies.get(cond) if isinstance(trans_bodies.get(cond), dict) else None
+    st_body = str(body.get("st_code") or "").strip() if body else ""
+    if not st_body:
+        return cond, ""
+    expr = " ".join(ln.strip() for ln in st_body.splitlines() if ln.strip()).rstrip(";")
+    prefix = f"{cond} :="
+    if expr.lower().startswith(prefix.lower()):
+        expr = expr[len(prefix) :].strip()
+    return (expr or cond), cond
 
 
 def sfc_to_st(sfc: dict[str, Any], pou_name: str = "") -> str:
@@ -120,18 +141,21 @@ def sfc_to_st(sfc: dict[str, Any], pou_name: str = "") -> str:
         comment = str(step.get("comment") or "").strip()
         if comment:
             lines.append(f"        (* {comment} *)")
-        action_lines = _action_lines(step.get("actions"))
+        action_lines = _action_lines(step.get("actions"), sfc.get("action_bodies"))
         if action_lines:
             lines.extend(action_lines)
         else:
             lines.append("        (* no actions *)")
+        trans_bodies = sfc.get("transition_bodies") or {}
         for condition, target in outgoing.get(label, []):
-            if condition.upper() == "TRUE":
-                lines.append(f"        _sfc_step := {target};")
+            expr, tname = _resolve_transition_cond(condition, trans_bodies)
+            note = f" (* {tname} *)" if tname else ""
+            if expr.upper() == "TRUE":
+                lines.append(f"        _sfc_step := {target};{note}")
             else:
                 lines.extend(
                     [
-                        f"        IF {condition} THEN",
+                        f"        IF {expr} THEN{note}",
                         f"            _sfc_step := {target};",
                         "        END_IF;",
                     ]

@@ -86,6 +86,16 @@ def print_sfc_details(pou: PouInfo) -> None:
     for jmp in jumps:
         target = jmp.get("target") if isinstance(jmp, dict) else str(jmp)
         print(f"         Jump -> {target}")
+    for name, rec in sorted((pou.sfc.get("action_bodies") or {}).items()):
+        lang = rec.get("language") or "?"
+        snippet = " ".join(str(rec.get("st_code") or "").splitlines())[:72]
+        tail = f": {snippet}" if snippet else ""
+        print(f"         ActionBody {name} [{lang}]{tail}")
+    for name, rec in sorted((pou.sfc.get("transition_bodies") or {}).items()):
+        lang = rec.get("language") or "?"
+        snippet = " ".join(str(rec.get("st_code") or "").splitlines())[:72]
+        tail = f": {snippet}" if snippet else ""
+        print(f"         TransBody {name} [{lang}]{tail}")
 
 
 

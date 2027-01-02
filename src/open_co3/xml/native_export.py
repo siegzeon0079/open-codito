@@ -7,6 +7,7 @@ import xml.etree.ElementTree as ET
 from ..detect import language_from_embedded, language_from_guid
 from ..iec_decl import parse_iec_var_decls, pou_type_from_decl
 from ..ir.models import PouInfo, ProjectSummary, TaskInfo
+from ..ir.sfc_link import link_sfc_bodies
 from ..safe_io import MAX_NATIVE_EXPORT_XML_BYTES
 from ..v3.guids import (
     V3_GVL_TYPE_GUIDS,
@@ -332,6 +333,7 @@ def parse_codesys_v3_export(data: bytes, source: str) -> ProjectSummary:
                 )
             )
     summary.pous = _assemble_pous(top_pous, child_order, objects, interfaces)
+    link_sfc_bodies(summary.pous)
     if visus:
         summary.meta["visualizations"] = visus
     if oop_members:

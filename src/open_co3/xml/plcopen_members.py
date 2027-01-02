@@ -214,23 +214,27 @@ def _pou_children(
     pou_el: ET.Element, parent_name: str, oop_members: list[dict[str, str]]
 ) -> list[PouInfo]:
     children: list[PouInfo] = []
-    actions = find_first(pou_el, "actions")
-    if actions is not None:
-        for act in find_children(actions, "action"):
-            a_name = act.attrib.get("name", "").strip()
-            if not a_name:
+    for grp, tag, ptype, mkind in (
+        ("actions", "action", "action", "Action"),
+        ("transitions", "transition", "transition", "Transition"),
+    ):
+        container = find_first(pou_el, grp)
+        if container is None:
+            continue
+        for item in find_children(container, tag):
+            i_name = item.attrib.get("name", "").strip()
+            if not i_name:
                 continue
-            body_el = find_first(act, "body")
             pou = _make_pou(
-                _qualify(parent_name, a_name),
-                "action",
+                _qualify(parent_name, i_name),
+                ptype,
                 parent_name,
-                "Action",
+                mkind,
                 raw_decl="",
-                body_el=body_el,
+                body_el=find_first(item, "body"),
             )
             children.append(pou)
-            oop_members.append({"name": a_name, "kind": "action", "parent": parent_name})
+            oop_members.append({"name": i_name, "kind": ptype, "parent": parent_name})
 
     add_data = find_first(pou_el, "addData")
     if add_data is None:

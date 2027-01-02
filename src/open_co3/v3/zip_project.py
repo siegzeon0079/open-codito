@@ -13,6 +13,7 @@ from typing import Any
 from ..detect import is_v3_zip_project, language_from_embedded
 from ..iec_decl import parse_iec_var_decls, pou_type_from_decl
 from ..ir.models import PouInfo, ProjectSummary, TaskInfo
+from ..ir.sfc_link import link_sfc_bodies
 from ..safe_io import SafeZipFile
 from . import zip_members
 from .compiled_lib import (
@@ -308,6 +309,7 @@ def parse_v3_zip_project(
         )
         summary.meta["oop_members"] = oop["oop_members"]
         summary.pous = zip_members.assemble_pous(top_pous, oop)
+        link_sfc_bodies(summary.pous)
 
     if recover_strings:
         attach_recovery(summary, st)

@@ -10,6 +10,7 @@ import xml.etree.ElementTree as ET
 from typing import Any
 
 from ..ir.models import PouInfo, ProjectSummary, TaskInfo, VarDecl
+from ..ir.sfc_link import link_sfc_bodies
 from . import plcopen_members, plcopen_project
 from .helpers import (
     add_data_map,
@@ -309,4 +310,5 @@ def parse_plcopen_xml(data: bytes, source: str) -> ProjectSummary:
         _collect_libraries(lib_d, summary)
 
     plcopen_members.enrich_summary(root, summary)
+    link_sfc_bodies(summary.pous)
     return summary
