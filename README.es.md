@@ -55,7 +55,7 @@ Los directorios se recorren recursivamente y se detienen en raíces `.fbsproj` /
 | --- | --- |
 | [`docs/architecture.md`](docs/architecture.md) | DAG de paquetes, reglas estrictas, esquema JSON v0.1, visor web y desarrollo |
 | [`docs/codesys_format.md`](docs/codesys_format.md) | Formatos de archivo (`0x28092002`, `.export`, PLCopen XML, V2.3, FBS, notas SP13/SP22, límites clean-room) |
-| [`CODESYS_LADDER_FBD_SPEC.md`](CODESYS_LADDER_FBD_SPEC.md) | Grafos IR NWL/CFC/SFC, costuras deterministas `node_id`/`wire_id`/`tag`, contrato SVG `data-sim-*` |
+| [`docs/CODESYS_LADDER_FBD_SPEC.md`](docs/CODESYS_LADDER_FBD_SPEC.md) | Grafos IR NWL/CFC/SFC, costuras deterministas `node_id`/`wire_id`/`tag`, contrato SVG `data-sim-*` |
 | [`docs/CODESYS_ST_AGENT_GUIDE.md`](docs/CODESYS_ST_AGENT_GUIDE.md) | Ámbitos ST/IL, pines FB estándar, diferencias V2.3/V3, errores comunes |
 | [`docs/CODESYS_GRAPHICAL_SPEC.md`](docs/CODESYS_GRAPHICAL_SPEC.md) | Autoría LD/FBD/CFC/SFC, reglas de renderizado y coordenadas |
 | [`docs/design_guidelines.md`](docs/design_guidelines.md) | Especificación del lenguaje visual ISA-101.01 |

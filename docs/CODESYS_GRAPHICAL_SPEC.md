@@ -3,7 +3,7 @@
 Authoring, rendering, and lowering reference for CODESYS Ladder Diagram
 (LD), Function Block Diagram (FBD), Continuous Function Chart (CFC), and
 Sequential Function Chart (SFC). Layer 2's graph contract is in
-[`CODESYS_LADDER_FBD_SPEC.md`](../CODESYS_LADDER_FBD_SPEC.md); ST/IL
+[`CODESYS_LADDER_FBD_SPEC.md`](CODESYS_LADDER_FBD_SPEC.md); ST/IL
 guidance is in [`CODESYS_ST_AGENT_GUIDE.md`](CODESYS_ST_AGENT_GUIDE.md).
 
 This guide describes what the `open-co3` decoders and renderers preserve.

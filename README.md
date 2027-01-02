@@ -55,7 +55,7 @@ Directory targets recurse automatically and stop at `.fbsproj` / `.fbslib` roots
 | --- | --- |
 | [`docs/architecture.md`](docs/architecture.md) | Package DAG, hard rules, JSON schema v0.1, web viewer internals, development commands |
 | [`docs/codesys_format.md`](docs/codesys_format.md) | File formats (`0x28092002`, `.export`, PLCopen XML, V2.3, FBS, SP13/SP22 notes, clean-room limits) |
-| [`CODESYS_LADDER_FBD_SPEC.md`](CODESYS_LADDER_FBD_SPEC.md) | NWL/CFC/SFC graph IR, deterministic `node_id`/`wire_id`/`tag` seams, SVG `data-sim-*` contract |
+| [`docs/CODESYS_LADDER_FBD_SPEC.md`](docs/CODESYS_LADDER_FBD_SPEC.md) | NWL/CFC/SFC graph IR, deterministic `node_id`/`wire_id`/`tag` seams, SVG `data-sim-*` contract |
 | [`docs/CODESYS_ST_AGENT_GUIDE.md`](docs/CODESYS_ST_AGENT_GUIDE.md) | ST/IL scopes, standard FB pins, V2.3/V3 differences, pitfalls |
 | [`docs/CODESYS_GRAPHICAL_SPEC.md`](docs/CODESYS_GRAPHICAL_SPEC.md) | LD/FBD/CFC/SFC authoring, renderer rules, coordinate guidance |
 | [`docs/design_guidelines.md`](docs/design_guidelines.md) | ISA-101.01 visual language specification |

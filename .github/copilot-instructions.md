@@ -39,4 +39,4 @@ details.
 - LD, FBD, CFC and SFC authoring/rendering:
   [`docs/CODESYS_GRAPHICAL_SPEC.md`](../docs/CODESYS_GRAPHICAL_SPEC.md).
 - Graph IR and simulator seams:
-  [`CODESYS_LADDER_FBD_SPEC.md`](../CODESYS_LADDER_FBD_SPEC.md).
+  [`docs/CODESYS_LADDER_FBD_SPEC.md`](../docs/CODESYS_LADDER_FBD_SPEC.md).

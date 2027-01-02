@@ -78,7 +78,7 @@ Status legend: [x] done · [~] in progress · [ ] not started
       pin the web LOC ceilings.
 - [x] CD3.4 3-layer agent documentation suite + bilingual README sync:
       `docs/codesys_format.md` (Layer 1 — file formats & detection),
-      `CODESYS_LADDER_FBD_SPEC.md` (Layer 2 — graph IR & simulator
+      `docs/CODESYS_LADDER_FBD_SPEC.md` (Layer 2 — graph IR & simulator
       seams) and [`docs/CODESYS_ST_AGENT_GUIDE.md`](CODESYS_ST_AGENT_GUIDE.md)
       (Layer 3 — ST guidance for AI agents); `README.md` / `README.es.md`
       gained the Early

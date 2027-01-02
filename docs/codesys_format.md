@@ -2,7 +2,7 @@
 
 This is the ground-floor agent document: what each supported input
 *is*, how it is *detected*, and which module *parses* it. Layers 2 and
-3 build on this: `CODESYS_LADDER_FBD_SPEC.md` (graph IR + simulator
+3 build on this: `docs/CODESYS_LADDER_FBD_SPEC.md` (graph IR + simulator
 seams), `CODESYS_ST_AGENT_GUIDE.md` (ST/IL), and
 `CODESYS_GRAPHICAL_SPEC.md` (LD/FBD/CFC/SFC authoring and rendering).
 

@@ -73,7 +73,7 @@ reported as skips).
 
 - Layer 1 formats: [`docs/codesys_format.md`](docs/codesys_format.md).
 - Layer 2 graph IR and simulator seams:
-  [`CODESYS_LADDER_FBD_SPEC.md`](CODESYS_LADDER_FBD_SPEC.md).
+  [`docs/CODESYS_LADDER_FBD_SPEC.md`](docs/CODESYS_LADDER_FBD_SPEC.md).
 - Layer 3 ST and IL authoring:
   [`docs/CODESYS_ST_AGENT_GUIDE.md`](docs/CODESYS_ST_AGENT_GUIDE.md).
 - Layer 3 LD/FBD/CFC/SFC authoring and rendering:
