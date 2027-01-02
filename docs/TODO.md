@@ -306,14 +306,15 @@ Status legend: [x] done · [~] in progress · [ ] not started
       - Extended `--nwl` CLI deep-dive in `cli/formatters.py` with
         `print_cfc_details()` and `print_sfc_details()` (filtered by
         `--nwl-pou`).
-- [ ] CD3.33 Deep Language Parity (`v0.6.0`):
+- [x] CD3.33 Deep Language Parity (`v0.6.0`):
       - [x] `CD3.33a` SFC step/action/transition body linking (`ir/sfc_link.py`,
             PLCopen `<transitions>` extraction in `xml/plcopen_members.py`,
             inlined ST action/transition lowering in `render/sfc_st.py`,
             `--nwl` body summary in `cli/formatters.py`) and native `.export`
             SFC branch-tree parity (`xml/export_bodies.py`).
-      - [ ] `CD3.33b` Full IL operand semantics (`v3/il_ops.py` + `v3/nwl.py`)
-            and V2.3 `.exp` declaration/body round-trip (`v23/exp_parser.py`).
+      - [x] `CD3.33b` Full IL operand semantics (`v3/il_ops.py` + `v3/nwl.py` +
+            `render/il_format.py`) and V2.3 `.exp` declaration/body
+            round-trip (`dump_v23_exp` in `v23/exp_parser.py`).
 - [ ] CD3.34 Diff & Dependency Tooling (`v0.7.0`):
       `open-co3 diff` (deterministic POU/GVL/graph diff over `ir.graphs`
       seams), `.compiled-library` dependency graph report, Symbol Config
@@ -340,9 +341,9 @@ Status legend: [x] done · [~] in progress · [ ] not started
 
 ## Backlog — deeper language support & tooling
 
-- [ ] Full IL (instruction list) operand semantics in `v3.nwl`.
+- [x] Full IL (instruction list) operand semantics in `v3.nwl` (`CD3.33b`).
 - [x] SFC step/action/transition body extraction (`CD3.33a`).
-- [ ] V2.3 `.exp` full round-trip (declaration + body split).
+- [x] V2.3 `.exp` full round-trip (declaration + body split) (`CD3.33b`).
 - [ ] Symbol configuration XSD-aware validation.
 - [x] Sequential-function-chart native XML export parity (`CD3.33a`).
 - [ ] `open-co3 diff` subcommand (two projects, deterministic IDs).

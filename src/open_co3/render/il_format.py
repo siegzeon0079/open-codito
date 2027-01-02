@@ -175,6 +175,8 @@ def _il_assign(input_node: Any, target: str, op: str, negated: bool, lines: list
         lines.append(f"S {target}")
     elif op_up in ("R", "RESET"):
         lines.append(f"R {target}")
+    elif op_up == "JMP":
+        lines.append(f"JMPC {target}")
     else:
         lines.append(f"{'STN' if negated else 'ST'} {target}")
 
@@ -239,6 +241,8 @@ def _il_flat(net: dict[str, Any], lines: list[str]) -> None:
             lines.append(f"S {operand}")
         elif kind in ("R", "RESET"):
             lines.append(f"R {operand}")
+        elif kind == "JMP":
+            lines.append(f"JMPC {operand}")
         elif kind in ("NC", "NOT") or coil.get("negated"):
             lines.append(f"STN {operand}")
         else:
@@ -257,6 +261,9 @@ def nwl_to_il(nwl: dict) -> str:
             out.extend(["(* commented out *)", ""])
             continue
         lines: list[str] = []
+        net_label = str(net.get("label") or "").strip()
+        if net_label:
+            lines.append(f"{net_label}:")
         tree = net.get("fbd_tree") or []
         if tree:
             for root in tree:

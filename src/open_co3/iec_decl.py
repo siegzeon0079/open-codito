@@ -28,7 +28,7 @@ _EXP_SCOPE_RE = re.compile(
     re.IGNORECASE,
 )
 _EXP_VAR_RE = re.compile(
-    r"^([A-Za-z_]\w*)(?:\s+AT\s+(%\S+))?\s*:\s*([^;:=]+)",
+    r"^([A-Za-z_]\w*)(?:\s+AT\s+(%\S+))?\s*:\s*([^;:=]+)(?:\s*:=\s*([^;]+))?",
     re.IGNORECASE,
 )
 
@@ -125,6 +125,7 @@ def extract_exp_vars(decl: str, default_scope: str = "VAR") -> list[VarDecl]:
                     name=vm.group(1),
                     data_type=vm.group(3).strip(),
                     scope=scope,
+                    initial=(vm.group(4) or "").strip(),
                     address=addr,
                     qualifiers=qualifiers,
                 )

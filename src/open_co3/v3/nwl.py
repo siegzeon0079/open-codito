@@ -19,6 +19,7 @@ from .guids import (
     NWL_TYPE_PARALLEL_BRANCH,
     NWL_TYPE_RAIL_PASS,
 )
+from .il_ops import extract_il_semantics
 from .nwl_tree import build_fbd_tree
 from .wire import extract_text_document
 
@@ -384,16 +385,12 @@ def summarize(impl: dict[str, Any]) -> dict[str, Any]:
         fb_calls += len(dn["fb_calls"])
         executes += sum(1 for op in dn["operations"] if op["box_type"] == "EXECUTE")
 
-    return {
-        "mode": mode,
-        "networks": len(decoded_nets),
-        "boxes": boxes,
-        "contacts": contacts,
-        "nc_contacts": nc_contacts,
-        "coils": coils,
-        "branches": branches,
-        "fb_calls": fb_calls,
-        "executes": executes,
-        "titles": titles,
-        "network_details": decoded_nets,
+    result: dict[str, Any] = {
+        "mode": mode, "networks": len(decoded_nets), "boxes": boxes,
+        "contacts": contacts, "nc_contacts": nc_contacts, "coils": coils,
+        "branches": branches, "fb_calls": fb_calls, "executes": executes,
+        "titles": titles, "network_details": decoded_nets,
     }
+    if mode.upper() == "IL":
+        result["il_ops"] = extract_il_semantics(decoded_nets)
+    return result

@@ -28,7 +28,7 @@ EXPECTED_SNAPSHOTS: dict[str, dict[str, str]] = {
         "p0:CFC_Sorter:cfc": "4dadd79898e83328",
     },
     "motor_starter_ld.export": {
-        "ir": "5d677a71254a85af",
+        "ir": "3e6b9acac5f74c52",
         "p0:device_tree": "d86b1780a87e1e4a",
         "p0:MainStarter:nwl": "fda7d93098259fd0",
         "p0:MainStarter:fbd": "ddfa6fdd2f856d8b",
