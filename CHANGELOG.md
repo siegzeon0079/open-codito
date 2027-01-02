@@ -90,6 +90,24 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   from top-level `contacts`, and captured `<label localId="..." label="..."/>`
   into `network_details[i]["label"]` — achieving 10/10 exact `.xml` vs.
   `.project`/`.export` parity on `1_EtherCAT_Sample_single_axis.zip`.
+- **CFC Compact Anonymous Operator Width (`a497a58`):** Narrowed `block_w()` in
+  `render/svg_cfc_layout.py` to `68.0px` when all pin names are blank (vs.
+  `116.0px` for named-pin blocks), eliminating all 3 CFC box overlaps across
+  `EtherCAT_Cycle_Time_Monitoring.zip` (`ACT_Power_Grp`, `ACT_Reset_Grp`) and
+  `OpenWeather Client SL Example.zip` (`CFC_PRG`).
+- **V3 NWL Reset Coil `Flags=3` Decoding (`dde8c6e`):** Updated `coil_kind()`
+  (`v3/nwl.py`) and `_coil_op()` (`v3/nwl_tree.py`) so `(flags & 0x03) == 0x03`
+  decodes as Reset `(R)` with `negated=False` instead of Set+Negated, fixing
+  all Reset coils across `EtherCAT_Cycle_Time_Monitoring.zip :: Main_prg`
+  (`N6`–`N17`).
+- **Nested `BranchVar` Grouping & Drop-Down Mid-Rung LD Coils (`df20a02`, `efbb668`):**
+  Replaced single-pass `BranchVar` grouping in `v3/nwl_tree.py` `build_fbd_tree()`
+  with iterative innermost-first grouping (preserving bound `var_id`s inside
+  enclosing `branch` nodes) and rendered non-terminal mid-rung LD coils in
+  `render/svg_nwl_fanout.py` as drop-down parallel taps (`cy = ry + 34px`,
+  `52px` below-arm clearance) before downstream boxes — dropping `Main_prg`
+  `parallel:` footnotes from `22 -> 0` with `0` overlaps across all 52 audited
+  NWL POUs.
 
 ## [0.5.1] - 2026-12-31
 

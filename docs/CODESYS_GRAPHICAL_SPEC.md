@@ -26,7 +26,8 @@ out each network as a rung between a left and right power rail:
   and `(N)` for a falling-edge pulse. Conditional jumps (IEC 61131-3
   Table 50) decode from V3 `NWL_TYPE_ASSIGN` `OutputItems` where
   `Boolean is False` and `Flags & 0x04` (preserving `Boolean is True`
-  with `Flags & 0x04` as Reset coil `(R)`), render as `.ld-jump`
+  with `Flags & 0x04` or `(Flags & 0x03) == 0x03` as Reset coil `(R)`
+  with `negated=False`), render as `.ld-jump`
   (`▶ Label`) with no wire to the right power rail, and lower as
   `IF <cond> THEN JMP <label>; END_IF;` in ST and `[JMP]` in FBD.
 - Network jump labels (`NetworkList[i]["Label"]` in V3 NWL and
@@ -54,13 +55,16 @@ out each network as a rung between a left and right power rail:
   (`BRANCH_ROW_H = 44`) dropping from the left power rail or split bus
   into a vertical merge bar before downstream series contacts. Generalized
   fan-out branch trees in [`svg_nwl_fanout.py`](../src/open_co3/render/svg_nwl_fanout.py)
-  (classic NWL `BranchVar` `kind: "branch"` nodes, nested 2-root NWL
-  fan-outs, rail-split box-to-coil multi-assigns, LD2 shared-prefix
-  multi-assigns, and single-root `assign`/`box` networks with IEC `>=1`
-  OR-of-boxes) render a shared box/contact trunk splitting into stacked
-  parallel arms (`ARM_GAP = 14`, `OR_GAP = 12`, `FANOUT_ROW_H = 48`),
-  each with its own contacts, boxes, OR sub-branches, and right-aligned
-  coil/jump. Complex unmatched expression branches fall back to
+  (classic NWL `BranchVar` `kind: "branch"` nodes collapsed iteratively
+  innermost-first in `v3/nwl_tree.py` while preserving bound `var_id`s,
+  nested 2-root NWL fan-outs, rail-split box-to-coil multi-assigns, LD2
+  shared-prefix multi-assigns, and single-root `assign`/`box` networks
+  with IEC `>=1` OR-of-boxes) render a shared box/contact trunk splitting
+  into stacked parallel arms (`ARM_GAP = 14`, `OR_GAP = 12`,
+  `FANOUT_ROW_H = 48`), each with its own contacts, boxes, OR sub-branches,
+  drop-down parallel taps for non-terminal mid-rung coils (`cy = ry + 34`,
+  `52px` below-arm clearance), and right-aligned terminal coil/jump. Complex
+  unmatched expression branches fall back to
   vertically stacked `parallel:` annotations.
 - In PLCopen `<LD>` (`xml/plcopen_ld_fbd.py`), direct rail `<contact>`
   elements consumed only by non-`EN` input pins on non-gate blocks stay
@@ -143,7 +147,9 @@ enforces:
 - **Pin modifiers & anonymous operators:** Negated CFC pins render
   tangent `.pin-negation` circles (and lower as `NOT <expr>` in
   `cfc_to_st()`), PLCopen `<inOutVariables>` pins show a `↔` marker, and
-  anonymous operator pins (`IN1`/`IN2`/`OUT1`) resolve by 1-based index.
+  anonymous operator pins (`IN1`/`IN2`/`OUT1`) resolve by 1-based index
+  with compact operator width (`68.0px` when all pin names are blank vs.
+  `116.0px` for named-pin blocks).
 
 Page-Oriented CFC uses `CFC_Page` implementation type
 `V3_IMPL_CFC_PAGE = 30124a67-851d-45eb-873a-0374fa1cfa68`; its items

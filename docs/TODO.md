@@ -248,7 +248,7 @@ Status legend: [x] done · [~] in progress · [ ] not started
       render `2D Flow`, `SFC` supports `SFC | ST` + `All ST`, all touched
       files `<= 400` LOC.
 
-- [~] CD3.31 CODESYS IDE side-by-side visual fidelity audit (post-`v0.5.1`):
+- [x] CD3.31 CODESYS IDE side-by-side visual fidelity audit (post-`v0.5.1`):
       - [x] `cds-text-sync-reference-project.zip` (`LD2`, `LD_FB`, `LD_Function`,
             `LD_PROGRAMM`, `CFC_FB`, `CFC_PROGRAMM`, `CFC_R_TRIG`) verified
             1-to-1 against CODESYS IDE (`d4284f0`, `43f49ae`, `67e4305`, `fc48f76`).
@@ -283,10 +283,21 @@ Status legend: [x] done · [~] in progress · [ ] not started
             `.xml` — `Main` ST + 10 SoftMotion LD Actions) verified 1-to-1
             across all 3 formats (`df9c338` — PLCopen `<LD>` `output_pins`,
             pin-only BOOL contact isolation, and `<label>` parity).
-      - [ ] Remaining golden suite checks:
+      - [x] Remaining golden suite checks audited (100% ST, 0 warnings,
+            valid ST CFG + device-tree SVGs):
             `ObjectOrientedProgramming(Extended).project`,
             `Counter_ApplicationTest.project`, `Counter_IecUnitTest.zip`,
             `RPC_Example.project`.
+      - [x] Additional graphical corpus samples verified 1-to-1 against
+            CODESYS IDE (`EtherCAT_Cycle_Time_Monitoring.zip`,
+            `OpenWeather Client SL Example.zip`,
+            `DemoProject_Wago_JKTEK_Servo_FBD.zip`,
+            `DemoProject1_project.zip`, `PLCopenMulti.project`,
+            `wago_881.pro` — `a497a58` compact anonymous CFC operator
+            width, `dde8c6e` V3 NWL Reset coil `Flags=3`, `df20a02`
+            iterative nested `BranchVar` grouping, `efbb668` mid-rung
+            drop-down parallel coil taps; 0 overlaps, 0 `parallel:`
+            footnotes across all 52 audited NWL POUs).
 
 ## CD4 — Phase 4: 3-layer modular simulator (HELD)
 
