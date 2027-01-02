@@ -228,11 +228,21 @@ def render_cfc_svg(pou: PouInfo) -> str:
 
     max_right = max((e["sx"] + e["w"] for e in els.values()), default=640.0)
     max_bottom = max(max((e["sy"] + e["h"] for e in els.values()), default=180.0), max_wire_y + 8.0)
-    sheet_w = int(max(640.0, max_right + LEFT_OFFSET))
-    comments_h = len(comments) * 16.0 + (24.0 if comments else 0.0)
+    comment_lines: list[str] = []
+    for comment in comments:
+        lines_c = [ln.rstrip() for ln in str(comment).replace("\r\n", "\n").replace("\r", "\n").split("\n")]
+        comment_lines.extend(lines_c)
+        if len(lines_c) > 1:
+            comment_lines.append("")
+    while comment_lines and not comment_lines[-1]:
+        comment_lines.pop()
+    max_comment_w = max((len(ln[:120]) * 6.5 for ln in comment_lines), default=0.0)
+    sheet_w = int(max(640.0, max_right + LEFT_OFFSET, LEFT_OFFSET + max_comment_w + MARGIN))
+    comments_h = len(comment_lines) * 16.0 + (24.0 if comment_lines else 0.0)
     sheet_h = int(max(180.0, max_bottom + comments_h + MARGIN))
-    for i, comment in enumerate(comments):
-        body.append(text(LEFT_OFFSET, max_bottom + 20.0 + i * 16.0, comment, size=10.5, fill=TEXT_MUTED))
+    for i, cln in enumerate(comment_lines):
+        if cln:
+            body.append(text(LEFT_OFFSET, max_bottom + 20.0 + i * 16.0, cln, size=10.5, fill=TEXT_MUTED, limit=120))
     return svg_document(f"{pou.name} CFC", sheet_w, sheet_h, body)
 
 

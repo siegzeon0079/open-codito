@@ -565,3 +565,50 @@ def test_anonymous_operator_width_clears_four_grid_pitch() -> None:
     assert len(block_rects) == 2
     b_power, b_or = sorted(block_rects.values(), key=lambda b: b[0], reverse=True)
     assert b_or[2] < b_power[0] - 20.0, f"OR right edge {b_or[2]} overlaps PowerGrp left edge {b_power[0]}"
+
+
+def test_v3_cfc_inout_pin_and_multiline_comments() -> None:
+    """V3 CFC VAR_IN_OUT pin GUID renders '↔' and multiline comments split cleanly."""
+    from open_co3.v3.cfc import decode_cfc
+    from open_co3.v3.guids import CFC_TYPE_BOX_ELEMENT, CFC_TYPE_COMMENT, CFC_TYPE_INOUT_PIN
+
+    impl = {
+        "Items": {
+            "InnerList": [
+                {
+                    "_type": CFC_TYPE_BOX_ELEMENT,
+                    "Id": 10,
+                    "Bounds": "20, 10, 0, 0",
+                    "KindOfCall": "FunctionBlock",
+                    "Inputs": {
+                        "InnerList": [
+                            {"_type": "c994f6e0-311a-4a1c-bc38-75fe34892406", "Id": 11, "Negated": False},
+                            {"_type": CFC_TYPE_INOUT_PIN, "Id": 12, "Negated": False},
+                        ]
+                    },
+                    "Outputs": {"InnerList": [{"Id": 13, "Negated": False}]},
+                    "Texts": {
+                        "InnerList": [
+                            {"Text": "xExecute"},
+                            {"Text": "geoLocation"},
+                            {"Text": "xDone"},
+                            {"Text": "GeoLocator"},
+                            {"Text": "locByName"},
+                        ]
+                    },
+                },
+                {
+                    "_type": CFC_TYPE_COMMENT,
+                    "Id": 20,
+                    "Bounds": "2, 2, 0, 0",
+                    "Text": {"Text": "NOTE:\r\nBuffer location data locally to reduce daily API calls."},
+                },
+            ]
+        }
+    }
+    cfc = decode_cfc(impl)
+    assert cfc["blocks"][0]["inout_inputs"] == [1]
+    pou = PouInfo(name="GeoDemo", pou_type="program", language="CFC", cfc=cfc)
+    svg = render_cfc_svg(pou)
+    assert "↔" in svg
+    assert "Buffer location data locally to reduce daily API calls." in svg

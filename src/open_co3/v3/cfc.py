@@ -14,6 +14,7 @@ from .guids import (
     CFC_TYPE_COMMENT,
     CFC_TYPE_CONNECTION,
     CFC_TYPE_FUNCTION_ELEMENT,
+    CFC_TYPE_INOUT_PIN,
     CFC_TYPE_INPUT_ELEMENT,
     CFC_TYPE_OUTPUT_ELEMENT,
     CFC_TYPE_OUTPUT_ELEMENT_ALT,
@@ -99,11 +100,14 @@ def decode_cfc(impl: dict[str, Any]) -> dict[str, Any]:
             inst_name = rem[1] if len(rem) >= 2 else ""
 
             neg_in: list[int] = []
+            inout_in: list[int] = []
             neg_out: list[int] = []
             for i, pin in enumerate(in_pins):
                 if isinstance(pin, dict) and pin.get("Id") is not None:
                     pname = in_names[i] if i < len(in_names) and in_names[i] else f"IN{i + 1}"
                     pin_owner[int(pin["Id"])] = (lid, pname)
+                if isinstance(pin, dict) and str(pin.get("_type") or "") == CFC_TYPE_INOUT_PIN:
+                    inout_in.append(i)
                 if _pin_negated(pin):
                     neg_in.append(i)
             for i, pin in enumerate(out_pins):
@@ -125,6 +129,8 @@ def decode_cfc(impl: dict[str, Any]) -> dict[str, Any]:
             }
             if neg_in:
                 blk["negated_inputs"] = neg_in
+            if inout_in:
+                blk["inout_inputs"] = inout_in
             if neg_out:
                 blk["negated_outputs"] = neg_out
             blocks.append(blk)
@@ -141,11 +147,13 @@ def decode_cfc(impl: dict[str, Any]) -> dict[str, Any]:
             rem = texts[len(in_pins) :]
             type_name = rem[0] if rem else ""
             inst_name = rem[1] if len(rem) >= 2 else ""
-            neg_in = []
+            neg_in, inout_in = [], []
             for i, pin in enumerate(in_pins):
                 if isinstance(pin, dict) and pin.get("Id") is not None:
                     pname = in_names[i] if i < len(in_names) and in_names[i] else f"IN{i + 1}"
                     pin_owner[int(pin["Id"])] = (lid, pname)
+                if isinstance(pin, dict) and str(pin.get("_type") or "") == CFC_TYPE_INOUT_PIN:
+                    inout_in.append(i)
                 if _pin_negated(pin):
                     neg_in.append(i)
             out_name = "OUT"
@@ -163,6 +171,8 @@ def decode_cfc(impl: dict[str, Any]) -> dict[str, Any]:
             }
             if neg_in:
                 blk["negated_inputs"] = neg_in
+            if inout_in:
+                blk["inout_inputs"] = inout_in
             if _pin_negated(out_pin):
                 blk["negated_outputs"] = [0]
             blocks.append(blk)
