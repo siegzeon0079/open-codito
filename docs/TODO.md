@@ -269,12 +269,24 @@ Status legend: [x] done · [~] in progress · [ ] not started
             `e9b1dd2` — LD2/NWL fan-out parallel arm trees, `EXECUTE`
             `EN`/`ENO` + padded ST body, uniform right rails, non-`EN` pin
             sub-rung isolation, declared LD2 `output_pins`).
-      - [ ] Remaining golden suite checks: `3_APPN0061_RevA1_Ethernet IP...`,
+      - [x] `Continuous Motion - Fan Exercise.export` audited: confirmed
+            empty student exercise template (`MainProgram` `Text=""`), 0
+            parser bugs.
+      - [x] `3_APPN0061_RevA1_Ethernet IP Function Blocks for Codesys.zip`
+            (`AMP_EthernetIP_Sample_Program_LD_rev1_unlocked.project` 18 LD
+            POUs / 283 nets + SP22 re-saved ST project) verified 1-to-1
+            against CODESYS IDE (`d7cf3d2`, `991eedb` — generalized LD
+            fan-out in `svg_nwl_fanout.py`, contact-free box `order`
+            sorting, single-root OR-of-boxes stacking; 0 `parallel:`
+            footnotes, 0 box overlaps).
+      - [x] `1_EtherCAT_Sample_single_axis.zip` (`.project`, `.export`,
+            `.xml` — `Main` ST + 10 SoftMotion LD Actions) verified 1-to-1
+            across all 3 formats (`df9c338` — PLCopen `<LD>` `output_pins`,
+            pin-only BOOL contact isolation, and `<label>` parity).
+      - [ ] Remaining golden suite checks:
             `ObjectOrientedProgramming(Extended).project`,
-            `1_EtherCAT_Sample_single_axis.zip`,
-            `Continuous Motion - Fan Exercise.export`,
-            `Counter_ApplicationTest.project`, `RPC_Example.project`,
-            `Counter_IecUnitTest.zip`.
+            `Counter_ApplicationTest.project`, `Counter_IecUnitTest.zip`,
+            `RPC_Example.project`.
 
 ## CD4 — Phase 4: 3-layer modular simulator (HELD)
 

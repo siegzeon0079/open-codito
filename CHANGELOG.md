@@ -73,6 +73,23 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   pin 0 when `en=False`) so nested `Sequence` contacts on non-`EN` pins (e.g.
   `TON.IN`) never duplicate onto the `EN` rail, and preserved declared LD2
   `output_pins` (`Q`, `ET`, function return pins) alongside `ENO` in `_box_pins()`.
+- **Generalized LD Fan-Out, Box Order & OR-of-Boxes Stacking (`d7cf3d2`, `991eedb`):**
+  Extracted `render/svg_nwl_fanout.py` (`extract_fanout_plan()`,
+  `render_fanout_body()`, `ARM_GAP = 14`, `OR_GAP = 12`, `FANOUT_ROW_H = 48`)
+  to render shared box/contact trunks, parallel box/contact/coil arms, IEC
+  `>=1` OR sub-branches, rail-split box-to-coil multi-assigns, nested 2-root
+  NWL fan-outs, and single-root `assign`/`box` networks containing an OR of
+  boxes; fixed `_split_ordered_elements()` in `render/svg_nwl.py` to always
+  sort `boxes` by topological `order` even when `contacts` is empty. Verified
+  1-to-1 across all 283 networks of `3_APPN0061_RevA1_Ethernet IP` LD (`0`
+  `parallel:` footnotes, `0` box overlaps).
+- **PLCopen `<LD>` Output Pins, Pin-Only Contacts & Network Labels (`df9c338`):**
+  Populated `output_pins` (all non-`ENO` `<outputVariables>` `formalParameter`
+  names) in `xml/plcopen_ld_fbd.py` `eval_block()`, excluded direct rail
+  `<contact>` elements consumed only by non-`EN` input pins on non-gate blocks
+  from top-level `contacts`, and captured `<label localId="..." label="..."/>`
+  into `network_details[i]["label"]` — achieving 10/10 exact `.xml` vs.
+  `.project`/`.export` parity on `1_EtherCAT_Sample_single_axis.zip`.
 
 ## [0.5.1] - 2026-12-31
 

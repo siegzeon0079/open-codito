@@ -29,33 +29,43 @@ out each network as a rung between a left and right power rail:
   with `Flags & 0x04` as Reset coil `(R)`), render as `.ld-jump`
   (`▶ Label`) with no wire to the right power rail, and lower as
   `IF <cond> THEN JMP <label>; END_IF;` in ST and `[JMP]` in FBD.
-- Network jump labels (`NetworkList[i]["Label"]`) render above the rung
-  as `.ld-label` (`Label:`). Combined POU SVGs (`render_nwl_svg()`)
-  align all networks in a POU to a single right power rail column.
+- Network jump labels (`NetworkList[i]["Label"]` in V3 NWL and
+  `<label localId="..." label="..."/>` in PLCopen `<LD>`/`<FBD>`) render
+  above the rung as `.ld-label` (`Label:`). Combined POU SVGs
+  (`render_nwl_svg()`) align all networks in a POU to a single right
+  power rail column.
 - Function-block/operator boxes have a sharp `rx=0` outline and a shaded
   header. Declared `EN` / `ENO` pins are drawn when present, and inline
   `EXECUTE` ST boxes always display `EN` / `ENO` with tab-expanded,
   padded ST body lines. Declared output pin names (`OutputParam.Names`
-  in V3 NWL and `Outputs[*].Pin.Name` in LD2, stored as `output_pins`)
-  render alongside `ENO` even when unconnected (e.g. `BLINK.OUT`,
-  `TON.Q`/`ET`, `MEM.MemMove`); if no output pins are declared, the
-  renderer supplies `Q` (timers/counters/edge FBs), `QU` (`CTUD`), or
-  `Q1` (`SR` / `RS`).
-- Post-box contacts preserve their topological `order` from `v3/nwl.py`
-  so downstream contacts interleave in exact left-to-right execution
-  order after FB/operator boxes (`TON -> BLINK -> [contact] -> (coil)`).
-  Multi-output rungs stack coils/jumps in parallel vertical rows on the
-  right rail.
+  in V3 NWL, `Outputs[*].Pin.Name` in LD2, and non-`ENO`
+  `<outputVariables>` in PLCopen `<LD>`/`<FBD>`, stored as
+  `output_pins`) render alongside `ENO` even when unconnected (e.g.
+  `BLINK.OUT`, `TON.Q`/`ET`, `MC_Power.Status`, `MEM.MemMove`); if no
+  output pins are declared, the renderer supplies `Q`
+  (timers/counters/edge FBs), `QU` (`CTUD`), or `Q1` (`SR` / `RS`).
+- Post-box contacts and contact-free box chains preserve topological
+  `order` from `v3/nwl.py` so boxes and downstream contacts interleave
+  in exact left-to-right execution order (`EQ -> TON`,
+  `TON -> BLINK -> [contact] -> (coil)`). Multi-output rungs stack
+  coils/jumps in parallel vertical rows on the right rail.
 - Contiguous parallel OR contact groups (such as seal-in branches
   `xStart || xPump`) render graphically as stacked parallel rows
   (`BRANCH_ROW_H = 44`) dropping from the left power rail or split bus
-  into a vertical merge bar before downstream series contacts. Fan-out
-  branch trees with per-arm contacts (both classic NWL `BranchVar`
-  `kind: "branch"` nodes and LD2 flat shared-prefix multi-assign roots)
-  render a shared trunk splitting into stacked parallel arms
-  (`FANOUT_ROW_H = 48`), each with its own contacts and right-aligned
+  into a vertical merge bar before downstream series contacts. Generalized
+  fan-out branch trees in [`svg_nwl_fanout.py`](../src/open_co3/render/svg_nwl_fanout.py)
+  (classic NWL `BranchVar` `kind: "branch"` nodes, nested 2-root NWL
+  fan-outs, rail-split box-to-coil multi-assigns, LD2 shared-prefix
+  multi-assigns, and single-root `assign`/`box` networks with IEC `>=1`
+  OR-of-boxes) render a shared box/contact trunk splitting into stacked
+  parallel arms (`ARM_GAP = 14`, `OR_GAP = 12`, `FANOUT_ROW_H = 48`),
+  each with its own contacts, boxes, OR sub-branches, and right-aligned
   coil/jump. Complex unmatched expression branches fall back to
   vertically stacked `parallel:` annotations.
+- In PLCopen `<LD>` (`xml/plcopen_ld_fbd.py`), direct rail `<contact>`
+  elements consumed only by non-`EN` input pins on non-gate blocks stay
+  bound to those block input pins rather than duplicating onto top-level
+  `contacts`, matching V3 NWL and `LD2`.
 
 Keep contact operands short enough to remain legible (`TAG_CLIP = 34`),
 and leave room between a contact label and the next contact, FB box, or
