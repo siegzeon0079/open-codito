@@ -34,6 +34,60 @@ def print_nwl_details(pou: PouInfo) -> None:
             outs = ", ".join(f"{k}->{v}" for k, v in fb["outputs"].items())
             print(f"         FB {fb['instance'] or '?'}:{fb['box_type']} IN({ins}) OUT({outs})")
 
+def print_cfc_details(pou: PouInfo) -> None:
+    """Print the CFC block/wire topology of one POU (used by ``--nwl``)."""
+    if not pou.cfc:
+        return
+    blocks = pou.cfc.get("blocks") or []
+    wires = pou.cfc.get("wires") or []
+    in_vars = pou.cfc.get("inVariables") or []
+    out_vars = pou.cfc.get("outVariables") or []
+    comments = pou.cfc.get("comments") or []
+    print(
+        f"       === CFC Topology: {pou.name} "
+        f"({len(blocks)} blocks, {len(wires)} wires, {len(in_vars)} in, {len(out_vars)} out) ==="
+    )
+    for b in blocks:
+        inst = b.get("instanceName") or "?"
+        btype = b.get("typeName") or "?"
+        ins = ", ".join(b.get("inputs") or [])
+        outs = ", ".join(b.get("outputs") or [])
+        io_idx = set(b.get("inout_inputs") or [])
+        io_tag = f" INOUT={sorted(io_idx)}" if io_idx else ""
+        print(f"         Block [{b.get('localId')}] {inst}:{btype} IN({ins}) OUT({outs}){io_tag}")
+    for w in wires:
+        print(f"         Wire {w.get('from_id')}.{w.get('from_pin')} -> {w.get('to_id')}.{w.get('to_pin')}")
+    for c in comments:
+        first_line = " ".join(str(c).splitlines())[:96]
+        if first_line:
+            print(f"         Comment: {first_line}")
+
+
+def print_sfc_details(pou: PouInfo) -> None:
+    """Print the SFC step/transition/jump topology of one POU (used by ``--nwl``)."""
+    if not pou.sfc:
+        return
+    steps = pou.sfc.get("steps") or []
+    trans = pou.sfc.get("transitions") or []
+    jumps = pou.sfc.get("jumps") or []
+    print(
+        f"       === SFC Topology: {pou.name} "
+        f"({len(steps)} steps, {len(trans)} transitions, {len(jumps)} jumps) ==="
+    )
+    for st in steps:
+        init = " [INIT]" if (st.get("initial") or st.get("init")) else ""
+        acts = st.get("actions") or []
+        astr = ", ".join(f"{a.get('qualifier') or 'N'}:{a.get('name')}" for a in acts) if acts else ""
+        tail = f" Actions({astr})" if astr else ""
+        print(f"         Step {st.get('name')}{init}{tail}")
+    for tr in trans:
+        cond = " ".join(str(tr.get("condition") or "").splitlines())
+        print(f"         Trans {tr.get('name') or '?'}: {cond}")
+    for jmp in jumps:
+        target = jmp.get("target") if isinstance(jmp, dict) else str(jmp)
+        print(f"         Jump -> {target}")
+
+
 
 def print_report(
     summaries: list[ProjectSummary],
@@ -130,8 +184,14 @@ def print_report(
                 print(f"       ... +{len(s.pous) - 8} more POUs")
             if dump_nwl:
                 for p in s.pous:
-                    if p.nwl and (not nwl_filter or nwl_filter.lower() in p.name.lower()):
+                    if nwl_filter and nwl_filter.lower() not in p.name.lower():
+                        continue
+                    if p.nwl:
                         print_nwl_details(p)
+                    if p.cfc:
+                        print_cfc_details(p)
+                    if p.sfc:
+                        print_sfc_details(p)
         for w in s.warnings:
             print(f"       WARN: {w}")
 

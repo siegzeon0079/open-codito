@@ -298,6 +298,25 @@ Status legend: [x] done · [~] in progress · [ ] not started
             iterative nested `BranchVar` grouping, `efbb668` mid-rung
             drop-down parallel coil taps; 0 overlaps, 0 `parallel:`
             footnotes across all 52 audited NWL POUs).
+- [x] CD3.32 CI & Snapshot Lock (`v0.5.3`):
+      - Windows CI matrix (`ubuntu-latest` + `windows-latest` across Python
+        3.11–3.13 in `.github/workflows/ci.yml`), explicit UTF-8 test reads,
+        and CRLF-normalized deterministic SHA-256 golden snapshot lock over
+        all 4 built-in demos (`tests/test_golden_snapshots.py`).
+      - Extended `--nwl` CLI deep-dive in `cli/formatters.py` with
+        `print_cfc_details()` and `print_sfc_details()` (filtered by
+        `--nwl-pou`).
+- [ ] CD3.33 Deep Language Parity (`v0.6.0`):
+      SFC step/action/transition body extraction, native `.export` SFC
+      branch-tree parity, full IL operand semantics in `v3/nwl.py`, and
+      V2.3 `.exp` declaration/body round-trip.
+- [ ] CD3.34 Diff & Dependency Tooling (`v0.7.0`):
+      `open-co3 diff` (deterministic POU/GVL/graph diff over `ir.graphs`
+      seams), `.compiled-library` dependency graph report, Symbol Config
+      validation, and standalone JSON Schema draft-07 for `ir.serialize`.
+- [ ] CD3.35 Parser Fuzz & Hardening (`v0.7.1`):
+      Property-based round-trip tests for `ir.serialize` and bounded fuzz
+      corpus for `v3/wire.py` and `v23/pro_header.py`.
 
 ## CD4 — Phase 4: 3-layer modular simulator (HELD)
 
@@ -336,5 +355,3 @@ Status legend: [x] done · [~] in progress · [ ] not started
       malformed, adversarial inputs).
 - [ ] Cross-format golden snapshots for every `Samples/` file
       (hash-stable across runs).
-- [ ] CI matrix on Windows (path & encoding edge cases).
-- [ ] `--nwl` deep-dive output for CFC/SFC networks.

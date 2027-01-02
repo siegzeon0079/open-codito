@@ -113,7 +113,8 @@ def test_lad_edge_contacts_and_cfc_no_drift_color() -> None:
     root = ET.fromstring(render_nwl_networks(pou)[0]["svg"])
     texts = [el.text or "" for el in root.iter(TEXT)]
     assert "P" in texts and "N" in texts
-    cfc_src = (pathlib.Path(__file__).resolve().parents[1] / "src/open_co3/render/svg_cfc.py").read_text()
+    cfc_path = pathlib.Path(__file__).resolve().parents[1] / "src/open_co3/render/svg_cfc.py"
+    cfc_src = cfc_path.read_text(encoding="utf-8")
     assert "#475569" not in cfc_src
 
 
