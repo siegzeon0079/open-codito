@@ -182,3 +182,34 @@ def test_ld_post_box_contacts_stay_after_fb_and_out_pin_shown() -> None:
 
     ton1_q_txt = next(el for el in root.iter(f"{NS}text") if el.attrib.get("data-sim-tag") == "ton_1.Q")
     assert float(ton1_q_txt.attrib["x"]) > blink_right
+
+
+def test_ld_reset_coil_flags_3_decodes_as_reset() -> None:
+    """CODESYS V3 Reset coil (Flags=3 = 0x01|0x02) decodes as R (not negated S) and lowers to := FALSE."""
+    n1 = {
+        "Id": 200,
+        "Label": "",
+        "NetworkItems": [
+            {
+                "_type": NWL_TYPE_ASSIGN,
+                "OutputItems": {
+                    "OutputItems": [
+                        _op("bSeqActive", flags=2, boolean=True, lval=True, oid=201),
+                        _op("bStopLatch", flags=3, boolean=True, lval=True, oid=202),
+                    ]
+                },
+                "Flags": {"Flags": 0},
+                "RValue": _opref("bStopCmd", oid=203),
+            }
+        ],
+    }
+    nwl = summarize({"DefaultViewMode": "Ld", "NetworkList": [n1]})
+    net = nwl["network_details"][0]
+    assert [(c["operand"], c["kind"]) for c in net["coils"]] == [("bSeqActive", "S"), ("bStopLatch", "R")]
+    targets = net["fbd_tree"][0]["targets"]
+    assert targets[0]["op"] == "S" and targets[0]["negated"] is False
+    assert targets[1]["op"] == "R" and targets[1]["negated"] is False
+
+    st_out = fbd_tree_to_st(nwl)
+    assert "bSeqActive := TRUE;" in st_out
+    assert "bStopLatch := FALSE;" in st_out

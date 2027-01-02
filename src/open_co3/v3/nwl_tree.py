@@ -51,10 +51,10 @@ def _edge_from_input(flags: int) -> str:
 
 
 def _coil_op(flags: int) -> str:
+    if (flags & 0x03) == 0x03 or (flags & 0x04):
+        return "R"
     if flags & 0x02:
         return "S"
-    if flags & 0x04:
-        return "R"
     return ""
 
 
@@ -188,11 +188,12 @@ def _build_node(node: Any, branch_defs: dict[int, dict[str, Any]]) -> dict[str, 
             if not oname:
                 continue
             cf = af | _flags(o)
+            op = "JMP" if (o.get("Boolean") is False and (cf & 0x04)) else _coil_op(cf)
             assigns.append({
                 "kind": "assign",
                 "target": oname,
-                "op": "JMP" if (o.get("Boolean") is False and (cf & 0x04)) else _coil_op(cf),
-                "negated": bool(cf & 0x01),
+                "op": op,
+                "negated": bool(cf & 0x01) and op != "R",
                 "edge": _edge_from_contact(cf),
                 "input": rval,
             })

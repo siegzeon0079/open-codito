@@ -43,10 +43,10 @@ def contact_kind(flags: int) -> str:
 
 
 def coil_kind(flags: int) -> str:
+    if (flags & 0x03) == 0x03 or (flags & 0x04):
+        return "R"
     if flags & 0x02:
         return "S"
-    if flags & 0x04:
-        return "R"
     if flags & 0x08:
         return "P"
     if flags & 0x10:
