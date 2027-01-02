@@ -560,3 +560,122 @@ def test_nwl_nested_two_root_fanout_and_or_subbranch() -> None:
     # The 3 MOVE boxes occupy 3 distinct vertical rows.
     move_ys = sorted({round(r[1], 1) for r in rects[1:]})
     assert len(move_ys) == 3
+
+
+def test_ld_box_only_rung_sorts_operations_before_fb_calls_by_order() -> None:
+    """Rungs with zero contacts still sort operations and fb_calls by topological order."""
+    net = {
+        "index": 2,
+        "title": "",
+        "out_commented": False,
+        "contacts": [],
+        "coils": [],
+        "fb_calls": [
+            {
+                "box_type": "TON",
+                "instance": "Loc_CmdOFF_Timer",
+                "en": False,
+                "eno": False,
+                "inputs": {"IN": "(Output[0] = 0)", "PT": "Loc_CmdOFF_Timer.PT"},
+                "outputs": {"Q": "", "ET": ""},
+                "order": 1,
+            }
+        ],
+        "operations": [
+            {
+                "box_type": "EQ",
+                "instance": "",
+                "en": True,
+                "eno": False,
+                "inputs": {"EN": "RAIL", "IN1": "Output[0]", "IN2": "0"},
+                "outputs": {},
+                "order": 0,
+            }
+        ],
+        "parallel_branches": [],
+    }
+    pou = PouInfo(name="Homing", pou_type="function_block", language="LD", nwl={"mode": "Ld", "network_details": [net]})
+    root = ET.fromstring(render_nwl_svg(pou))
+    xs = {el.text: float(el.attrib["x"]) for el in root.iter(SVG_TEXT) if el.text in ("EQ", "TON")}
+    assert xs["EQ"] < xs["TON"]
+    assert not any(el.text == "(Output[0] = 0)" for el in root.iter(SVG_TEXT))
+
+
+def test_ld_single_root_or_of_boxes_stacks_vertically_into_coil() -> None:
+    """Single-root assign with IEC >=1 OR of two EQ boxes stacks them vertically into the coil."""
+    net = {
+        "index": 34,
+        "title": "",
+        "out_commented": False,
+        "contacts": [],
+        "coils": [{"operand": "Error", "kind": "OUT", "type": "BOOL"}],
+        "fb_calls": [],
+        "operations": [
+            {
+                "box_type": "EQ",
+                "instance": "",
+                "en": True,
+                "eno": False,
+                "inputs": {"IN1": "State", "IN2": "10"},
+                "outputs": {},
+                "order": 0,
+            },
+            {
+                "box_type": "EQ",
+                "instance": "",
+                "en": True,
+                "eno": False,
+                "inputs": {"IN1": "State", "IN2": "80"},
+                "outputs": {},
+                "order": 1,
+            },
+        ],
+        "parallel_branches": [{"mode": "Sequential", "input": "RAIL", "branches": ["(State = 10)", "(State = 80)"]}],
+        "fbd_tree": [
+            {
+                "kind": "assign",
+                "target": "Error",
+                "input": {
+                    "kind": "gate",
+                    "op": ">=1",
+                    "negated": False,
+                    "inputs": [
+                        {
+                            "kind": "box",
+                            "name": "EQ",
+                            "instance": "",
+                            "en": True,
+                            "eno": False,
+                            "inputs": [
+                                {"pin": "EN", "node": None},
+                                {"pin": "IN1", "node": {"kind": "operand", "name": "State"}},
+                                {"pin": "IN2", "node": {"kind": "operand", "name": "10"}},
+                            ],
+                            "outputs": [],
+                        },
+                        {
+                            "kind": "box",
+                            "name": "EQ",
+                            "instance": "",
+                            "en": True,
+                            "eno": False,
+                            "inputs": [
+                                {"pin": "EN", "node": None},
+                                {"pin": "IN1", "node": {"kind": "operand", "name": "State"}},
+                                {"pin": "IN2", "node": {"kind": "operand", "name": "80"}},
+                            ],
+                            "outputs": [],
+                        },
+                    ],
+                },
+            }
+        ],
+    }
+    pou = PouInfo(name="Homing", pou_type="function_block", language="LD", nwl={"mode": "Ld", "network_details": [net]})
+    root = ET.fromstring(render_nwl_svg(pou))
+    assert not any((el.text or "").startswith("parallel:") for el in root.iter(SVG_TEXT))
+    rects = _box_rects(root)
+    assert len(rects) == 2
+    _assert_no_box_overlap(rects)
+    assert abs(rects[0][0] - rects[1][0]) < 0.5
+    assert rects[1][1] > rects[0][3]

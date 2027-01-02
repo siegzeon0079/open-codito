@@ -90,9 +90,12 @@ def _split_ordered_elements(
 ) -> tuple[list[tuple[str, str, dict[str, Any]]], list[tuple[str, tuple[str, str, dict[str, Any]]]]]:
     """Split pre-box contacts from an interleaved box/post-box-contact stream."""
     box_orders = [b[2]["order"] for b in boxes if isinstance(b[2].get("order"), int)]
-    if not box_orders or not any(isinstance(c[2].get("order"), int) for c in contacts):
+    if not box_orders:
         return contacts, [("box", b) for b in boxes]
     first_box = min(box_orders)
+    if not any(isinstance(c[2].get("order"), int) for c in contacts):
+        ordered_boxes = sorted(boxes, key=lambda b: int(b[2].get("order", first_box)))
+        return contacts, [("box", b) for b in ordered_boxes]
     pre = [c for c in contacts if not isinstance(c[2].get("order"), int) or c[2]["order"] < first_box]
     post = [c for c in contacts if isinstance(c[2].get("order"), int) and c[2]["order"] > first_box]
     stream: list[tuple[int, str, tuple[str, str, dict[str, Any]]]] = [

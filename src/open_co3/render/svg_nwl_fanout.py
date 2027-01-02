@@ -286,6 +286,12 @@ def extract_fanout_plan(net: dict[str, Any], net_ids: dict[str, list[ItemTuple]]
         arms_out = [{"kind": "chain", "steps": _extract_chain(t, rem_c, rem_b, rem_o, rail_vids)} for t in tree]
         if all(a["steps"] for a in arms_out) and not rem_c and not rem_b and not rem_o:
             return {"kind": "fanout", "trunk": [], "arms": arms_out}
+
+    if len(tree) == 1 and net_ids["boxes"] and isinstance(tree[0], dict) and tree[0].get("kind") in ("assign", "box"):
+        rem_c, rem_b, rem_o = list(net_ids["contacts"]), list(net_ids["boxes"]), list(net_ids["coils"])
+        steps = _extract_chain(tree[0], rem_c, rem_b, rem_o, rail_vids)
+        if steps and any(st[0] == "or" for st in steps) and not rem_c and not rem_b and not rem_o:
+            return {"kind": "chain", "steps": steps}
     return None
 
 
